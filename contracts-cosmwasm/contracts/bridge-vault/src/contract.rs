@@ -38,9 +38,20 @@ pub fn execute(
         ExecuteMsg::OnCrossChainMessage { payload, .. } => {
             execute_on_cross_chain_message(deps, info, payload)
         }
-        ExecuteMsg::Lock { amount, nonce, destination_chain_id, destination_app } => {
-            execute_lock(deps, env, info, amount, nonce, destination_chain_id, destination_app)
-        }
+        ExecuteMsg::Lock {
+            amount,
+            nonce,
+            destination_chain_id,
+            destination_app,
+        } => execute_lock(
+            deps,
+            env,
+            info,
+            amount,
+            nonce,
+            destination_chain_id,
+            destination_app,
+        ),
     }
 }
 

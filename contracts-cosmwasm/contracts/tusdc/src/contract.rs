@@ -63,13 +63,11 @@ fn execute_set_bridge_mint(
     Ok(Response::new().add_attribute("action", "set_bridge_mint"))
 }
 
-fn execute_claim(
-    deps: DepsMut,
-    env: Env,
-    info: MessageInfo,
-) -> Result<Response, ContractError> {
+fn execute_claim(deps: DepsMut, env: Env, info: MessageInfo) -> Result<Response, ContractError> {
     let now = env.block.time.seconds();
-    let last = LAST_CLAIM.may_load(deps.storage, &info.sender)?.unwrap_or(0);
+    let last = LAST_CLAIM
+        .may_load(deps.storage, &info.sender)?
+        .unwrap_or(0);
     if last != 0 {
         let next = last + CLAIM_COOLDOWN;
         if now < next {
@@ -131,7 +129,10 @@ fn execute_transfer(
         .may_load(deps.storage, &info.sender)?
         .unwrap_or_default();
     if bal < amount {
-        return Err(ContractError::InsufficientFunds { need: amount, have: bal });
+        return Err(ContractError::InsufficientFunds {
+            need: amount,
+            have: bal,
+        });
     }
     BALANCES.save(deps.storage, &info.sender, &(bal - amount))?;
     let to_bal = BALANCES.may_load(deps.storage, &to)?.unwrap_or_default();
@@ -150,7 +151,10 @@ fn _mint(deps: DepsMut, to: &cosmwasm_std::Addr, amount: Uint128) -> StdResult<(
 fn _burn(deps: DepsMut, from: &cosmwasm_std::Addr, amount: Uint128) -> Result<(), ContractError> {
     let bal = BALANCES.may_load(deps.storage, from)?.unwrap_or_default();
     if bal < amount {
-        return Err(ContractError::InsufficientFunds { need: amount, have: bal });
+        return Err(ContractError::InsufficientFunds {
+            need: amount,
+            have: bal,
+        });
     }
     BALANCES.save(deps.storage, from, &(bal - amount))?;
     let supply = TOTAL_SUPPLY.load(deps.storage)?;

@@ -7,14 +7,18 @@ use tessera_types::{message_id, submission_id, IAppExecuteMsg, MessageEnvelope};
 use crate::error::ContractError;
 use crate::msg::{ExecuteMsg, InstantiateMsg, QueryMsg, SubmissionResponse};
 use crate::state::{
-    ABSENCE_SLASH_CLAIMED, BOND, CHALLENGE_WINDOW, EXECUTED_MESSAGES,
-    HANDOVER_PERIOD, REGISTRY, SUBMISSIONS, Submission, SubmissionStatus,
+    Submission, SubmissionStatus, ABSENCE_SLASH_CLAIMED, BOND, CHALLENGE_WINDOW, EXECUTED_MESSAGES,
+    HANDOVER_PERIOD, REGISTRY, SUBMISSIONS,
 };
 
 // Bond execute variants used by Verifier.
 #[cosmwasm_schema::cw_serde]
 enum BondExecute {
-    Slash { target: String, recipient: String, bps: u64 },
+    Slash {
+        target: String,
+        recipient: String,
+        bps: u64,
+    },
 }
 
 // Registry query variants used by Verifier.
@@ -26,16 +30,26 @@ enum RegistryQuery {
 }
 
 fn registry_active_count(deps: Deps, registry: &cosmwasm_std::Addr) -> StdResult<u64> {
-    deps.querier.query_wasm_smart(registry, &RegistryQuery::ActiveCount {})
+    deps.querier
+        .query_wasm_smart(registry, &RegistryQuery::ActiveCount {})
 }
 
-fn registry_relayer_at(deps: Deps, registry: &cosmwasm_std::Addr, index: u64) -> StdResult<cosmwasm_std::Addr> {
-    deps.querier.query_wasm_smart(registry, &RegistryQuery::RelayerAt { index })
+fn registry_relayer_at(
+    deps: Deps,
+    registry: &cosmwasm_std::Addr,
+    index: u64,
+) -> StdResult<cosmwasm_std::Addr> {
+    deps.querier
+        .query_wasm_smart(registry, &RegistryQuery::RelayerAt { index })
 }
 
 fn registry_is_active(deps: Deps, registry: &cosmwasm_std::Addr, addr: &str) -> StdResult<bool> {
-    deps.querier
-        .query_wasm_smart(registry, &RegistryQuery::IsActive { addr: addr.to_string() })
+    deps.querier.query_wasm_smart(
+        registry,
+        &RegistryQuery::IsActive {
+            addr: addr.to_string(),
+        },
+    )
 }
 
 /// Verifies a TesseraProof — the canonical cross-chain inclusion proof (R-50, R-51, P-4).
@@ -114,7 +128,12 @@ fn _verify_proof(fingerprint: &str, msg_id: &str, proof: &Binary) -> bool {
     }
 }
 
-fn slash_msg(bond: &cosmwasm_std::Addr, target: &str, recipient: &str, bps: u64) -> StdResult<CosmosMsg> {
+fn slash_msg(
+    bond: &cosmwasm_std::Addr,
+    target: &str,
+    recipient: &str,
+    bps: u64,
+) -> StdResult<CosmosMsg> {
     Ok(WasmMsg::Execute {
         contract_addr: bond.to_string(),
         msg: to_json_binary(&BondExecute::Slash {
@@ -147,18 +166,23 @@ pub fn execute(
     msg: ExecuteMsg,
 ) -> Result<Response, ContractError> {
     match msg {
-        ExecuteMsg::SubmitMessage { envelope, fingerprint, event_timestamp } => {
-            execute_submit_message(deps, env, info, envelope, fingerprint, event_timestamp)
-        }
-        ExecuteMsg::Challenge { submission_id: sub_id, correct_fingerprint, evidence_proof } => {
-            execute_challenge(deps, env, info, sub_id, correct_fingerprint, evidence_proof)
-        }
-        ExecuteMsg::ExecuteMessage { submission_id: sub_id, proof } => {
-            execute_message(deps, env, sub_id, proof)
-        }
-        ExecuteMsg::ClaimAbsenceSlash { submission_id: sub_id } => {
-            execute_claim_absence_slash(deps, info, sub_id)
-        }
+        ExecuteMsg::SubmitMessage {
+            envelope,
+            fingerprint,
+            event_timestamp,
+        } => execute_submit_message(deps, env, info, envelope, fingerprint, event_timestamp),
+        ExecuteMsg::Challenge {
+            submission_id: sub_id,
+            correct_fingerprint,
+            evidence_proof,
+        } => execute_challenge(deps, env, info, sub_id, correct_fingerprint, evidence_proof),
+        ExecuteMsg::ExecuteMessage {
+            submission_id: sub_id,
+            proof,
+        } => execute_message(deps, env, sub_id, proof),
+        ExecuteMsg::ClaimAbsenceSlash {
+            submission_id: sub_id,
+        } => execute_claim_absence_slash(deps, info, sub_id),
     }
 }
 
@@ -175,7 +199,10 @@ fn execute_submit_message(
         return Err(ContractError::NotActiveRelayer {});
     }
     let msg_id = message_id(&envelope);
-    if EXECUTED_MESSAGES.may_load(deps.storage, &msg_id)?.unwrap_or(false) {
+    if EXECUTED_MESSAGES
+        .may_load(deps.storage, &msg_id)?
+        .unwrap_or(false)
+    {
         return Err(ContractError::MessageAlreadyExecuted {});
     }
     let now = env.block.time.nanos();
@@ -218,11 +245,21 @@ fn execute_challenge(
     let msgs = if evidence_valid && sub.fingerprint != correct_fingerprint {
         // Challenger wins: submitter slashed 50%, reward to challenger.
         sub.status = SubmissionStatus::Slashed;
-        vec![slash_msg(&bond, sub.submitter.as_str(), info.sender.as_str(), 5_000)?]
+        vec![slash_msg(
+            &bond,
+            sub.submitter.as_str(),
+            info.sender.as_str(),
+            5_000,
+        )?]
     } else {
         // Frivolous challenge: challenger slashed 25%, reward to submitter.
         sub.status = SubmissionStatus::Pending; // submission survives
-        vec![slash_msg(&bond, info.sender.as_str(), sub.submitter.as_str(), 2_500)?]
+        vec![slash_msg(
+            &bond,
+            info.sender.as_str(),
+            sub.submitter.as_str(),
+            2_500,
+        )?]
     };
     SUBMISSIONS.save(deps.storage, &sub_id, &sub)?;
     Ok(Response::new()
@@ -244,7 +281,10 @@ fn execute_message(
     if env.block.time.seconds() <= sub.submitted_at + CHALLENGE_WINDOW {
         return Err(ContractError::ChallengeWindowOpen {});
     }
-    if EXECUTED_MESSAGES.may_load(deps.storage, &sub.message_id)?.unwrap_or(false) {
+    if EXECUTED_MESSAGES
+        .may_load(deps.storage, &sub.message_id)?
+        .unwrap_or(false)
+    {
         return Err(ContractError::MessageAlreadyExecuted {});
     }
     if !_verify_proof(&sub.fingerprint, &sub.message_id, &proof) {
@@ -286,7 +326,10 @@ fn execute_claim_absence_slash(
     if sub.submitted_at < sub.event_timestamp + HANDOVER_PERIOD {
         return Err(ContractError::HandoverNotElapsed {});
     }
-    if ABSENCE_SLASH_CLAIMED.may_load(deps.storage, &sub_id)?.unwrap_or(false) {
+    if ABSENCE_SLASH_CLAIMED
+        .may_load(deps.storage, &sub_id)?
+        .unwrap_or(false)
+    {
         return Err(ContractError::AbsenceAlreadyClaimed {});
     }
     let registry = REGISTRY.load(deps.storage)?;
@@ -301,7 +344,12 @@ fn execute_claim_absence_slash(
     }
     ABSENCE_SLASH_CLAIMED.save(deps.storage, &sub_id, &true)?;
     let bond = BOND.load(deps.storage)?;
-    let slash = slash_msg(&bond, original_assignee.as_str(), info.sender.as_str(), 5_000)?;
+    let slash = slash_msg(
+        &bond,
+        original_assignee.as_str(),
+        info.sender.as_str(),
+        5_000,
+    )?;
     Ok(Response::new()
         .add_message(slash)
         .add_attribute("action", "claim_absence_slash")
@@ -312,7 +360,9 @@ fn execute_claim_absence_slash(
 #[entry_point]
 pub fn query(deps: Deps, _env: Env, msg: QueryMsg) -> StdResult<Binary> {
     match msg {
-        QueryMsg::GetSubmission { submission_id: sub_id } => {
+        QueryMsg::GetSubmission {
+            submission_id: sub_id,
+        } => {
             let sub = SUBMISSIONS.load(deps.storage, &sub_id)?;
             let resp = SubmissionResponse {
                 submission_id: sub_id,
@@ -326,7 +376,9 @@ pub fn query(deps: Deps, _env: Env, msg: QueryMsg) -> StdResult<Binary> {
             to_json_binary(&resp)
         }
         QueryMsg::IsExecuted { message_id: msg_id } => {
-            let executed = EXECUTED_MESSAGES.may_load(deps.storage, &msg_id)?.unwrap_or(false);
+            let executed = EXECUTED_MESSAGES
+                .may_load(deps.storage, &msg_id)?
+                .unwrap_or(false);
             to_json_binary(&executed)
         }
     }

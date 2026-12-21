@@ -34,7 +34,10 @@ pub struct BridgePayload {
 
 /// Stable, deterministic message ID from envelope fields (mirrors Solidity keccak).
 pub fn message_id(env: &MessageEnvelope) -> String {
-    format!("msg:{}:{}:{}", env.source_chain_id, env.source_app, env.nonce)
+    format!(
+        "msg:{}:{}:{}",
+        env.source_chain_id, env.source_app, env.nonce
+    )
 }
 
 /// Submission ID: unique per (message, submitter, block-time). String key for state maps.

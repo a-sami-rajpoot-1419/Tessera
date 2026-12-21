@@ -8,7 +8,8 @@ import "./interfaces/IBond.sol";
 /// @notice Tracks relayer state machine: Active → Benched → Deregistered → CoolingDown.
 ///         Bond thresholds are enforced by reading from the Bond contract.
 contract RelayerRegistry is IRelayerRegistry {
-    // ─── Types ────────────────────────────────────────────────────────────────
+    // ─── Types
+    // ────────────────────────────────────────────────────────────────
 
     enum RelayerStatus {
         Unknown,
@@ -26,11 +27,13 @@ contract RelayerRegistry is IRelayerRegistry {
         uint256 slashCount;
     }
 
-    // ─── Constants ───────────────────────────────────────────────────────────
+    // ─── Constants
+    // ───────────────────────────────────────────────────────────
 
     uint256 public constant REREGISTRATION_COOLDOWN = 1 hours;
 
-    // ─── State ────────────────────────────────────────────────────────────────
+    // ─── State
+    // ────────────────────────────────────────────────────────────────
 
     IBond public immutable bond;
     address public verifier;
@@ -42,18 +45,21 @@ contract RelayerRegistry is IRelayerRegistry {
     address[] private _activeList;
     mapping(address => uint256) private _activeIndex; // relayer → index in _activeList
 
-    // ─── Events ───────────────────────────────────────────────────────────────
+    // ─── Events
+    // ───────────────────────────────────────────────────────────────
 
     event Registered(address indexed relayer, bytes pubkey);
     event Deregistered(address indexed relayer);
     event KeyRotated(address indexed relayer, bytes newPubkey);
     event StatusChanged(address indexed relayer, RelayerStatus newStatus);
 
-    // ─── Events (additional) ──────────────────────────────────────────────────
+    // ─── Events (additional)
+    // ──────────────────────────────────────────────────
 
     event VerifierSet(address indexed verifier);
 
-    // ─── Errors ───────────────────────────────────────────────────────────────
+    // ─── Errors
+    // ───────────────────────────────────────────────────────────────
 
     error NotVerifier();
     error NotDeployer();
@@ -66,14 +72,16 @@ contract RelayerRegistry is IRelayerRegistry {
     error ZeroPubkey();
     error ZeroAddress();
 
-    // ─── Modifiers ────────────────────────────────────────────────────────────
+    // ─── Modifiers
+    // ────────────────────────────────────────────────────────────
 
     modifier onlyVerifier() {
         if (msg.sender != verifier) revert NotVerifier();
         _;
     }
 
-    // ─── Constructor ──────────────────────────────────────────────────────────
+    // ─── Constructor
+    // ──────────────────────────────────────────────────────────
 
     /// @param _bond Address of the Bond contract.
     constructor(address _bond) {
@@ -81,7 +89,8 @@ contract RelayerRegistry is IRelayerRegistry {
         _deployer = msg.sender;
     }
 
-    // ─── One-time verifier init ───────────────────────────────────────────────
+    // ─── One-time verifier init
+    // ───────────────────────────────────────────────
 
     /// @notice Set the Verifier address. Can only be called once by the deployer.
     ///         Standard deploy order: Bond → Registry → Verifier → setVerifier on both.
@@ -94,7 +103,8 @@ contract RelayerRegistry is IRelayerRegistry {
         emit VerifierSet(_verifier);
     }
 
-    // ─── External ─────────────────────────────────────────────────────────────
+    // ─── External
+    // ─────────────────────────────────────────────────────────────
 
     /// @notice Register as a relayer. Caller must have already deposited ≥INITIAL_BOND in Bond.
     /// @param pubkey Ed25519 public key used for off-chain proof signing.
@@ -146,7 +156,8 @@ contract RelayerRegistry is IRelayerRegistry {
         emit KeyRotated(msg.sender, newPubkey);
     }
 
-    // ─── IRelayerRegistry ─────────────────────────────────────────────────────
+    // ─── IRelayerRegistry
+    // ─────────────────────────────────────────────────────
 
     /// @inheritdoc IRelayerRegistry
     function activeCount() external view returns (uint256) {
@@ -188,7 +199,8 @@ contract RelayerRegistry is IRelayerRegistry {
         }
     }
 
-    // ─── Internal ─────────────────────────────────────────────────────────────
+    // ─── Internal
+    // ─────────────────────────────────────────────────────────────
 
     function _removeFromActiveList(address relayer) internal {
         uint256 idx = _activeIndex[relayer];

@@ -8,7 +8,7 @@ import CopyableHash from '@/components/CopyableHash';
 import SectionLabel from '@/components/SectionLabel';
 import SkeletonLoader from '@/components/SkeletonLoader';
 import StatusBadge from '@/components/StatusBadge';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useMessagesRealtime, useSystemStats } from '@/hooks/useMessages';
 import { useRelayerStats } from '@/hooks/useRelayers';
 import { useBenchmarkStats } from '@/hooks/useBenchmarks';
@@ -155,7 +155,7 @@ export default function DashboardPage() {
       ? relayerStats.data
       : STATIC_RELAYERS;
 
-  const messages: MessageRow[] = messagesData.data ?? [];
+  const messages: MessageRow[] = useMemo(() => messagesData.data ?? [], [messagesData.data]);
 
   /* Pull submissions for the messages on screen so we can show real
    * destination tx hashes in the recent-submissions table. Refetches

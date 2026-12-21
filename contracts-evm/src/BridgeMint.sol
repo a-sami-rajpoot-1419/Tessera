@@ -6,41 +6,50 @@ import "./interfaces/IApp.sol";
 import "./TUSDC.sol";
 
 /// @title BridgeMint — destination-side mint/burn for tUSDC on Sepolia
-/// @notice Verifier calls onCrossChainMessage() after verifying a lock on Neutron → Sepolia messages.
-///         Users call burn() to initiate Sepolia → Neutron returns.
+/// @notice Verifier calls onCrossChainMessage() after verifying a lock on Neutron → Sepolia
+/// messages. Users call burn() to initiate Sepolia → Neutron returns.
 contract BridgeMint is IApp, ReentrancyGuard {
-    // ─── State ────────────────────────────────────────────────────────────────
+    // ─── State
+    // ────────────────────────────────────────────────────────────────
 
     address public immutable verifier;
     TUSDC public immutable tusdc;
 
-    // ─── Events ───────────────────────────────────────────────────────────────
+    // ─── Events
+    // ───────────────────────────────────────────────────────────────
 
     event Minted(address indexed recipient, uint256 amount, uint64 nonce);
-    event Burned(address indexed from, uint256 amount, bytes32 destinationChainId, bytes destinationApp);
+    event Burned(
+        address indexed from, uint256 amount, bytes32 destinationChainId, bytes destinationApp
+    );
 
-    // ─── Errors ───────────────────────────────────────────────────────────────
+    // ─── Errors
+    // ───────────────────────────────────────────────────────────────
 
     error NotVerifier();
     error ZeroAmount();
 
-    // ─── Modifiers ────────────────────────────────────────────────────────────
+    // ─── Modifiers
+    // ────────────────────────────────────────────────────────────
 
     modifier onlyVerifier() {
         if (msg.sender != verifier) revert NotVerifier();
         _;
     }
 
-    // ─── Constructor ──────────────────────────────────────────────────────────
+    // ─── Constructor
+    // ──────────────────────────────────────────────────────────
 
     /// @param _verifier Address of the Verifier contract.
-    /// @param _tusdc Address of the TUSDC contract (this contract must be authorized as bridgeMint).
+    /// @param _tusdc Address of the TUSDC contract (this contract must be authorized as
+    /// bridgeMint).
     constructor(address _verifier, address _tusdc) {
         verifier = _verifier;
         tusdc = TUSDC(_tusdc);
     }
 
-    // ─── External ─────────────────────────────────────────────────────────────
+    // ─── External
+    // ─────────────────────────────────────────────────────────────
 
     /// @notice Burn `amount` tUSDC from `msg.sender` to initiate a cross-chain return.
     /// @param amount Token amount in wei.
@@ -55,7 +64,8 @@ contract BridgeMint is IApp, ReentrancyGuard {
         emit Burned(msg.sender, amount, destinationChainId, destinationApp);
     }
 
-    // ─── IApp ─────────────────────────────────────────────────────────────────
+    // ─── IApp
+    // ─────────────────────────────────────────────────────────────────
 
     /// @notice Called by Verifier after verifying a lock message from the source chain.
     /// @dev payload is abi.encode(recipient, amount, nonce).
@@ -64,8 +74,13 @@ contract BridgeMint is IApp, ReentrancyGuard {
         bytes calldata, /* sourceApp */
         bytes4, /* action */
         bytes calldata payload
-    ) external onlyVerifier nonReentrant {
-        (address recipient, uint256 amount, uint64 nonce) = abi.decode(payload, (address, uint256, uint64));
+    )
+        external
+        onlyVerifier
+        nonReentrant
+    {
+        (address recipient, uint256 amount, uint64 nonce) =
+            abi.decode(payload, (address, uint256, uint64));
         if (amount == 0) revert ZeroAmount();
         tusdc.bridgeMintTo(recipient, amount);
         emit Minted(recipient, amount, nonce);

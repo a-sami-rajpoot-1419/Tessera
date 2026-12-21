@@ -29,11 +29,11 @@ import (
 // AdminState holds the current fault injection configuration.
 // All fields are guarded by mu.
 type AdminState struct {
-	mu                     sync.Mutex
-	wrongFingerprint       bool
-	wrongFingerprintUntil  time.Time
-	silentNonces           int
-	forceFrivolousNonces   int // S-4: challenger files baseless dispute for N pending submissions
+	mu                    sync.Mutex
+	wrongFingerprint      bool
+	wrongFingerprintUntil time.Time
+	silentNonces          int
+	forceFrivolousNonces  int // S-4: challenger files baseless dispute for N pending submissions
 }
 
 // AdminServer returns an *http.Server for the admin API bound to addr.
@@ -257,12 +257,12 @@ func (r *Runner) handleTriggerLock(w http.ResponseWriter, req *http.Request) {
 	slog.Info("admin: trigger-lock submitted", "tx", txHash, "nonce", nonce, "amount_tokens", amountTokens, "recipient", recipient)
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]any{
-		"ok":             true,
-		"tx_hash":        txHash,
-		"nonce":          nonce,
-		"amount_tokens":  amountTokens,
-		"recipient":      recipient,
-		"etherscan_url":  fmt.Sprintf("https://sepolia.etherscan.io/tx/%s", txHash),
+		"ok":            true,
+		"tx_hash":       txHash,
+		"nonce":         nonce,
+		"amount_tokens": amountTokens,
+		"recipient":     recipient,
+		"etherscan_url": fmt.Sprintf("https://sepolia.etherscan.io/tx/%s", txHash),
 	})
 }
 

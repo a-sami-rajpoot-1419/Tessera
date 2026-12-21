@@ -83,8 +83,8 @@ func RunS2(ctx context.Context) (*Result, error) {
 		Passed:      passed,
 		Description: fmt.Sprintf("Expected ≥1 challenge on Neutron after fraud; got %d", challenges),
 		Details: map[string]any{
-			"neutron_challenges":   challenges,
-			"neutron_submissions":  tmMock.submissionCount(),
+			"neutron_challenges":  challenges,
+			"neutron_submissions": tmMock.submissionCount(),
 		},
 	}, nil
 }

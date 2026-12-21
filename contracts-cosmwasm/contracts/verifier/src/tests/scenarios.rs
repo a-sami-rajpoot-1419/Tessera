@@ -87,7 +87,9 @@ fn build_setup() -> Setup {
         .instantiate_contract(
             tusdc_code,
             admin.clone(),
-            &tusdc::msg::InstantiateMsg { owner: admin.to_string() },
+            &tusdc::msg::InstantiateMsg {
+                owner: admin.to_string(),
+            },
             &[],
             "tUSDC",
             None,
@@ -109,7 +111,9 @@ fn build_setup() -> Setup {
         .instantiate_contract(
             registry_code,
             admin.clone(),
-            &relayer_registry::msg::InstantiateMsg { bond: bond.to_string() },
+            &relayer_registry::msg::InstantiateMsg {
+                bond: bond.to_string(),
+            },
             &[],
             "Registry",
             None,
@@ -148,14 +152,18 @@ fn build_setup() -> Setup {
     app.execute_contract(
         admin.clone(),
         bond.clone(),
-        &bond::msg::ExecuteMsg::SetVerifier { verifier: verifier.to_string() },
+        &bond::msg::ExecuteMsg::SetVerifier {
+            verifier: verifier.to_string(),
+        },
         &[],
     )
     .unwrap();
     app.execute_contract(
         admin.clone(),
         registry.clone(),
-        &relayer_registry::msg::ExecuteMsg::SetVerifier { verifier: verifier.to_string() },
+        &relayer_registry::msg::ExecuteMsg::SetVerifier {
+            verifier: verifier.to_string(),
+        },
         &[],
     )
     .unwrap();
@@ -164,7 +172,9 @@ fn build_setup() -> Setup {
     app.execute_contract(
         admin.clone(),
         tusdc.clone(),
-        &tusdc::msg::ExecuteMsg::SetBridgeMint { bridge_mint: bridge_mint.to_string() },
+        &tusdc::msg::ExecuteMsg::SetBridgeMint {
+            bridge_mint: bridge_mint.to_string(),
+        },
         &[],
     )
     .unwrap();
@@ -174,14 +184,18 @@ fn build_setup() -> Setup {
     app.execute_contract(
         relayer_a.clone(),
         bond.clone(),
-        &bond::msg::ExecuteMsg::Deposit { for_relayer: relayer_a.to_string() },
+        &bond::msg::ExecuteMsg::Deposit {
+            for_relayer: relayer_a.to_string(),
+        },
         &deposit,
     )
     .unwrap();
     app.execute_contract(
         relayer_b.clone(),
         bond.clone(),
-        &bond::msg::ExecuteMsg::Deposit { for_relayer: relayer_b.to_string() },
+        &bond::msg::ExecuteMsg::Deposit {
+            for_relayer: relayer_b.to_string(),
+        },
         &deposit,
     )
     .unwrap();
@@ -190,26 +204,38 @@ fn build_setup() -> Setup {
     app.execute_contract(
         relayer_a.clone(),
         registry.clone(),
-        &relayer_registry::msg::ExecuteMsg::Register { pubkey: vec![0xaa, 0xbb] },
+        &relayer_registry::msg::ExecuteMsg::Register {
+            pubkey: vec![0xaa, 0xbb],
+        },
         &[],
     )
     .unwrap();
     app.execute_contract(
         relayer_b.clone(),
         registry.clone(),
-        &relayer_registry::msg::ExecuteMsg::Register { pubkey: vec![0xcc, 0xdd] },
+        &relayer_registry::msg::ExecuteMsg::Register {
+            pubkey: vec![0xcc, 0xdd],
+        },
         &[],
     )
     .unwrap();
 
-    Setup { app, tusdc, bond, bridge_mint, verifier, relayer_a, relayer_b }
+    Setup {
+        app,
+        tusdc,
+        bond,
+        bridge_mint,
+        verifier,
+        relayer_a,
+        relayer_b,
+    }
 }
 
 fn make_envelope(nonce: u64, dest_app: &Addr) -> MessageEnvelope {
     MessageEnvelope {
-        source_chain_id: "11155111".to_string(),     // Sepolia
+        source_chain_id: "11155111".to_string(), // Sepolia
         source_app: "vault_on_sepolia".to_string(),
-        destination_chain_id: "pion-1".to_string(),  // Neutron
+        destination_chain_id: "pion-1".to_string(), // Neutron
         destination_app: dest_app.to_string(),
         action: [0u8; 4],
         payload: to_json_binary(&BridgePayload {
@@ -261,8 +287,15 @@ fn make_tessera_proof(msg_id_str: &str) -> (Vec<u8>, String) {
 
 #[test]
 fn test_s1_honest_delivery() {
-    let Setup { mut app, tusdc, bond, bridge_mint, verifier, relayer_a, relayer_b: _ } =
-        build_setup();
+    let Setup {
+        mut app,
+        tusdc,
+        bond,
+        bridge_mint,
+        verifier,
+        relayer_a,
+        relayer_b: _,
+    } = build_setup();
 
     let env = make_envelope(0, &bridge_mint);
     // nonce=0: msg_id = "msg:11155111:vault_on_sepolia:0"
@@ -302,24 +335,49 @@ fn test_s1_honest_delivery() {
     // User receives 500 tUSDC.
     let balance: Uint128 = app
         .wrap()
-        .query_wasm_smart(tusdc, &tusdc::msg::QueryMsg::Balance { addr: a("user").to_string() })
+        .query_wasm_smart(
+            tusdc,
+            &tusdc::msg::QueryMsg::Balance {
+                addr: a("user").to_string(),
+            },
+        )
         .unwrap();
-    assert_eq!(balance, Uint128::new(500_000_000), "user should receive 500 tUSDC");
+    assert_eq!(
+        balance,
+        Uint128::new(500_000_000),
+        "user should receive 500 tUSDC"
+    );
 
     // relayer_a bond intact.
     let bond_bal: Uint128 = app
         .wrap()
-        .query_wasm_smart(bond, &bond::msg::QueryMsg::Balance { addr: relayer_a.to_string() })
+        .query_wasm_smart(
+            bond,
+            &bond::msg::QueryMsg::Balance {
+                addr: relayer_a.to_string(),
+            },
+        )
         .unwrap();
-    assert_eq!(bond_bal, Uint128::new(100_000_000), "relayer_a bond should be intact");
+    assert_eq!(
+        bond_bal,
+        Uint128::new(100_000_000),
+        "relayer_a bond should be intact"
+    );
 }
 
 // ── S-2: Lying relayer (R-31) ─────────────────────────────────────────────────
 
 #[test]
 fn test_s2_lying_relayer() {
-    let Setup { mut app, tusdc: _, bond, bridge_mint, verifier, relayer_a, relayer_b } =
-        build_setup();
+    let Setup {
+        mut app,
+        tusdc: _,
+        bond,
+        bridge_mint,
+        verifier,
+        relayer_a,
+        relayer_b,
+    } = build_setup();
 
     let env = make_envelope(0, &bridge_mint);
     // Correct proof and fingerprint for this message.
@@ -345,9 +403,18 @@ fn test_s2_lying_relayer() {
 
     let a_bal_before: Uint128 = app
         .wrap()
-        .query_wasm_smart(bond.clone(), &bond::msg::QueryMsg::Balance { addr: relayer_a.to_string() })
+        .query_wasm_smart(
+            bond.clone(),
+            &bond::msg::QueryMsg::Balance {
+                addr: relayer_a.to_string(),
+            },
+        )
         .unwrap();
-    let b_native_before = app.wrap().query_balance(relayer_b.clone(), "untrn").unwrap().amount;
+    let b_native_before = app
+        .wrap()
+        .query_balance(relayer_b.clone(), "untrn")
+        .unwrap()
+        .amount;
 
     // relayer_b challenges with the correct fingerprint and a valid proof.
     app.execute_contract(
@@ -365,22 +432,46 @@ fn test_s2_lying_relayer() {
     // relayer_a slashed 50%.
     let a_bal_after: Uint128 = app
         .wrap()
-        .query_wasm_smart(bond.clone(), &bond::msg::QueryMsg::Balance { addr: relayer_a.to_string() })
+        .query_wasm_smart(
+            bond.clone(),
+            &bond::msg::QueryMsg::Balance {
+                addr: relayer_a.to_string(),
+            },
+        )
         .unwrap();
     let expected_slash = a_bal_before * Uint128::new(5_000) / Uint128::new(10_000);
-    assert_eq!(a_bal_after, a_bal_before - expected_slash, "relayer_a should lose 50%");
+    assert_eq!(
+        a_bal_after,
+        a_bal_before - expected_slash,
+        "relayer_a should lose 50%"
+    );
 
     // relayer_b receives slash reward as native untrn.
-    let b_native_after = app.wrap().query_balance(relayer_b.clone(), "untrn").unwrap().amount;
-    assert_eq!(b_native_after, b_native_before + expected_slash, "relayer_b should gain 50%");
+    let b_native_after = app
+        .wrap()
+        .query_balance(relayer_b.clone(), "untrn")
+        .unwrap()
+        .amount;
+    assert_eq!(
+        b_native_after,
+        b_native_before + expected_slash,
+        "relayer_b should gain 50%"
+    );
 }
 
 // ── S-3: Silent relayer (R-32) ────────────────────────────────────────────────
 
 #[test]
 fn test_s3_silent_relayer() {
-    let Setup { mut app, tusdc, bond, bridge_mint, verifier, relayer_a, relayer_b } =
-        build_setup();
+    let Setup {
+        mut app,
+        tusdc,
+        bond,
+        bridge_mint,
+        verifier,
+        relayer_a,
+        relayer_b,
+    } = build_setup();
 
     // nonce=0 → original assignee = relayer_a (index 0 % 2 = 0).
     let env = make_envelope(0, &bridge_mint);
@@ -422,42 +513,86 @@ fn test_s3_silent_relayer() {
 
     let balance: Uint128 = app
         .wrap()
-        .query_wasm_smart(tusdc, &tusdc::msg::QueryMsg::Balance { addr: a("user").to_string() })
+        .query_wasm_smart(
+            tusdc,
+            &tusdc::msg::QueryMsg::Balance {
+                addr: a("user").to_string(),
+            },
+        )
         .unwrap();
-    assert_eq!(balance, Uint128::new(500_000_000), "user should receive 500 tUSDC");
+    assert_eq!(
+        balance,
+        Uint128::new(500_000_000),
+        "user should receive 500 tUSDC"
+    );
 
     let a_bal_before: Uint128 = app
         .wrap()
-        .query_wasm_smart(bond.clone(), &bond::msg::QueryMsg::Balance { addr: relayer_a.to_string() })
+        .query_wasm_smart(
+            bond.clone(),
+            &bond::msg::QueryMsg::Balance {
+                addr: relayer_a.to_string(),
+            },
+        )
         .unwrap();
-    let b_native_before = app.wrap().query_balance(relayer_b.clone(), "untrn").unwrap().amount;
+    let b_native_before = app
+        .wrap()
+        .query_balance(relayer_b.clone(), "untrn")
+        .unwrap()
+        .amount;
 
     // Claim absence slash — relayer_a slashed 50%, relayer_b receives.
     app.execute_contract(
         relayer_b.clone(),
         verifier.clone(),
-        &VerifierExecute::ClaimAbsenceSlash { submission_id: sub_id },
+        &VerifierExecute::ClaimAbsenceSlash {
+            submission_id: sub_id,
+        },
         &[],
     )
     .unwrap();
 
     let a_bal_after: Uint128 = app
         .wrap()
-        .query_wasm_smart(bond.clone(), &bond::msg::QueryMsg::Balance { addr: relayer_a.to_string() })
+        .query_wasm_smart(
+            bond.clone(),
+            &bond::msg::QueryMsg::Balance {
+                addr: relayer_a.to_string(),
+            },
+        )
         .unwrap();
     let expected_slash = a_bal_before * Uint128::new(5_000) / Uint128::new(10_000);
-    assert_eq!(a_bal_after, a_bal_before - expected_slash, "relayer_a slashed 50% for absence");
+    assert_eq!(
+        a_bal_after,
+        a_bal_before - expected_slash,
+        "relayer_a slashed 50% for absence"
+    );
 
-    let b_native_after = app.wrap().query_balance(relayer_b.clone(), "untrn").unwrap().amount;
-    assert_eq!(b_native_after, b_native_before + expected_slash, "relayer_b receives slash reward");
+    let b_native_after = app
+        .wrap()
+        .query_balance(relayer_b.clone(), "untrn")
+        .unwrap()
+        .amount;
+    assert_eq!(
+        b_native_after,
+        b_native_before + expected_slash,
+        "relayer_b receives slash reward"
+    );
 }
 
 // ── S-4: Frivolous challenge (R-33) ──────────────────────────────────────────
 
 #[test]
 fn test_s4_frivolous_challenge() {
-    let Setup { mut app, tusdc, bond, bridge_mint, verifier, relayer_a, relayer_b } =
-        build_setup();
+    let Setup {
+        mut app,
+        tusdc,
+        bond,
+        bridge_mint,
+        verifier,
+        relayer_a,
+        relayer_b,
+    } = build_setup();
 
     let env = make_envelope(0, &bridge_mint);
     let (proof_bytes, true_fp) = make_tessera_proof("msg:11155111:vault_on_sepolia:0");
@@ -480,11 +615,21 @@ fn test_s4_frivolous_challenge() {
 
     let a_bal_before: Uint128 = app
         .wrap()
-        .query_wasm_smart(bond.clone(), &bond::msg::QueryMsg::Balance { addr: relayer_a.to_string() })
+        .query_wasm_smart(
+            bond.clone(),
+            &bond::msg::QueryMsg::Balance {
+                addr: relayer_a.to_string(),
+            },
+        )
         .unwrap();
     let b_bal_before: Uint128 = app
         .wrap()
-        .query_wasm_smart(bond.clone(), &bond::msg::QueryMsg::Balance { addr: relayer_b.to_string() })
+        .query_wasm_smart(
+            bond.clone(),
+            &bond::msg::QueryMsg::Balance {
+                addr: relayer_b.to_string(),
+            },
+        )
         .unwrap();
 
     // relayer_b files a frivolous challenge with empty evidence (empty = invalid proof stub).
@@ -503,16 +648,33 @@ fn test_s4_frivolous_challenge() {
     // relayer_b slashed 25%, relayer_a bond unchanged (reward goes to relayer_a wallet).
     let b_bal_after: Uint128 = app
         .wrap()
-        .query_wasm_smart(bond.clone(), &bond::msg::QueryMsg::Balance { addr: relayer_b.to_string() })
+        .query_wasm_smart(
+            bond.clone(),
+            &bond::msg::QueryMsg::Balance {
+                addr: relayer_b.to_string(),
+            },
+        )
         .unwrap();
     let expected_slash = b_bal_before * Uint128::new(2_500) / Uint128::new(10_000);
-    assert_eq!(b_bal_after, b_bal_before - expected_slash, "relayer_b slashed 25%");
+    assert_eq!(
+        b_bal_after,
+        b_bal_before - expected_slash,
+        "relayer_b slashed 25%"
+    );
 
     let a_bal_after: Uint128 = app
         .wrap()
-        .query_wasm_smart(bond.clone(), &bond::msg::QueryMsg::Balance { addr: relayer_a.to_string() })
+        .query_wasm_smart(
+            bond.clone(),
+            &bond::msg::QueryMsg::Balance {
+                addr: relayer_a.to_string(),
+            },
+        )
         .unwrap();
-    assert_eq!(a_bal_after, a_bal_before, "relayer_a bond unchanged after frivolous challenge");
+    assert_eq!(
+        a_bal_after, a_bal_before,
+        "relayer_a bond unchanged after frivolous challenge"
+    );
 
     // Advance past challenge window — message can still execute.
     app.update_block(|b| b.time = b.time.plus_seconds(61));
@@ -530,16 +692,31 @@ fn test_s4_frivolous_challenge() {
 
     let balance: Uint128 = app
         .wrap()
-        .query_wasm_smart(tusdc, &tusdc::msg::QueryMsg::Balance { addr: a("user").to_string() })
+        .query_wasm_smart(
+            tusdc,
+            &tusdc::msg::QueryMsg::Balance {
+                addr: a("user").to_string(),
+            },
+        )
         .unwrap();
-    assert_eq!(balance, Uint128::new(500_000_000), "user receives tokens after frivolous challenge");
+    assert_eq!(
+        balance,
+        Uint128::new(500_000_000),
+        "user receives tokens after frivolous challenge"
+    );
 }
 
 // ── Edge cases ────────────────────────────────────────────────────────────────
 
 #[test]
 fn test_execute_before_challenge_window_reverts() {
-    let Setup { mut app, bridge_mint, verifier, relayer_a, .. } = build_setup();
+    let Setup {
+        mut app,
+        bridge_mint,
+        verifier,
+        relayer_a,
+        ..
+    } = build_setup();
     let env = make_envelope(0, &bridge_mint);
     let event_ts = app.block_info().time.seconds();
     let res = app
@@ -572,7 +749,14 @@ fn test_execute_before_challenge_window_reverts() {
 
 #[test]
 fn test_challenge_after_window_reverts() {
-    let Setup { mut app, bridge_mint, verifier, relayer_a, relayer_b, .. } = build_setup();
+    let Setup {
+        mut app,
+        bridge_mint,
+        verifier,
+        relayer_a,
+        relayer_b,
+        ..
+    } = build_setup();
     let env = make_envelope(0, &bridge_mint);
     let event_ts = app.block_info().time.seconds();
     let res = app
@@ -606,7 +790,13 @@ fn test_challenge_after_window_reverts() {
 
 #[test]
 fn test_double_execute_reverts() {
-    let Setup { mut app, bridge_mint, verifier, relayer_a, .. } = build_setup();
+    let Setup {
+        mut app,
+        bridge_mint,
+        verifier,
+        relayer_a,
+        ..
+    } = build_setup();
     let env = make_envelope(0, &bridge_mint);
     let (proof_bytes, fp) = make_tessera_proof("msg:11155111:vault_on_sepolia:0");
     let event_ts = app.block_info().time.seconds();
@@ -651,7 +841,13 @@ fn test_double_execute_reverts() {
 
 #[test]
 fn test_absence_slash_no_handover_reverts() {
-    let Setup { mut app, bridge_mint, verifier, relayer_a, .. } = build_setup();
+    let Setup {
+        mut app,
+        bridge_mint,
+        verifier,
+        relayer_a,
+        ..
+    } = build_setup();
     let env = make_envelope(0, &bridge_mint);
     let (proof_bytes, fp) = make_tessera_proof("msg:11155111:vault_on_sepolia:0");
     let event_ts = app.block_info().time.seconds();
@@ -685,7 +881,9 @@ fn test_absence_slash_no_handover_reverts() {
         .execute_contract(
             a("anyone"),
             verifier,
-            &VerifierExecute::ClaimAbsenceSlash { submission_id: sub_id },
+            &VerifierExecute::ClaimAbsenceSlash {
+                submission_id: sub_id,
+            },
             &[],
         )
         .unwrap_err();

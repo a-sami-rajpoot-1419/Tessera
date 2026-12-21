@@ -22,9 +22,6 @@ deprecated = "allow"
 cosmwasm-std      = { version = "=2.1.4", features = ["cosmwasm_2_0"] }
 cosmwasm-schema   = "=2.1.4"
 cw-storage-plus   = "2.0"
-cw2               = "2.0"
-cw20              = { version = "2.0", features = [] }
-cw20-base         = { version = "2.0", features = ["library"] }
 schemars          = "0.8"
 serde             = { version = "1.0", default-features = false, features = ["derive"] }
 thiserror         = "1.0"

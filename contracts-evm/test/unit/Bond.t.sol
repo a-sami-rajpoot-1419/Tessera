@@ -15,7 +15,8 @@ contract BondTest is Test {
         bond.setVerifier(verifier);
     }
 
-    // ─── deposit ──────────────────────────────────────────────────────────────
+    // ─── deposit
+    // ──────────────────────────────────────────────────────────────
 
     function test_deposit_zero_reverts() public {
         vm.expectRevert(Bond.ZeroDeposit.selector);
@@ -40,7 +41,8 @@ contract BondTest is Test {
         bond.deposit{ value: 1 ether }(alice);
     }
 
-    // ─── requestWithdrawal ────────────────────────────────────────────────────
+    // ─── requestWithdrawal
+    // ────────────────────────────────────────────────────
 
     function test_requestWithdrawal_reducesBalance() public {
         uint256 initial = bond.INITIAL_BOND();
@@ -82,7 +84,8 @@ contract BondTest is Test {
         bond.requestWithdrawal(0.005 ether); // second request must revert
     }
 
-    // ─── withdraw ─────────────────────────────────────────────────────────────
+    // ─── withdraw
+    // ─────────────────────────────────────────────────────────────
 
     function test_withdraw_beforeCooldown_reverts() public {
         bond.deposit{ value: 0.5 ether }(alice);
@@ -111,19 +114,20 @@ contract BondTest is Test {
         bond.withdraw();
     }
 
-    // ─── slash ────────────────────────────────────────────────────────────────
+    // ─── slash
+    // ────────────────────────────────────────────────────────────────
 
     function test_slash_notVerifier_reverts() public {
         bond.deposit{ value: 1 ether }(alice);
         vm.prank(alice);
         vm.expectRevert(Bond.NotVerifier.selector);
-        bond.slash(alice, bob, 5_000);
+        bond.slash(alice, bob, 5000);
     }
 
     function test_slash_50pct_movesHalfToBob() public {
         bond.deposit{ value: 1 ether }(alice);
         vm.prank(verifier);
-        bond.slash(alice, bob, 5_000);
+        bond.slash(alice, bob, 5000);
         assertEq(bond.balanceOf(alice), 0.5 ether);
         assertEq(bob.balance, 0.5 ether);
     }
@@ -131,7 +135,7 @@ contract BondTest is Test {
     function test_slash_25pct() public {
         bond.deposit{ value: 1 ether }(alice);
         vm.prank(verifier);
-        bond.slash(alice, bob, 2_500);
+        bond.slash(alice, bob, 2500);
         assertEq(bond.balanceOf(alice), 0.75 ether);
         assertEq(bob.balance, 0.25 ether);
     }
@@ -155,10 +159,11 @@ contract BondTest is Test {
         vm.expectEmit(true, true, false, true);
         emit Bond.Slashed(alice, bob, 0.5 ether);
         vm.prank(verifier);
-        bond.slash(alice, bob, 5_000);
+        bond.slash(alice, bob, 5000);
     }
 
-    // ─── meetsOperatingThreshold ──────────────────────────────────────────────
+    // ─── meetsOperatingThreshold
+    // ──────────────────────────────────────────────
 
     function test_meetsOperatingThreshold_trueWhenAbove() public {
         bond.deposit{ value: bond.OPERATING_THRESHOLD() }(alice);
@@ -170,7 +175,8 @@ contract BondTest is Test {
         assertFalse(bond.meetsOperatingThreshold(alice));
     }
 
-    // ─── fuzz: deposit ────────────────────────────────────────────────────────
+    // ─── fuzz: deposit
+    // ────────────────────────────────────────────────────────
 
     function testFuzz_deposit_creditsExactAmount(uint96 amount) public {
         vm.assume(amount > 0);
@@ -178,5 +184,5 @@ contract BondTest is Test {
         assertEq(bond.balanceOf(alice), amount);
     }
 
-    receive() external payable {}
+    receive() external payable { }
 }

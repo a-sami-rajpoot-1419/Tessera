@@ -10,26 +10,28 @@ import "../../src/BridgeMint.sol";
 import "../../src/libraries/MessageEnvelope.sol";
 import "../helpers/TestableVerifier.sol";
 
-/// @title BridgeScenariosTest — Integration tests for all four Tessera demo scenarios (R-30 to R-33)
-///
+/// @title BridgeScenariosTest — Integration tests for all four Tessera demo scenarios (R-30 to
+/// R-33)
 ///  S-1: Honest delivery       — relayer A submits valid proof, window expires, message executes.
 ///  S-2: Lying relayer         — relayer A lies (wrong fingerprint), B challenges, A slashed 50%.
-///  S-3: Silent relayer        — relayer A is the assigned submitter but stays silent; B submits after
-///                               handover, then anyone calls claimAbsenceSlash → A slashed 50%.
-///  S-4: Frivolous challenge   — relayer A submits honestly; B files baseless challenge; B slashed 25%.
-///
+///  S-3: Silent relayer        — relayer A is the assigned submitter but stays silent; B submits
+/// after handover, then anyone calls claimAbsenceSlash → A slashed 50%.
+///  S-4: Frivolous challenge   — relayer A submits honestly; B files baseless challenge; B
+/// slashed 25%.
 /// Registry has exactly two relayers (A=index 0, B=index 1) so rotation is deterministic.
 /// nonce=0 → index 0 % 2 = 0 → relayer A is original assignee.
 /// nonce=1 → index 1 % 2 = 1 → relayer B is original assignee.
 contract BridgeScenariosTest is Test {
-    // ─── Contracts ────────────────────────────────────────────────────────────
+    // ─── Contracts
+    // ────────────────────────────────────────────────────────────
     TUSDC tusdc;
     Bond bond;
     RelayerRegistry registry;
     TestableVerifier verifier;
     BridgeMint bridgeMint;
 
-    // ─── Actors ───────────────────────────────────────────────────────────────
+    // ─── Actors
+    // ───────────────────────────────────────────────────────────────
     address owner = makeAddr("owner");
     address relayerA = makeAddr("relayerA");
     address relayerB = makeAddr("relayerB");
@@ -38,9 +40,10 @@ contract BridgeScenariosTest is Test {
     bytes constant PUBKEY_A = hex"aaaa";
     bytes constant PUBKEY_B = hex"bbbb";
 
-    // ─── Chain IDs ────────────────────────────────────────────────────────────
+    // ─── Chain IDs
+    // ────────────────────────────────────────────────────────────
     bytes32 constant SOURCE_CHAIN = bytes32(uint256(11_155_111)); // Sepolia
-    bytes32 constant DEST_CHAIN = bytes32(uint256(1_329)); // Neutron pion-1
+    bytes32 constant DEST_CHAIN = bytes32(uint256(1329)); // Neutron pion-1
 
     function setUp() public {
         // 1. Deploy TUSDC
@@ -81,9 +84,14 @@ contract BridgeScenariosTest is Test {
         registry.register(PUBKEY_B);
     }
 
-    // ─── Helpers ──────────────────────────────────────────────────────────────
+    // ─── Helpers
+    // ──────────────────────────────────────────────────────────────
 
-    function _buildEnvelope(uint64 nonce, address destApp) internal view returns (MessageEnvelope memory) {
+    function _buildEnvelope(uint64 nonce, address destApp)
+        internal
+        view
+        returns (MessageEnvelope memory)
+    {
         return MessageEnvelope({
             sourceChainId: SOURCE_CHAIN,
             sourceApp: abi.encode(address(bridgeMint)), // source app on the other side
@@ -109,7 +117,8 @@ contract BridgeScenariosTest is Test {
         );
     }
 
-    // ─── S-1: Honest delivery (R-30) ──────────────────────────────────────────
+    // ─── S-1: Honest delivery (R-30)
+    // ──────────────────────────────────────────
 
     /// @notice Relayer A submits a valid proof. After 60s challenge window, anyone executes.
     ///         User receives bridged tokens. No slashing.
@@ -138,7 +147,8 @@ contract BridgeScenariosTest is Test {
         assertEq(bond.balanceOf(relayerA), 0.5 ether, "relayerA bond intact");
     }
 
-    // ─── S-2: Lying relayer (R-31) ────────────────────────────────────────────
+    // ─── S-2: Lying relayer (R-31)
+    // ────────────────────────────────────────────
 
     /// @notice Relayer A submits with a wrong fingerprint. Relayer B challenges with correct proof.
     ///         A is slashed 50%; B receives the slash reward. Message does NOT execute.
@@ -165,15 +175,17 @@ contract BridgeScenariosTest is Test {
         verifier.challenge(submissionId, trueFingerprint, evidenceProof);
 
         // A slashed 50%, reward to B
-        uint256 slashed = (aBalBefore * 5_000) / 10_000;
+        uint256 slashed = (aBalBefore * 5000) / 10_000;
         assertEq(bond.balanceOf(relayerA), aBalBefore - slashed, "relayerA should lose 50%");
         assertEq(relayerB.balance, bBalBefore + slashed, "relayerB should gain slash reward");
     }
 
-    // ─── S-3: Silent relayer (R-32) ───────────────────────────────────────────
+    // ─── S-3: Silent relayer (R-32)
+    // ───────────────────────────────────────────
 
     /// @notice Relayer A (original assignee for nonce=0) stays silent past the 30s handover.
-    ///         Relayer B submits after handover. Message executes. Anyone claims absence slash on A.
+    ///         Relayer B submits after handover. Message executes. Anyone claims absence slash on
+    /// A.
     function test_S3_silent_relayer() public {
         // nonce=0 → original assignee = registry.relayerAt(0 % 2) = relayerA (first registered)
         MessageEnvelope memory env = _buildEnvelope(0, address(bridgeMint));
@@ -205,15 +217,17 @@ contract BridgeScenariosTest is Test {
         // Claim absence slash against A
         verifier.claimAbsenceSlash(submissionId);
 
-        uint256 slashed = (aBalBefore * 5_000) / 10_000;
+        uint256 slashed = (aBalBefore * 5000) / 10_000;
         assertEq(bond.balanceOf(relayerA), aBalBefore - slashed, "relayerA slashed 50% for absence");
         assertEq(relayerB.balance, bBalBefore + slashed, "relayerB receives absence slash reward");
     }
 
-    // ─── S-4: Frivolous challenge (R-33) ──────────────────────────────────────
+    // ─── S-4: Frivolous challenge (R-33)
+    // ──────────────────────────────────────
 
     /// @notice Relayer A submits an honest proof. Relayer B files a baseless challenge
-    ///         with invalid evidence. B is slashed 25%; A receives the reward; message still executes.
+    ///         with invalid evidence. B is slashed 25%; A receives the reward; message still
+    /// executes.
     function test_S4_frivolous_challenge() public {
         MessageEnvelope memory env = _buildEnvelope(0, address(bridgeMint));
         bytes32 trueFingerprint = keccak256("trueFingerprintS4");
@@ -236,7 +250,7 @@ contract BridgeScenariosTest is Test {
         verifier.challenge(submissionId, keccak256("wrongFp"), badEvidence);
 
         // B slashed 25%, A receives reward
-        uint256 slashed = (bBalBefore * 2_500) / 10_000;
+        uint256 slashed = (bBalBefore * 2500) / 10_000;
         assertEq(bond.balanceOf(relayerB), bBalBefore - slashed, "relayerB slashed 25%");
         // A's bond stays the same (reward goes to A's wallet, not bond)
         assertEq(bond.balanceOf(relayerA), aBalBefore, "relayerA bond unchanged");
@@ -247,10 +261,13 @@ contract BridgeScenariosTest is Test {
         // Execute succeeds
         vm.prank(makeAddr("executor"));
         verifier.executeMessage(submissionId, validProof);
-        assertEq(tusdc.balanceOf(user), 500 * 1e18, "user receives tokens after frivolous challenge");
+        assertEq(
+            tusdc.balanceOf(user), 500 * 1e18, "user receives tokens after frivolous challenge"
+        );
     }
 
-    // ─── Edge cases ───────────────────────────────────────────────────────────
+    // ─── Edge cases
+    // ───────────────────────────────────────────────────────────
 
     function test_executeMessage_doubleExecution_reverts() public {
         MessageEnvelope memory env = _buildEnvelope(0, address(bridgeMint));
@@ -339,5 +356,5 @@ contract BridgeScenariosTest is Test {
         verifier.executeMessage(submissionId, evidenceProof);
     }
 
-    receive() external payable {}
+    receive() external payable { }
 }

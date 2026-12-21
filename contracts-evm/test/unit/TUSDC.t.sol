@@ -16,7 +16,8 @@ contract TUSDCTest is Test {
         tusdc = new TUSDC();
     }
 
-    // ─── setBridgeMint ────────────────────────────────────────────────────────
+    // ─── setBridgeMint
+    // ────────────────────────────────────────────────────────
 
     function test_setBridgeMint_onlyOwner() public {
         vm.prank(alice);
@@ -36,7 +37,8 @@ contract TUSDCTest is Test {
         assertEq(tusdc.bridgeMint(), bridgeMintAddr);
     }
 
-    // ─── claim ────────────────────────────────────────────────────────────────
+    // ─── claim
+    // ────────────────────────────────────────────────────────────────
 
     function test_claim_mintsClaimAmount() public {
         vm.prank(alice);
@@ -77,7 +79,8 @@ contract TUSDCTest is Test {
         tusdc.claim();
     }
 
-    // ─── bridgeMintTo ─────────────────────────────────────────────────────────
+    // ─── bridgeMintTo
+    // ─────────────────────────────────────────────────────────
 
     function test_bridgeMintTo_notBridgeMintReverts() public {
         vm.prank(owner);
@@ -95,13 +98,14 @@ contract TUSDCTest is Test {
         assertEq(tusdc.balanceOf(alice), 500 * 1e18);
     }
 
-    // ─── bridgeBurnFrom ───────────────────────────────────────────────────────
+    // ─── bridgeBurnFrom
+    // ───────────────────────────────────────────────────────
 
     function test_bridgeBurnFrom_burnsTokens() public {
         vm.prank(owner);
         tusdc.setBridgeMint(bridgeMintAddr);
         vm.prank(bridgeMintAddr);
-        tusdc.bridgeMintTo(alice, 1_000 * 1e18);
+        tusdc.bridgeMintTo(alice, 1000 * 1e18);
 
         vm.prank(bridgeMintAddr);
         tusdc.bridgeBurnFrom(alice, 400 * 1e18);
@@ -114,7 +118,8 @@ contract TUSDCTest is Test {
         tusdc.bridgeBurnFrom(alice, 1e18);
     }
 
-    // ─── ERC20 basics ─────────────────────────────────────────────────────────
+    // ─── ERC20 basics
+    // ─────────────────────────────────────────────────────────
 
     function test_decimals() public view {
         assertEq(tusdc.decimals(), 18);

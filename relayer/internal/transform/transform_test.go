@@ -564,6 +564,6 @@ func TestHashFunctionSelection(t *testing.T) {
 	leaf := make([]byte, 97)
 	leaf[0] = 0x00
 	expectedSHA := sha256.Sum256(append(leaf[:0:0], leaf...)) // sha256 of same leaf
-	_ = expectedSHA                                            // just verify no panic; full check above
+	_ = expectedSHA                                           // just verify no panic; full check above
 	_ = crypto.Keccak256Hash(leaf)
 }

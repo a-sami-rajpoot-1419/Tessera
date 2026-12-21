@@ -508,4 +508,3 @@ func newScenarioCmd() *cobra.Command {
 		},
 	}
 }
-

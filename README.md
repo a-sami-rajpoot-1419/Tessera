@@ -22,20 +22,36 @@ contracts-evm/       Solidity contracts (Foundry)
 contracts-cosmwasm/  Rust CosmWasm contracts
 relayer/             Go relayer
 frontend/            Next.js app
+tools/               Fixture generator and research spikes (Go, CosmWasm probes)
+devnet/              Local 4-validator Neutron network (Docker)
 supabase/            Database migrations
-docs/                Documentation (v1 pages, being rewritten for v2)
+docs/                Documentation (v1 pages, being rewritten for v2) and research notes
 deployments/         Deployment records
 ```
 
 ## Building and testing
 
 ```bash
-make build   # forge build, cargo build, go build, next build
-make test    # forge test, cargo test, go test -race, tsc
-make lint
+make setup   # install dependencies and submodules
+make build   # forge, cargo (native and wasm), go, next build
+make test    # forge test, cargo test, go test -race
+make lint    # formatters, clippy, vet, staticcheck, eslint, tsc, gas snapshot
+make audit   # cargo audit, govulncheck, pnpm audit, gitleaks
 ```
 
-Requirements: Foundry, Rust (with the `wasm32-unknown-unknown` target), Go and pnpm. Copy `.env.example` to `.env` for anything that talks to a network; never commit `.env`.
+Requirements: Foundry, Rust 1.100 with the `wasm32-unknown-unknown` target, Go 1.26 or later, Node 24 with pnpm 10, and Docker for the devnet. Copy `.env.example` to `.env` for anything that talks to a network; never commit `.env`.
+
+## Local devnet
+
+```bash
+make devnet-up      # build neutrond v11.1.0 (first run only), create genesis, start 4 validators
+make devnet-status  # chain id and height
+make devnet-down    # stop; chain state is kept in devnet/neutron/.data
+```
+
+The network listens on 127.0.0.1 only: RPC on 26657, REST on 1317, gRPC on 9090. Funded test accounts (`deployer`, `relayer1`, `relayer2`, `adversary`, `user1`) are generated fresh for each genesis and listed in `devnet/neutron/.data/accounts.json`. They are throwaway keys for this local chain only.
+
+Research findings that the v2 design depends on, with the commands that reproduce them, are in [docs/research/spikes.md](docs/research/spikes.md).
 
 ## License
 

@@ -28,9 +28,7 @@ pub enum ExecuteMsg {
         proof: Binary,
     },
     /// Anyone claims the absence slash after a handover-period submission executes.
-    ClaimAbsenceSlash {
-        submission_id: String,
-    },
+    ClaimAbsenceSlash { submission_id: String },
 }
 
 #[cw_serde]

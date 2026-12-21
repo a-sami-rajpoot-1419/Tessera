@@ -186,7 +186,7 @@ func TestVerifyConsensusMultiValidator(t *testing.T) {
 	_, err := rand.Read(blockHash)
 	require.NoError(t, err)
 	blockID := types.BlockID{
-		Hash: blockHash,
+		Hash:          blockHash,
 		PartSetHeader: types.PartSetHeader{Total: 1, Hash: blockHash},
 	}
 	ts := time.Now().UTC()

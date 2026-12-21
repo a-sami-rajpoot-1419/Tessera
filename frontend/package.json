@@ -6,7 +6,9 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "start": "next start"
+    "start": "next start",
+    "lint": "eslint . --max-warnings 0",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@cosmjs/cosmwasm-stargate": "^0.38.1",
@@ -18,34 +20,46 @@
     "@radix-ui/react-dropdown-menu": "^2.1.16",
     "@radix-ui/react-select": "^2.2.6",
     "@radix-ui/react-toast": "^1.2.15",
-    "@supabase/supabase-js": "^2.105.3",
+    "@supabase/supabase-js": "^2.120.1",
     "@tanstack/react-query": "^5.100.9",
     "clsx": "^2.1.1",
     "framer-motion": "^12.38.0",
     "gray-matter": "^4.0.3",
     "lucide-react": "^1.14.0",
-    "mermaid": "^11.14.0",
-    "next": "16.2.5",
+    "mermaid": "^11.17.2",
+    "next": "16.5.3",
     "next-mdx-remote": "^6.0.0",
     "react": "19.2.4",
     "react-dom": "19.2.4",
     "react-hook-form": "^7.75.0",
     "tailwind-merge": "^3.5.0",
-    "viem": "^2.48.11",
+    "viem": "^2.58.14",
     "wagmi": "^3.6.9",
-    "zod": "^4.4.3"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "16.5.3",
     "tailwindcss": "^4",
     "typescript": "^5"
   },
   "pnpm": {
     "onlyBuiltDependencies": [
       "sharp"
-    ]
+    ],
+    "overrides": {
+      "js-yaml@<3.15.2": "^3.15.2",
+      "source-map-js@<1.2.2": "^1.2.2",
+      "ws@>=7 <7.5.14": "^7.5.14",
+      "ws@>=8 <8.23.0": "^8.23.0",
+      "katex@<0.18.2": "^0.18.2",
+      "nanoid@>=3 <3.3.18": "^3.3.18",
+      "postcss@<8.5.23": "^8.5.23",
+      "semver@>=7 <7.8.6": "^7.8.6"
+    }
   }
 }

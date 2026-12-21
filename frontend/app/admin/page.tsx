@@ -74,8 +74,11 @@ export default function AdminPage() {
   const [tokenInput, setTokenInput] = useState('');
 
   useEffect(() => {
+    // The token lives in the URL and sessionStorage, which exist only in the
+    // browser; reading it after hydration keeps the server render identical.
     const fromUrl = captureAdminTokenFromUrl();
     if (fromUrl) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- browser-only read, see above
       setTokenReady('ready');
       return;
     }
@@ -148,8 +151,10 @@ export default function AdminPage() {
   }
 
   useEffect(() => {
+    // Re-fetch from both chains when wallets connect or disconnect. The
+    // loading flag is set synchronously so the button disables at once.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     refreshBalances();
-    // Re-fetch when wallets connect/disconnect.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [evmAddress, neutronAddress]);
 

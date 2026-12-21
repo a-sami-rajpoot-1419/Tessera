@@ -9,7 +9,6 @@ import (
 
 	"github.com/tessera-bridge/tessera/internal/chain"
 	"github.com/tessera-bridge/tessera/internal/supabase"
-	"github.com/tessera-bridge/tessera/internal/transform"
 )
 
 // ChallengeRecord tracks a pending submission that the challenger is watching.
@@ -278,16 +277,3 @@ func (r *Runner) VerifySubmission(ctx context.Context, rec ChallengeRecord) (boo
 	}
 	return matches, ourRoot, nil
 }
-
-// dbUpdateDisputeOutcome updates a dispute row after on-chain resolution.
-func (r *Runner) dbUpdateDisputeOutcome(ctx context.Context, id int64, outcome, txHash string) {
-	if r.cfg.DB == nil || id == 0 {
-		return
-	}
-	if err := r.cfg.DB.UpdateDisputeOutcome(ctx, id, outcome, txHash); err != nil {
-		slog.Error("db UpdateDisputeOutcome failed", "id", id, "err", err)
-	}
-}
-
-// Compile-time reference to transform package (ensures it is imported).
-var _ = transform.FlagSHA256

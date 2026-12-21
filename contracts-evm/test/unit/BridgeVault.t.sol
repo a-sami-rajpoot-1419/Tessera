@@ -26,7 +26,8 @@ contract BridgeVaultTest is Test {
         tusdc.approve(address(vault), amount);
     }
 
-    // ─── lock ─────────────────────────────────────────────────────────────────
+    // ─── lock
+    // ─────────────────────────────────────────────────────────────────
 
     function test_lock_transfersTokens() public {
         _mintAndApprove(alice, 500 * 1e18);
@@ -68,7 +69,8 @@ contract BridgeVaultTest is Test {
         vault.lock(200 * 1e18, 1, DEST_CHAIN, DEST_APP, DEST_RECIPIENT);
     }
 
-    // ─── onCrossChainMessage (release) ────────────────────────────────────────
+    // ─── onCrossChainMessage (release)
+    // ────────────────────────────────────────
 
     function test_release_notVerifier_reverts() public {
         _mintAndApprove(alice, 500 * 1e18);
@@ -77,10 +79,7 @@ contract BridgeVaultTest is Test {
         vm.prank(alice);
         vm.expectRevert(BridgeVault.NotVerifier.selector);
         vault.onCrossChainMessage(
-            DEST_CHAIN,
-            DEST_APP,
-            bytes4(0),
-            abi.encode(alice, uint256(500 * 1e18), uint64(1))
+            DEST_CHAIN, DEST_APP, bytes4(0), abi.encode(alice, uint256(500 * 1e18), uint64(1))
         );
     }
 

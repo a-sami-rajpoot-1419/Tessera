@@ -5,10 +5,11 @@ import "./interfaces/IBond.sol";
 
 /// @title Bond — ETH custody and slashing for Tessera relayers
 /// @notice Relayers deposit ETH here. Verifier slashes misbehaving relayers.
-///         Three-tier thresholds (testnet): Initial 0.02 ETH, Operating 0.01 ETH, Deregistration 0.005 ETH.
-///         Production equivalents: 0.5 ETH / 0.25 ETH / 0.125 ETH.
+///         Three-tier thresholds (testnet): Initial 0.02 ETH, Operating 0.01 ETH, Deregistration
+/// 0.005 ETH. Production equivalents: 0.5 ETH / 0.25 ETH / 0.125 ETH.
 contract Bond is IBond {
-    // ─── Constants ───────────────────────────────────────────────────────────
+    // ─── Constants
+    // ───────────────────────────────────────────────────────────
 
     // Testnet values — calibrated to daily faucet yield (~0.05 ETH/day Sepolia).
     // Production: INITIAL=0.5 ETH, OPERATING=0.25 ETH, DEREGISTRATION=0.125 ETH.
@@ -18,7 +19,8 @@ contract Bond is IBond {
     uint256 public constant WITHDRAWAL_COOLDOWN = 1 hours;
     uint256 public constant BASIS_POINTS = 10_000;
 
-    // ─── State ────────────────────────────────────────────────────────────────
+    // ─── State
+    // ────────────────────────────────────────────────────────────────
 
     /// @dev Verifier address. Set once by deployer via setVerifier(); never changeable after.
     address public verifier;
@@ -28,18 +30,21 @@ contract Bond is IBond {
     mapping(address => uint256) public withdrawalRequestedAt;
     mapping(address => uint256) public pendingWithdrawal;
 
-    // ─── Events ───────────────────────────────────────────────────────────────
+    // ─── Events
+    // ───────────────────────────────────────────────────────────────
 
     event Deposited(address indexed relayer, uint256 amount);
     event WithdrawalRequested(address indexed relayer, uint256 amount, uint256 unlocksAt);
     event Withdrawn(address indexed relayer, uint256 amount);
     event Slashed(address indexed target, address indexed recipient, uint256 amount);
 
-    // ─── Events ─ (additional) ───────────────────────────────────────────────
+    // ─── Events ─ (additional)
+    // ───────────────────────────────────────────────
 
     event VerifierSet(address indexed verifier);
 
-    // ─── Errors ───────────────────────────────────────────────────────────────
+    // ─── Errors
+    // ───────────────────────────────────────────────────────────────
 
     error NotVerifier();
     error NotDeployer();
@@ -53,23 +58,27 @@ contract Bond is IBond {
     error TransferFailed();
     error InvalidBps();
 
-    // ─── Modifiers ────────────────────────────────────────────────────────────
+    // ─── Modifiers
+    // ────────────────────────────────────────────────────────────
 
     modifier onlyVerifier() {
         if (msg.sender != verifier) revert NotVerifier();
         _;
     }
 
-    // ─── Constructor ──────────────────────────────────────────────────────────
+    // ─── Constructor
+    // ──────────────────────────────────────────────────────────
 
     constructor() {
         _deployer = msg.sender;
     }
 
-    // ─── One-time verifier init ───────────────────────────────────────────────
+    // ─── One-time verifier init
+    // ───────────────────────────────────────────────
 
-    /// @notice Set the Verifier address. Can only be called once, by the deployer, before any slashing.
-    ///         Follows the standard deploy pattern: Bond → Registry → Verifier → setVerifier.
+    /// @notice Set the Verifier address. Can only be called once, by the deployer, before any
+    /// slashing. Follows the standard deploy pattern: Bond → Registry → Verifier →
+    /// setVerifier.
     /// @param _verifier Address of the deployed Verifier contract.
     function setVerifier(address _verifier) external {
         if (msg.sender != _deployer) revert NotDeployer();
@@ -80,7 +89,8 @@ contract Bond is IBond {
         emit VerifierSet(_verifier);
     }
 
-    // ─── External ─────────────────────────────────────────────────────────────
+    // ─── External
+    // ─────────────────────────────────────────────────────────────
 
     /// @notice Deposit ETH as bond for `relayer`. Anyone can top up a relayer's bond.
     /// @param relayer The relayer account whose bond is increased.
@@ -123,7 +133,8 @@ contract Bond is IBond {
         emit Withdrawn(msg.sender, pending);
     }
 
-    // ─── IBond ────────────────────────────────────────────────────────────────
+    // ─── IBond
+    // ────────────────────────────────────────────────────────────────
 
     /// @inheritdoc IBond
     function balanceOf(address relayer) external view returns (uint256) {
@@ -136,7 +147,8 @@ contract Bond is IBond {
     }
 
     /// @inheritdoc IBond
-    /// @dev `bps` is in basis-points (10_000 = 100%). The full slashed amount is sent to `recipient`.
+    /// @dev `bps` is in basis-points (10_000 = 100%). The full slashed amount is sent to
+    /// `recipient`.
     function slash(address target, address recipient, uint256 bps) external onlyVerifier {
         if (bps == 0 || bps > BASIS_POINTS) revert InvalidBps();
         uint256 bal = _balance[target];
@@ -148,7 +160,8 @@ contract Bond is IBond {
         emit Slashed(target, recipient, amount);
     }
 
-    // ─── Receive ──────────────────────────────────────────────────────────────
+    // ─── Receive
+    // ──────────────────────────────────────────────────────────────
 
-    receive() external payable {}
+    receive() external payable { }
 }

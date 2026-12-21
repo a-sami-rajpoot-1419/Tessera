@@ -47,13 +47,13 @@ type MessageRow struct {
 	// rejects PostgREST's `\\x` prefix as illegal-base64. Treating it as an
 	// opaque string and sending `\\x` (empty bytea) is what every existing
 	// row already uses.
-	Payload string `json:"payload"`
-	Sender             string `json:"sender"`
-	Recipient          string `json:"recipient"`
-	Amount             string `json:"amount"`
-	SourceTxHash       string `json:"source_tx_hash"`
-	SourceBlock        uint64 `json:"source_block"`
-	Status             string `json:"status"`
+	Payload      string `json:"payload"`
+	Sender       string `json:"sender"`
+	Recipient    string `json:"recipient"`
+	Amount       string `json:"amount"`
+	SourceTxHash string `json:"source_tx_hash"`
+	SourceBlock  uint64 `json:"source_block"`
+	Status       string `json:"status"`
 }
 
 // SubmissionRow mirrors the submissions table.

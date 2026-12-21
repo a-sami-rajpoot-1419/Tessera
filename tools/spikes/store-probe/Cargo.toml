@@ -1,0 +1,25 @@
+# Spike S1 probe: writes known keys with each storage shape the outbox could
+# use, so the exact IAVL key layout can be read back from a real chain.
+[package]
+name = "store-probe"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.86"
+resolver = "3"
+license = "Apache-2.0"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+cosmwasm-std = { version = "3.0.12", features = ["cosmwasm_2_2"] }
+cosmwasm-schema = "3.0.12"
+cw-storage-plus = "3.0.1"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+overflow-checks = true

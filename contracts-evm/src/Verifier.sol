@@ -7,8 +7,8 @@ import "./interfaces/IApp.sol";
 import "./libraries/MessageEnvelope.sol";
 
 /// @title Verifier — generic cross-chain message dispatcher for Tessera
-/// @notice Receives relayer submissions, manages 60s challenge windows, slashes misbehaving parties,
-///         and dispatches verified messages to destination apps via IApp.onCrossChainMessage.
+/// @notice Receives relayer submissions, manages 60s challenge windows, slashes misbehaving
+/// parties, and dispatches verified messages to destination apps via IApp.onCrossChainMessage.
 ///
 ///         Rotation rule (R-22): assigned_index = (nonce + elapsed_periods) % relayer_count
 ///         Timings: challenge window = 60s, handover period = 30s.
@@ -16,7 +16,8 @@ import "./libraries/MessageEnvelope.sol";
 ///         P-1 note: _verifyProof is a stub (non-empty proof = valid). Real Patricia trie
 ///         verification wired in P-4. Override _verifyProof in tests via TestableVerifier.
 contract Verifier {
-    // ─── Types ────────────────────────────────────────────────────────────────
+    // ─── Types
+    // ────────────────────────────────────────────────────────────────
 
     enum SubmissionStatus {
         Pending,
@@ -41,15 +42,17 @@ contract Verifier {
         bytes payload;
     }
 
-    // ─── Constants ───────────────────────────────────────────────────────────
+    // ─── Constants
+    // ───────────────────────────────────────────────────────────
 
     uint256 public constant CHALLENGE_WINDOW = 60 seconds;
     uint256 public constant HANDOVER_PERIOD = 30 seconds;
-    uint256 public constant WRONG_SUBMISSION_SLASH_BPS = 5_000; // 50 %
-    uint256 public constant ABSENCE_SLASH_BPS = 5_000; // 50 %
-    uint256 public constant FRIVOLOUS_SLASH_BPS = 2_500; // 25 %
+    uint256 public constant WRONG_SUBMISSION_SLASH_BPS = 5000; // 50 %
+    uint256 public constant ABSENCE_SLASH_BPS = 5000; // 50 %
+    uint256 public constant FRIVOLOUS_SLASH_BPS = 2500; // 25 %
 
-    // ─── State ────────────────────────────────────────────────────────────────
+    // ─── State
+    // ────────────────────────────────────────────────────────────────
 
     IBond public immutable bond;
     IRelayerRegistry public immutable registry;
@@ -62,7 +65,8 @@ contract Verifier {
     // messageId → true once absence-slashed (prevents double-slash)
     mapping(bytes32 => bool) public absenceSlashClaimed;
 
-    // ─── Events ───────────────────────────────────────────────────────────────
+    // ─── Events
+    // ───────────────────────────────────────────────────────────────
 
     event MessageSubmitted(
         bytes32 indexed submissionId,
@@ -72,19 +76,15 @@ contract Verifier {
         uint256 eventTimestamp
     );
     event MessageChallenged(
-        bytes32 indexed submissionId,
-        address indexed challenger,
-        bool challengerWon
+        bytes32 indexed submissionId, address indexed challenger, bool challengerWon
     );
     event MessageExecuted(bytes32 indexed submissionId, bytes32 indexed msgId);
     event AbsenceSlashed(
-        bytes32 indexed msgId,
-        address indexed slashed,
-        address indexed paidTo,
-        uint256 amount
+        bytes32 indexed msgId, address indexed slashed, address indexed paidTo, uint256 amount
     );
 
-    // ─── Errors ───────────────────────────────────────────────────────────────
+    // ─── Errors
+    // ───────────────────────────────────────────────────────────────
 
     error NotPending();
     error ChallengeWindowOpen();
@@ -97,7 +97,8 @@ contract Verifier {
     error RegistryEmpty();
     error InvalidProof();
 
-    // ─── Constructor ──────────────────────────────────────────────────────────
+    // ─── Constructor
+    // ──────────────────────────────────────────────────────────
 
     /// @param _bond     Deployed Bond contract address.
     /// @param _registry Deployed RelayerRegistry contract address.
@@ -106,7 +107,8 @@ contract Verifier {
         registry = IRelayerRegistry(_registry);
     }
 
-    // ─── External ─────────────────────────────────────────────────────────────
+    // ─── External
+    // ─────────────────────────────────────────────────────────────
 
     /// @notice Submit a cross-chain message with a transformed state-root fingerprint.
     /// @param envelope      Full message envelope (R-67).
@@ -122,8 +124,9 @@ contract Verifier {
         if (executedMessages[msgId]) revert MessageAlreadyExecuted();
 
         // Submitter must be an active registered relayer with sufficient bond
-        // (bond threshold check deferred to registry.isActive which benches below-threshold relayers)
-        // Note: we don't enforce rotation assignment here; claimAbsenceSlash handles the economic enforcement
+        // (bond threshold check deferred to registry.isActive which benches below-threshold
+        // relayers) Note: we don't enforce rotation assignment here; claimAbsenceSlash handles the
+        // economic enforcement
 
         submissionId = keccak256(abi.encodePacked(msgId, msg.sender, block.timestamp));
 
@@ -152,7 +155,8 @@ contract Verifier {
     /// @notice Challenge a submission within the 60s window.
     /// @dev If the challenger's evidence proof is valid and the fingerprints differ →
     ///      submitter was lying → slash submitter 50%, pay challenger.
-    ///      If the evidence is invalid → frivolous challenge → slash challenger 25%, pay submitter.
+    ///      If the evidence is invalid → frivolous challenge → slash challenger 25%, pay
+    /// submitter.
     /// @param submissionId      ID returned by submitMessage.
     /// @param correctFingerprint The fingerprint the challenger believes is correct.
     /// @param evidenceProof      Proof showing correctFingerprint is the true state root.
@@ -182,9 +186,11 @@ contract Verifier {
         }
     }
 
-    /// @notice Execute a message after the challenge window has closed without a successful challenge.
+    /// @notice Execute a message after the challenge window has closed without a successful
+    /// challenge.
     /// @param submissionId Submission to execute.
-    /// @param proof        The original proof bytes (callers retrieve from the MessageSubmitted event).
+    /// @param proof        The original proof bytes (callers retrieve from the MessageSubmitted
+    /// event).
     function executeMessage(bytes32 submissionId, bytes calldata proof) external {
         Submission storage sub = submissions[submissionId];
         if (sub.status != SubmissionStatus.Pending) revert NotPending();
@@ -201,16 +207,16 @@ contract Verifier {
         // destinationApp is always ABI-encoded as address (32 bytes); reject malformed payloads.
         if (sub.destinationApp.length != 32) revert InvalidProof();
         address destApp = abi.decode(sub.destinationApp, (address));
-        IApp(destApp).onCrossChainMessage(
-            sub.sourceChainId, sub.sourceApp, sub.action, sub.payload
-        );
+        IApp(destApp).onCrossChainMessage(sub.sourceChainId, sub.sourceApp, sub.action, sub.payload);
 
         emit MessageExecuted(submissionId, sub.msgId);
     }
 
-    /// @notice Claim absence slash after a relayer submitted for a message the original assignee ignored.
+    /// @notice Claim absence slash after a relayer submitted for a message the original assignee
+    /// ignored.
     /// @dev Must be called after the message has been executed by a successor relayer.
-    ///      Derives the original assignee from the rotation rule and verifies the successor ≠ original.
+    ///      Derives the original assignee from the rotation rule and verifies the successor ≠
+    /// original.
     /// @param submissionId The executed submission (submitted by the successor).
     function claimAbsenceSlash(bytes32 submissionId) external {
         Submission storage sub = submissions[submissionId];
@@ -242,9 +248,11 @@ contract Verifier {
         emit AbsenceSlashed(msgId, originalAssignee, sub.submitter, slashedAmount);
     }
 
-    // ─── Internal ─────────────────────────────────────────────────────────────
+    // ─── Internal
+    // ─────────────────────────────────────────────────────────────
 
-    /// @dev Reconstruct the message hash from stored envelope fields (avoids storing abi.encode bytes).
+    /// @dev Reconstruct the message hash from stored envelope fields (avoids storing abi.encode
+    /// bytes).
     function _envelopeHash(Submission storage sub) internal view returns (bytes32) {
         return keccak256(
             abi.encode(
@@ -259,7 +267,8 @@ contract Verifier {
         );
     }
 
-    /// @dev Verifies a TesseraProof — the canonical cross-chain inclusion proof (R-50, R-51, P-4).
+    /// @dev Verifies a TesseraProof — the canonical cross-chain inclusion proof (R-50, R-51,
+    /// P-4).
     ///
     ///      Wire format (all big-endian):
     ///        [0:4]    "TSSP" magic
@@ -294,9 +303,9 @@ contract Verifier {
         bytes32 msgId = bytes32(proof[8:40]);
         if (msgId != messageHash) return false;
 
-        bytes32 leafKey   = bytes32(proof[40:72]);
+        bytes32 leafKey = bytes32(proof[40:72]);
         bytes32 leafValue = bytes32(proof[72:104]);
-        uint32  depth     = uint32(bytes4(proof[104:108]));
+        uint32 depth = uint32(bytes4(proof[104:108]));
 
         if (proof.length != 108 + uint256(depth) * 32) return false;
 
