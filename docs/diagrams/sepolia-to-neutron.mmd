@@ -1,0 +1,23 @@
+sequenceDiagram
+  autonumber
+  actor U as User
+  participant V as BridgeVault (Sepolia)
+  participant O as TesseraOutbox (Sepolia)
+  participant B as Beacon API
+  participant R as Relayer (eth-updater, executor)
+  participant L as eth-light-client (Neutron)
+  participant I as inbox (Neutron)
+  participant M as bridge-mint (Neutron)
+  U->>V: lock(amount, fee, recipient)
+  V->>O: send(dstDomain, dstApp, payload)
+  O-->>O: commitments[id] = 1, emit MessageSent
+  Note over B: about two epochs later the block is finalized
+  R->>B: finality_update
+  R->>L: Update (sync aggregate, BLS verified)
+  R->>L: ProveExecutionHeader(rlp) gives stateRoot
+  R->>I: Execute(message, block, account_proof, storage_proof)
+  I->>L: StateRoot(block)
+  I-->>I: verify MPT proofs, mark executed
+  I->>M: OnMessage(payload, executor)
+  M-->>U: mint amount - fee
+  M-->>R: mint fee

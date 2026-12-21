@@ -1,0 +1,24 @@
+sequenceDiagram
+  autonumber
+  actor U as User
+  participant M as bridge-mint (Neutron)
+  participant O as outbox (Neutron)
+  participant H as Relayer (header-relay)
+  participant W as Watcher
+  participant T as TendermintLightClient (Sepolia)
+  participant X as Relayer (executor)
+  participant I as TesseraInbox (Sepolia)
+  participant V as BridgeVault (Sepolia)
+  U->>M: Burn(recipient, fee) with funds
+  M->>O: Send(payload)
+  O-->>O: store 0x01 ‖ id = 0x01
+  H->>T: submitHeader(trusted, header H+1, commit, validators), bond locked
+  W->>T: read submission, verify every signature off-chain
+  Note over T: challenge window W
+  H->>T: finalize(pendingId), bond unlocked
+  X->>I: execute(message, H+1, ICS23 proof from height H)
+  I->>T: consensus state at H+1 gives appHash
+  I-->>I: verify IAVL then multistore proof, mark executed
+  I->>V: onMessage(payload, executor)
+  V-->>U: transfer amount - fee
+  V-->>X: transfer fee

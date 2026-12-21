@@ -1,0 +1,25 @@
+flowchart LR
+  subgraph S[Ethereum Sepolia]
+    SO[TesseraOutbox]
+    SI[TesseraInbox]
+    TLC[TendermintLightClient]
+    BM[BondManager]
+    BV[BridgeVault]
+    T[TUSDC]
+  end
+  subgraph N[Neutron]
+    NO[outbox]
+    NI[inbox]
+    ELC[eth-light-client]
+    MINT[bridge-mint]
+  end
+  BV -- send --> SO
+  SO -. "MPT storage proof" .-> NI
+  NI -- state_root --> ELC
+  NI -- on_message --> MINT
+  MINT -- send --> NO
+  NO -. "ICS23 proof" .-> SI
+  SI -- consensus state --> TLC
+  TLC -- lock / slash --> BM
+  SI -- onMessage --> BV
+  BV -- transfer --> T

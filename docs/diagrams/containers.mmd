@@ -1,0 +1,37 @@
+%% C4 level 2: containers
+flowchart TB
+  subgraph sep[Sepolia]
+    outboxE[TesseraOutbox]
+    inboxE[TesseraInbox]
+    tlc[TendermintLightClient]
+    bond[BondManager]
+    vault[BridgeVault]
+    tusdc[TUSDC]
+  end
+  subgraph neu[Neutron]
+    outboxN[outbox]
+    inboxN[inbox]
+    elc[eth-light-client]
+    mint[bridge-mint]
+  end
+  subgraph off[Off-chain]
+    relayer[Go relayer: header-relay, watcher, eth-updater, executor, indexer]
+    db[(Postgres)]
+    web[Next.js website]
+  end
+  vault --> outboxE
+  vault --> tusdc
+  inboxE --> tlc
+  tlc --> bond
+  inboxE --> vault
+  mint --> outboxN
+  inboxN --> elc
+  inboxN --> mint
+  relayer --> tlc
+  relayer --> inboxE
+  relayer --> elc
+  relayer --> inboxN
+  relayer --> db
+  web --> db
+  web --> sep
+  web --> neu

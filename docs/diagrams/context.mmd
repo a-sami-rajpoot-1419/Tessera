@@ -1,0 +1,17 @@
+%% C4 level 1: system context
+flowchart LR
+  user([User with Sepolia and Neutron wallets])
+  op([Relayer operators])
+  visitor([Website visitor])
+  subgraph tessera[Tessera]
+    sys[Tessera bridge: contracts on both chains, relayers, website]
+  end
+  sepolia[(Ethereum Sepolia)]
+  neutron[(Neutron)]
+  beacon[(Sepolia beacon API)]
+  user -- "lock / burn tUSDC, self-relay" --> sys
+  visitor -- "watch transfers, trust panel" --> sys
+  op -- "run relayer roles, post bonds" --> sys
+  sys -- "contracts, txs" --> sepolia
+  sys -- "contracts, txs" --> neutron
+  sys -- "light-client updates" --> beacon

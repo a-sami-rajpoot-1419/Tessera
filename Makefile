@@ -41,6 +41,7 @@ lint:
 	cd tools && test -z "$$(gofmt -l .)" && go vet ./... && $(STATICCHECK) ./...
 	cd frontend && pnpm lint
 	cd frontend && pnpm typecheck
+	cd frontend && pnpm check:diagrams
 
 # Dependency and secret audit. The contract audit pipeline (slither, aderyn,
 # semgrep, halmos, echidna, medusa) is added with the v2 contracts.

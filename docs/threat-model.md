@@ -1,0 +1,109 @@
+# Threat model (v2)
+
+Scope: the v2 protocol in [`SPEC.md`](../SPEC.md), deployed on testnets. Method: STRIDE per trust boundary, plus bridge-specific attacks. Each threat lists its mitigation and the **residual risk** that remains.
+
+Status labels:
+- **design:** the mitigation is specified and will be tested in the phase named.
+- **verified:** the mitigation is covered by a passing test or a measurement.
+
+## 1. Assets
+
+| Asset | Where |
+|---|---|
+| tUSDC locked in `BridgeVault` | Sepolia |
+| Wrapped tUSDC supply | Neutron Token Factory denom |
+| Relayer bonds | `BondManager` (Sepolia ETH) |
+| Light-client state (consensus states, sync committees) | Both chains |
+| Owner, guardian and relayer keys | Operators' machines and the relayer VM |
+| Indexed data shown on the website | Postgres |
+
+## 2. Trust assumptions
+
+| ID | Assumption | If it fails |
+|---|---|---|
+| A-1 | Less than 1/3 of Neutron voting power is Byzantine, within the trusting period | Two conflicting headers can both carry valid quorums. The client freezes (I-8), but a forged-yet-validly-signed header can be finalized before the conflict appears. |
+| A-2 | At least 2/3 of the Ethereum sync committee is honest | Forged Sepolia → Neutron messages. The same assumption is made by every Ethereum light client. |
+| A-3 | At least **one** honest watcher is live and can land a transaction on Sepolia within W | A header with a forged signature finalizes, and forged Neutron → Sepolia messages execute. |
+| A-4 | The deployment checkpoints (Tendermint consensus state, Ethereum bootstrap root) are correct | Both light clients would follow a fake chain. Each checkpoint's source is published in `deployments/<network>.json` so anyone can check it. |
+| A-5 | Owner and guardian keys are not compromised | The owner can recover the client to an arbitrary state, which is effectively a trusted reset. Testnet only; mainnet would need a timelock and multisig. |
+| A-6 | The Ed25519 verifier is exactly ZIP-215 | If it is stricter, honest relayers can be slashed; if looser, forgeries survive a challenge (SPEC §6.5). |
+| A-7 | Sepolia and Neutron are live and do not reorganize finalized blocks | Standard finality assumption. Neither light client ever accepts non-final state. |
+
+## 3. Trust boundaries
+
+<!-- diagram: docs/diagrams/trust-boundaries.mmd -->
+```mermaid
+flowchart TB
+  subgraph Users[Untrusted: users and the public]
+    U[Wallet]
+    V[Website visitor]
+  end
+  subgraph Off[Untrusted for safety: off-chain operators]
+    R[Relayers: header-relay, watcher, eth-updater, executor]
+    IDX[Indexer + Postgres]
+    ADV[Adversary demo service]
+  end
+  subgraph Eth[Trusted: Sepolia consensus]
+    SC[Sepolia contracts]
+  end
+  subgraph Neu[Trusted: Neutron consensus]
+    NC[Neutron contracts]
+  end
+  RPC[Untrusted: RPC providers, beacon API]
+  U --> SC
+  U --> NC
+  R --> SC
+  R --> NC
+  RPC --> R
+  IDX --> V
+  ADV --> SC
+```
+
+Everything outside the two chains' consensus is untrusted for **safety**. Relayers, RPC providers and the indexer can only affect **liveness** and what the website **displays**.
+
+## 4. STRIDE by component
+
+| Component | Threat (STRIDE) | Mitigation | Residual risk |
+|---|---|---|---|
+| TendermintLightClient | **S**poofing: a forged header with fake signatures | Bonded submission; single-signature challenge within W (SPEC §6.4) | A-3 |
+| TendermintLightClient | **T**ampering: a header hash that does not match its fields | Header hash recomputed on-chain from fields (SPEC §6.2 check 4) | — |
+| TendermintLightClient | **T**ampering: a validator set swapped for one the attacker controls | Validator-set hash checked against the header and the trusted `nextValidatorsHash`; 1/3 overlap rule for skipping (checks 5–7) | A-1 |
+| TendermintLightClient | **R**epudiation: the submitter denies the submission | `submitter` stored with the pending header; events emitted | — |
+| TendermintLightClient | **D**enial of service: spam submissions | Each pending header locks `minBond`; submissions are capped by bond / minBond | Costs only capital that is locked for W |
+| TendermintLightClient | **D**oS: a frivolous challenge | The challenge reverts unless the signature is invalid; the challenger pays gas | — |
+| TendermintLightClient | **E**levation of privilege: the owner's `recover` | Owner-only; documented trusted action | A-5 |
+| TesseraInbox (both chains) | **S**poofing: a forged message proof | ICS23 or MPT verification against a finalized root; key and value computed on-chain (SPEC §6.7, §7.2) | — |
+| TesseraInbox | **T**ampering: replay of an executed message | `executed[id]` set before dispatch (I-2) | — |
+| TesseraInbox | **E**levation: reentrancy through the destination app | Checks-effects-interactions plus a reentrancy guard | — |
+| TesseraInbox | **S**poofing: a message from an unregistered app | Source binding per destination app (I-4) | — |
+| eth-light-client | **S**poofing: a forged sync aggregate | BLS verification through host functions, with ≥ 342 participants (SPEC §7.1) | A-2 |
+| eth-light-client | **T**ampering: a wrong execution header | `keccak(rlp) == execution_block_hash` proven via `execution_branch` | — |
+| eth-light-client | **D**oS: a fork with an unknown version | Owner adds future fork versions; updates stop, they are not misverified | Liveness only, until the owner acts |
+| BridgeVault / bridge-mint | **T**ampering: fee above the cap | Checked at source and again at destination | — |
+| BridgeVault / bridge-mint | **E**levation: draining through a forged message | Rate limit bounds the loss per hour; guardian pause | Up to C per hour plus W if A-3 fails |
+| Relayer | **S**poofing: an RPC provider lies | The relayer verifies headers locally with CometBFT `light` and BLS before acting; on-chain verification is authoritative | Liveness only |
+| Relayer | **I**nformation disclosure: key leak | Keys only in `.env` or VM secret files (mode 600); separate keys per role and operator; gitleaks in CI | Operator hygiene |
+| Indexer / website | **T**ampering: wrong numbers displayed | Critical numbers read directly from chain; every number carries a `data-source`; no fallbacks | Display only |
+| Attack demo API | **D**oS / abuse | Turnstile verified server-side; one attack per 10 min globally; secret compared in constant time | — |
+
+## 5. Bridge-specific attacks
+
+| Attack | Mitigation | Status |
+|---|---|---|
+| Forged header, single bad signature | Challenge → reject, 50/50 slash | design (Phase 4); demonstrated live in the attack demo (Phase 10) |
+| Header that does not reach quorum | Power checked at submission | design (Phase 4) |
+| Equivocation (two valid headers at one height) | Freeze (I-8) | design (Phase 4) |
+| Long-range attack with old validator keys | Trusting period < unbonding period; expired client refuses updates | design (Phase 4) |
+| Challenge censorship (the attacker fills blocks during W) | W ≥ 5 slots; two independent watchers; W can be raised per deployment | Residual: A-3 |
+| Front-running the executor | The fee goes to whoever executes; the recipient is unaffected | Accepted |
+| Fee griefing (fee = 0) | The user can self-execute | Accepted |
+| Message for a non-existent recipient | The source validates the recipient's length and that it is non-zero; Cosmos addresses are not further checked | Accepted: funds go to that address |
+| Light client expires (no headers for the trusting period) | Header relayer refreshes before expiry; owner recovery | Liveness |
+| Proof for a non-existent key presented as membership | Value fixed at `0x01`; key computed on-chain; non-existence proofs not accepted | design (Phase 3) |
+| ICS23 leaf/inner confusion (second preimage) | Leaf prefix `0x00` and inner prefixes validated as in ics23 `validateIavlOps` | design (Phase 3) |
+| MPT inline-node confusion | Nodes shorter than 32 bytes compared by value; exact path consumption | design (Phase 3) |
+| Rate-limit bypass by splitting into many messages | The bucket is per app and counts amounts, not messages | design (Phase 3) |
+
+## 6. Out of scope
+
+Mainnet economic security (see SPEC §9.3), MEV beyond front-running the executor, compromise of the chains' consensus beyond A-1 and A-2, and browser-wallet compromise.

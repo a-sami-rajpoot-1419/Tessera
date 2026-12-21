@@ -51,7 +51,7 @@ make devnet-down    # stop; chain state is kept in devnet/neutron/.data
 
 The network listens on 127.0.0.1 only: RPC on 26657, REST on 1317, gRPC on 9090. Funded test accounts (`deployer`, `relayer1`, `relayer2`, `adversary`, `user1`) are generated fresh for each genesis and listed in `devnet/neutron/.data/accounts.json`. They are throwaway keys for this local chain only.
 
-Research findings that the v2 design depends on, with the commands that reproduce them, are in [docs/research/spikes.md](docs/research/spikes.md).
+The v2 protocol is specified in [SPEC.md](SPEC.md), with its [threat model](docs/threat-model.md), [design decisions](docs/adr/README.md) and [documentation index](docs/README.md). Research findings that the v2 design depends on, with the commands that reproduce them, are in [docs/research/spikes.md](docs/research/spikes.md).
 
 ## License
 
