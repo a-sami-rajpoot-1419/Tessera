@@ -8,7 +8,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint . --max-warnings 0",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "check:diagrams": "node scripts/check-diagrams.mjs"
   },
   "dependencies": {
     "@cosmjs/cosmwasm-stargate": "^0.38.1",
@@ -44,6 +45,7 @@
     "@types/react-dom": "^19",
     "eslint": "^9.39.5",
     "eslint-config-next": "16.5.3",
+    "jsdom": "^27.4.0",
     "tailwindcss": "^4",
     "typescript": "^5"
   },

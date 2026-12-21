@@ -1,0 +1,14 @@
+sequenceDiagram
+  autonumber
+  participant A as Adversary (bonded)
+  participant T as TendermintLightClient
+  participant B as BondManager
+  participant W as Watcher
+  A->>T: submitHeader(header with one forged signature)
+  T->>B: lock minBond
+  W->>T: fetch calldata of the submission
+  W-->>W: verify all signatures, signature k is invalid
+  W->>T: challengeSignature(pendingId, submission, k)
+  T-->>T: rebuild sign-bytes for k, Ed25519 ZIP-215 verify fails
+  T->>B: slash(adversary): minBond/2 to watcher, minBond/2 to 0x…dEaD
+  T-->>T: delete pending header, emit HeaderRejected

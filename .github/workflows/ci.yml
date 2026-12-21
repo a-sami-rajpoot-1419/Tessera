@@ -128,6 +128,8 @@ jobs:
         run: pnpm lint
       - name: Type check
         run: pnpm typecheck
+      - name: Diagrams (parse, no drift)
+        run: pnpm check:diagrams
       - name: Build
         run: pnpm build
       - name: Dependency audit

@@ -1,0 +1,24 @@
+flowchart TB
+  subgraph Users[Untrusted: users and the public]
+    U[Wallet]
+    V[Website visitor]
+  end
+  subgraph Off[Untrusted for safety: off-chain operators]
+    R[Relayers: header-relay, watcher, eth-updater, executor]
+    IDX[Indexer + Postgres]
+    ADV[Adversary demo service]
+  end
+  subgraph Eth[Trusted: Sepolia consensus]
+    SC[Sepolia contracts]
+  end
+  subgraph Neu[Trusted: Neutron consensus]
+    NC[Neutron contracts]
+  end
+  RPC[Untrusted: RPC providers, beacon API]
+  U --> SC
+  U --> NC
+  R --> SC
+  R --> NC
+  RPC --> R
+  IDX --> V
+  ADV --> SC
