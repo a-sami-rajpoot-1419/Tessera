@@ -1,0 +1,9 @@
+# Stateful fuzzing of test/fuzz/VaultFuzz.sol. Fixed seed so runs reproduce.
+testMode: property
+prefix: "echidna_"
+seed: 1337
+testLimit: 50000
+seqLen: 50
+shrinkLimit: 2000
+coverage: true
+cryticArgs: ["--foundry-compile-all"]

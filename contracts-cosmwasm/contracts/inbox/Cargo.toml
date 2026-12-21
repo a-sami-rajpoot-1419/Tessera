@@ -1,0 +1,24 @@
+[package]
+name = "inbox"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+cosmwasm-std.workspace = true
+cosmwasm-schema.workspace = true
+cw-storage-plus.workspace = true
+tessera-types.workspace = true
+mpt.workspace = true
+
+[dev-dependencies]
+cw-multi-test.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

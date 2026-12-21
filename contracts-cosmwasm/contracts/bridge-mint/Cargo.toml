@@ -1,22 +1,25 @@
 [package]
-name        = "bridge-mint"
-version     = "0.1.0"
-edition     = "2021"
+name = "bridge-mint"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
 
 [lib]
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-cosmwasm-std    = { workspace = true }
-cosmwasm-schema = { workspace = true }
-cw-storage-plus = { workspace = true }
-schemars        = { workspace = true }
-serde           = { workspace = true }
-thiserror       = { workspace = true }
-tessera-types   = { workspace = true }
+cosmwasm-std.workspace = true
+cosmwasm-schema.workspace = true
+cw-storage-plus.workspace = true
+tessera-types.workspace = true
 
 [dev-dependencies]
-cw-multi-test = { workspace = true }
+inbox = { path = "../inbox" }
+outbox = { path = "../outbox" }
+cw-multi-test.workspace = true
+serde_json.workspace = true
 
 [lints]
 workspace = true

@@ -36,10 +36,14 @@ make setup   # install dependencies and submodules
 make build   # forge, cargo (native and wasm), go, next build
 make test    # forge test, cargo test, go test -race
 make lint    # formatters, clippy, vet, staticcheck, eslint, tsc, gas snapshot
-make audit   # cargo audit, govulncheck, pnpm audit, gitleaks
+make audit   # contract audit (below), cargo audit, govulncheck, pnpm audit, gitleaks
+make wasm    # reproducible CosmWasm build with the pinned optimizer (checksums in artifacts/)
+make vectors # regenerate the cross-language test vectors (CI fails on drift)
 ```
 
-Requirements: Foundry, Rust 1.100 with the `wasm32-unknown-unknown` target, Go 1.26 or later, Node 24 with pnpm 10, and Docker for the devnet. Copy `.env.example` to `.env` for anything that talks to a network; never commit `.env`.
+`make audit-contracts` runs slither, aderyn, semgrep, forge coverage, halmos, echidna, medusa and cosmwasm-check. The findings and how each was resolved are in [docs/security-review.md](docs/security-review.md). `make fixtures-e2e` re-records the real-chain fixtures: a burn on the devnet proven to Sepolia, and a lock on anvil proven to Neutron.
+
+Requirements: Foundry, Rust 1.100 with the `wasm32-unknown-unknown` target, Go 1.26 or later, Node 24 with pnpm 10, and Docker for the devnet and the optimizer. Copy `.env.example` to `.env` for anything that talks to a network; never commit `.env`.
 
 ## Local devnet
 

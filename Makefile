@@ -1,4 +1,9 @@
-.PHONY: setup build test lint audit devnet-image devnet-up devnet-down devnet-status
+.PHONY: setup build test lint audit audit-contracts wasm vectors fixtures-e2e devnet-image devnet-up devnet-down devnet-status
+
+# Pinned CosmWasm optimizer (rustc 1.86); see docs/research/spikes.md.
+OPTIMIZER := cosmwasm/optimizer@sha256:7e0b9229c1a4118d0c9a2af2e7f5d95a91f264c26a2ce5681c779926e74d7f85
+OPTIMIZER_CACHE ?= $(HOME)/.cache/tessera-optimizer
+WASM_CAPABILITIES := iterator,staking,stargate,neutron,cosmwasm_1_1,cosmwasm_1_2,cosmwasm_1_3,cosmwasm_1_4,cosmwasm_2_0,cosmwasm_2_1,cosmwasm_2_2
 
 # Same pinned analyzer versions as CI.
 STATICCHECK := go run honnef.co/go/tools/cmd/staticcheck@v0.8.2
@@ -43,14 +48,42 @@ lint:
 	cd frontend && pnpm typecheck
 	cd frontend && pnpm check:diagrams
 
-# Dependency and secret audit. The contract audit pipeline (slither, aderyn,
-# semgrep, halmos, echidna, medusa) is added with the v2 contracts.
-audit:
+# Dependency, secret and contract audit. Findings and their triage are in
+# docs/security-review.md.
+audit: audit-contracts
 	cd contracts-cosmwasm && cargo audit
 	cd relayer && $(GOVULNCHECK) ./...
 	cd tools && $(GOVULNCHECK) ./...
 	cd frontend && pnpm audit
 	gitleaks git --no-banner --redact .
+
+# Contract audit pipeline. Needs slither 0.11.6, aderyn 0.6.8, semgrep,
+# halmos 0.3.3, echidna 2.3.3, medusa 1.5.1, cosmwasm-check 3.0.12 and Docker.
+audit-contracts: wasm
+	cd contracts-evm && slither . --config-file slither.config.json
+	cd contracts-evm && aderyn . --src src -o cache/aderyn.md
+	cd contracts-evm && semgrep scan --config p/smart-contracts --metrics=off --quiet src
+	cd contracts-evm && forge coverage --no-match-coverage 'test/|lib/' --report summary
+	cd contracts-evm && halmos --match-contract SymbolicProperties --solver-timeout-assertion 0
+	cd contracts-evm && echidna . --contract VaultFuzz --config echidna.yaml
+	cd contracts-evm && medusa fuzz --config medusa.json
+	cosmwasm-check --available-capabilities $(WASM_CAPABILITIES) contracts-cosmwasm/artifacts/*.wasm
+
+# Reproducible contract builds; checksums land in contracts-cosmwasm/artifacts/checksums.txt.
+wasm:
+	mkdir -p $(OPTIMIZER_CACHE)/cargo $(OPTIMIZER_CACHE)/target
+	docker run --rm -u "$$(id -u):$$(id -g)" -e HOME=/tmp -e CARGO_HOME=/tmp/cargo \
+		-v $(CURDIR)/contracts-cosmwasm:/code -v $(OPTIMIZER_CACHE)/cargo:/tmp/cargo \
+		-v $(OPTIMIZER_CACHE)/target:/target $(OPTIMIZER)
+
+# Regenerate the cross-language vectors; CI fails if they drift.
+vectors:
+	cd tools && go run ./fixturegen vectors -out ../test-vectors
+
+# Re-record the real-chain end-to-end fixtures (devnet up; anvil and cast on PATH).
+fixtures-e2e: wasm
+	scripts/fixtures/neutron-burn-proof.sh contracts-evm/test/fixtures/e2e/neutron-burn.json
+	scripts/fixtures/anvil-lock-proof.sh contracts-cosmwasm/contracts/bridge-mint/tests/fixtures/anvil-lock.json
 
 # ── Local devnet ────────────────────────────────────────────────────────────
 # To start over from a fresh genesis: run make devnet-down, delete

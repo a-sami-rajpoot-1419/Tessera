@@ -1,32 +1,41 @@
 [workspace]
 members = [
-    "contracts/relayer-registry",
-    "contracts/verifier",
-    "contracts/bond",
-    "contracts/bridge-vault",
-    "contracts/bridge-mint",
-    "contracts/tusdc",
     "packages/tessera-types",
+    "packages/mpt",
+    "contracts/outbox",
+    "contracts/inbox",
+    "contracts/bridge-mint",
 ]
-resolver = "2"
+# rust-version 1.86 matches the rustc in the pinned cosmwasm/optimizer image;
+# resolver 3 picks dependency versions that support it.
+resolver = "3"
 
-# Test scaffolding across every contract crate uses cosmwasm_std::testing::mock_info,
-# which a recent cosmwasm-std bump deprecated in favour of message_info. The
-# tests still pass — only the lint-with-warnings-as-errors gate fails. Migrating
-# ~44 call sites is mechanical churn we deferred to P-11; allowing the lint
-# workspace-wide unblocks CI without papering over real bugs.
-[workspace.lints.rust]
-deprecated = "allow"
+[workspace.package]
+version      = "0.2.0"
+edition      = "2021"
+rust-version = "1.86"
+license      = "Apache-2.0"
+publish      = false
 
 [workspace.dependencies]
-cosmwasm-std      = { version = "=2.1.4", features = ["cosmwasm_2_0"] }
-cosmwasm-schema   = "=2.1.4"
-cw-storage-plus   = "2.0"
-schemars          = "0.8"
-serde             = { version = "1.0", default-features = false, features = ["derive"] }
-thiserror         = "1.0"
-cw-multi-test     = "2.1"
-tessera-types     = { path = "packages/tessera-types" }
+cosmwasm-std    = { version = "3.0.12", features = ["cosmwasm_2_2"] }
+cosmwasm-schema = "3.0.12"
+cw-storage-plus = "3.0.1"
+cw-multi-test   = { version = "3.0.1", features = ["cosmwasm_2_2"] }
+sha3            = { version = "0.10.8", default-features = false }
+thiserror       = "2.0"
+serde_json      = "1.0"
+tessera-types   = { path = "packages/tessera-types" }
+mpt             = { path = "packages/mpt" }
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+arithmetic_side_effects = "warn"
+cast_possible_truncation = "warn"
+indexing_slicing = "warn"
+unwrap_used = "warn"
 
 [profile.release]
 codegen-units    = 1

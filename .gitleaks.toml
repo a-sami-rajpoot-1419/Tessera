@@ -1,0 +1,16 @@
+# gitleaks configuration: the default rules, plus one narrow allowlist.
+[extend]
+useDefault = true
+
+# Test fixtures and cross-language vectors are public chain data and
+# deterministic synthetic tries: 32-byte hashes and hex keys that the
+# generic-api-key entropy rule mistakes for secrets. Only that rule is
+# relaxed, and only for JSON under fixture and vector directories; every
+# other rule (private keys, tokens, mnemonics) still applies there.
+[[allowlists]]
+description = "Hex test fixtures and vectors"
+targetRules = ["generic-api-key"]
+paths = [
+  '''(^|/)test-vectors/[^/]+\.json$''',
+  '''(^|/)tests?/fixtures/.+\.json$''',
+]

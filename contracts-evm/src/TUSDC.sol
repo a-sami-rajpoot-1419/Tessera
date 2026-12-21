@@ -1,89 +1,33 @@
 // SPDX-License-Identifier: Apache-2.0
 pragma solidity 0.8.24;
 
-import "@openzeppelin/contracts/token/ERC20/ERC20.sol";
-import "@openzeppelin/contracts/access/Ownable.sol";
+import { ERC20 } from "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 
-/// @title TUSDC — test token for the Tessera bridge demo
-/// @notice Freely mintable via claim() with a per-address 24h rate limit. BridgeMint can also
-/// mint/burn.
-contract TUSDC is ERC20, Ownable {
-    // ─── Constants
-    // ───────────────────────────────────────────────────────────
-
+/// @title TUSDC
+/// @notice Test token for the Tessera bridge. Canonical on Sepolia: the only way to create it is
+/// the public faucet, and the bridge only locks and releases it (SPEC §8.1).
+contract TUSDC is ERC20 {
     uint256 public constant CLAIM_AMOUNT = 1000 * 1e18;
     uint256 public constant CLAIM_COOLDOWN = 24 hours;
 
-    // ─── State
-    // ────────────────────────────────────────────────────────────────
-
-    address public bridgeMint;
-    mapping(address => uint256) public lastClaim;
-
-    // ─── Events
-    // ───────────────────────────────────────────────────────────────
+    mapping(address account => uint256) public lastClaim;
 
     event Claimed(address indexed to, uint256 amount);
-    event BridgeMintSet(address indexed bridgeMint);
-    event BridgeMinted(address indexed to, uint256 amount);
-    event BridgeBurned(address indexed from, uint256 amount);
-
-    // ─── Errors
-    // ───────────────────────────────────────────────────────────────
 
     error ClaimTooSoon(uint256 nextClaimAt);
-    error NotBridgeMint();
-    error ZeroAddress();
 
-    // ─── Modifiers
-    // ────────────────────────────────────────────────────────────
+    constructor() ERC20("Test USDC", "tUSDC") { }
 
-    modifier onlyBridgeMint() {
-        if (msg.sender != bridgeMint) revert NotBridgeMint();
-        _;
-    }
-
-    // ─── Constructor
-    // ──────────────────────────────────────────────────────────
-
-    constructor() ERC20("Test USDC", "tUSDC") Ownable(msg.sender) { }
-
-    // ─── External
-    // ─────────────────────────────────────────────────────────────
-
-    /// @notice Set the BridgeMint contract address (the only one allowed to bridge-mint/burn).
-    /// @param _bridgeMint Address of the deployed BridgeMint contract.
-    function setBridgeMint(address _bridgeMint) external onlyOwner {
-        if (_bridgeMint == address(0)) revert ZeroAddress();
-        bridgeMint = _bridgeMint;
-        emit BridgeMintSet(_bridgeMint);
-    }
-
-    /// @notice Claim 1000 tUSDC. Rate-limited to once every 24 hours per address.
+    /// @notice Claim CLAIM_AMOUNT, at most once per CLAIM_COOLDOWN per address.
     function claim() external {
         uint256 last = lastClaim[msg.sender];
-        if (last != 0) {
-            uint256 next = last + CLAIM_COOLDOWN;
-            if (block.timestamp < next) revert ClaimTooSoon(next);
+        // A cooldown measured in hours; validator timestamp drift of seconds is harmless.
+        // slither-disable-next-line timestamp
+        if (last != 0 && block.timestamp < last + CLAIM_COOLDOWN) {
+            revert ClaimTooSoon(last + CLAIM_COOLDOWN);
         }
         lastClaim[msg.sender] = block.timestamp;
         _mint(msg.sender, CLAIM_AMOUNT);
         emit Claimed(msg.sender, CLAIM_AMOUNT);
-    }
-
-    /// @notice Mint `amount` tokens to `to`. Only callable by the BridgeMint contract.
-    /// @param to Recipient address.
-    /// @param amount Amount in wei (18 decimals).
-    function bridgeMintTo(address to, uint256 amount) external onlyBridgeMint {
-        _mint(to, amount);
-        emit BridgeMinted(to, amount);
-    }
-
-    /// @notice Burn `amount` tokens from `from`. Only callable by the BridgeMint contract.
-    /// @param from Token holder whose tokens are burned.
-    /// @param amount Amount in wei (18 decimals).
-    function bridgeBurnFrom(address from, uint256 amount) external onlyBridgeMint {
-        _burn(from, amount);
-        emit BridgeBurned(from, amount);
     }
 }
