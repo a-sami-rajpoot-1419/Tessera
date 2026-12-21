@@ -5,9 +5,11 @@ section: 10
 slug: "limitations"
 ---
 
+> **v1 documentation.** This page documents Tessera v1. Documentation for v2, which adds on-chain light-client verification in both directions, is in progress.
+
 # Limitations
 
-Tessera is a hackathon build. These are the real constraints — not limitations to hide, but trade-offs that were made deliberately to ship a working system within the build window. Each has a clear mitigation path.
+Tessera v1 is a prototype. These are the real constraints — not limitations to hide, but trade-offs that were made deliberately to ship a working system within the build window. Each has a clear mitigation path.
 
 ---
 
@@ -15,7 +17,7 @@ Tessera is a hackathon build. These are the real constraints — not limitations
 
 **What it means:** The relayer trusts the data returned by its configured Sepolia RPC node when verifying source events. If the RPC node lies about a block's state root, the relayer will relay a fraudulent message.
 
-**Why we accept it for now:** Ethereum's sync committee (a set of 512 validators who sign block headers every ~27 hours using BLS signatures) provides a trustless verification mechanism. Implementing sync committee verification requires BLS signature aggregation and beacon chain header tracking — non-trivial additional work beyond the hackathon scope.
+**Why we accept it for now:** Ethereum's sync committee (a set of 512 validators who sign block headers every ~27 hours using BLS signatures) provides a trustless verification mechanism. Implementing sync committee verification requires BLS signature aggregation and beacon chain header tracking — non-trivial additional work beyond the v1 prototype scope.
 
 **Mitigation path:** Integrate sync committee verification in the EthereumPlugin. The relayer would fetch and verify a sync committee signature on the block header before trusting the state root. This is a pure off-chain Go change; no contract changes required.
 
@@ -45,7 +47,7 @@ Tessera is a hackathon build. These are the real constraints — not limitations
 | Handover period | 30 seconds | 5 minutes |
 | Re-registration cooldown | 1 hour | 24 hours |
 
-**Why testnet values are low:** Sepolia faucets yield ~0.05 ETH/day. Neutron pion-1 faucets yield ~2 NTRN/day. Setting bonds at production levels would make the demo non-repeatable within the hackathon window.
+**Why testnet values are low:** Sepolia faucets yield ~0.05 ETH/day. Neutron pion-1 faucets yield ~2 NTRN/day. Setting bonds at production levels would make the demo non-repeatable within the prototype build window.
 
 **All slashing ratios (50%/25%) and economic mechanisms are identical between testnet and production.** Only the absolute amounts change.
 

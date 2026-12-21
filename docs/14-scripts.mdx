@@ -5,9 +5,11 @@ section: 14
 slug: "scripts"
 ---
 
+> **v1 documentation.** This page documents Tessera v1. Documentation for v2, which adds on-chain light-client verification in both directions, is in progress.
+
 # Scripts & Tests
 
-Tessera ships with three families of scripts: **tests** (CI gates), **deploys** (one-shot, idempotent), and **scenarios** (the four hackathon demos). Every file in this section is real and pinned to its path; CI runs the test commands on every push.
+Tessera ships with three families of scripts: **tests** (CI gates), **deploys** (one-shot, idempotent), and **scenarios** (the four v1 demos). Every file in this section is real and pinned to its path; CI runs the test commands on every push.
 
 ---
 
@@ -56,7 +58,7 @@ Tessera ships with three families of scripts: **tests** (CI gates), **deploys** 
 
 ## Scenario Scripts (Live Testnet)
 
-The four hackathon scenarios run against real testnet contracts. Each script is idempotent — it re-uses bonded relayers and produces a unique nonce. They mirror the in-process integration tests under `relayer/internal/scenario`.
+The four v1 scenarios run against real testnet contracts. Each script is idempotent — it re-uses bonded relayers and produces a unique nonce. They mirror the in-process integration tests under `relayer/internal/scenario`.
 
 | Script | Scenario | What it proves |
 |--------|----------|----------------|

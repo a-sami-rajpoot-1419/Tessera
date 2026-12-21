@@ -5,6 +5,8 @@ section: 7
 slug: "developer-guide"
 ---
 
+> **v1 documentation.** This page documents Tessera v1. Documentation for v2, which adds on-chain light-client verification in both directions, is in progress.
+
 # Developer Guide
 
 ---
@@ -164,7 +166,7 @@ The matching shell scripts at `scripts/scenarios/01-honest.sh`, `02-lying.sh`, `
 ## Adding a New Chain Plugin
 
 1. Create `relayer/plugins/<chain-name>/plugin.go`.
-2. Implement the `chain.Plugin` interface — every method is required. The single source of truth is [`relayer/internal/chain/plugin.go`](https://github.com/sami-funavry/Tessera/blob/main/relayer/internal/chain/plugin.go); read it before writing any plugin code. The 13 methods are:
+2. Implement the `chain.Plugin` interface — every method is required. The single source of truth is [`relayer/internal/chain/plugin.go`](https://github.com/a-sami-rajpoot-1419/Tessera/blob/main/relayer/internal/chain/plugin.go); read it before writing any plugin code. The 13 methods are:
 
    ```go
    type Plugin interface {

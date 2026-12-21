@@ -5,6 +5,8 @@ section: 3
 slug: "architecture"
 ---
 
+> **v1 documentation.** This page documents Tessera v1. Documentation for v2, which adds on-chain light-client verification in both directions, is in progress.
+
 # Architecture
 
 ---
@@ -138,7 +140,7 @@ The `destinationApp` field is what makes the system application-agnostic — any
 
 ## Relayer Plugin Model
 
-The single source of truth is [`relayer/internal/chain/plugin.go`](https://github.com/sami-funavry/Tessera/blob/main/relayer/internal/chain/plugin.go). The interface below is copied verbatim:
+The single source of truth is [`relayer/internal/chain/plugin.go`](https://github.com/a-sami-rajpoot-1419/Tessera/blob/main/relayer/internal/chain/plugin.go). The interface below is copied verbatim:
 
 ```go
 type Plugin interface {

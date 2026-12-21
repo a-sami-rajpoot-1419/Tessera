@@ -1,4 +1,4 @@
-.PHONY: build test lint smoke setup
+.PHONY: build test lint setup
 
 setup:
 	@echo "Installing frontend deps..."
@@ -30,6 +30,3 @@ lint:
 	cd contracts-evm && forge fmt --check
 	cd contracts-cosmwasm && cargo clippy --all-targets -- -D warnings
 	cd relayer && go vet ./...
-
-smoke:
-	bash scripts/smoke-test.sh

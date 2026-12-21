@@ -1,6 +1,5 @@
 // Package scenario provides self-contained simulations of the four Tessera demo scenarios.
 // Each function runs entirely in-process with mock plugins — no testnet access required.
-// For real testnet runs, use scripts/scenarios/0N-*.sh.
 package scenario
 
 import (

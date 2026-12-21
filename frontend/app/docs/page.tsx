@@ -21,7 +21,6 @@ import {
   Database,
   Wallet,
   Terminal,
-  ExternalLink,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import Card from '@/components/Card';
@@ -71,12 +70,6 @@ const DOC_SECTIONS: DocSection[] = [
   { id: 'risks', icon: AlertCircle, title: 'Limitations & risks' },
   { id: 'roadmap', icon: Map, title: 'Roadmap' },
 ];
-
-// ---------------------------------------------------------------------------
-// Notion link (Form-2 deliverable)
-// ---------------------------------------------------------------------------
-
-const NOTION_DOC_URL = 'https://www.notion.so/Tessera-35a23e3815fc81a08b60c8fd039ba123';
 
 // ---------------------------------------------------------------------------
 // Shared prose helpers
@@ -225,27 +218,6 @@ function OverviewContent() {
     class REL relayer
     class SV,SR,ST,SB,NV,NM,NT,NB contract`}
         />
-      </ProseSection>
-      <ProseSection label="External documentation">
-        <a
-          href={NOTION_DOC_URL}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex items-center gap-2 px-4 py-3 bg-stone-950 border border-stone-800 rounded-sm hover:border-orange-400/40 hover:bg-stone-900/60 transition-colors text-sm text-stone-300"
-        >
-          <ExternalLink size={14} className="text-orange-400" strokeWidth={1.5} />
-          <span>
-            Open the full Notion documentation
-            <span className="text-stone-500 ml-2 font-mono text-xs">
-              tessera-35a23e3815fc81a08b60c8fd039ba123
-            </span>
-          </span>
-        </a>
-        <p className="text-xs text-stone-500 mt-3 leading-relaxed">
-          The Notion document mirrors this in-app guide with additional PM brief, technical
-          decisions, and post-hackathon roadmap. It is the canonical Form-2 hackathon submission
-          doc; this in-app version is the operator-friendly subset.
-        </p>
       </ProseSection>
     </div>
   );
@@ -1438,7 +1410,7 @@ function ScriptsContent() {
       <p className="text-stone-400 leading-relaxed mb-8">
         Tessera ships with three families of scripts: <strong className="text-stone-200">tests</strong>{' '}
         (CI gates), <strong className="text-stone-200">deploys</strong> (one-shot, idempotent),
-        and <strong className="text-stone-200">scenarios</strong> (the four hackathon demos).
+        and <strong className="text-stone-200">scenarios</strong> (the four v1 demos).
         Every file in this section is real and pinned to its path; CI runs the test commands on
         every push.
       </p>
@@ -1571,7 +1543,7 @@ function ScriptsContent() {
 
       <ProseSection label="Scenario scripts (live testnet)">
         <p className="text-stone-400 leading-relaxed mb-4">
-          The four hackathon scenarios run against real testnet contracts. Each script is
+          The four v1 scenarios run against real testnet contracts. Each script is
           idempotent — it re-uses bonded relayers and produces a unique nonce. They mirror the
           in-process integration tests under <code className="font-mono text-stone-300 text-xs">relayer/internal/scenario</code>.
         </p>
@@ -1691,7 +1663,7 @@ function RisksContent() {
         Honest constraints.
       </h1>
       <p className="text-stone-400 leading-relaxed mb-8">
-        Tessera is a hackathon build. These are the real constraints — not limitations to hide,
+        Tessera v1 is a prototype. These are the real constraints — not limitations to hide,
         but trade-offs made deliberately to ship a working system within the build window. Each
         has a clear mitigation path.
       </p>
