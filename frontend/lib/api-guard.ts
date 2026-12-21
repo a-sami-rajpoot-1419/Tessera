@@ -11,9 +11,8 @@
  *      (CI, scripts) bypass via `X-Tessera-Admin-Secret`.
  *
  *   2. **Per-IP rate limit** — in-process LRU; survives the lifetime of a
- *      single Next.js server. Sufficient for one-instance hackathon hosting;
- *      production should swap for Upstash / Redis. This is documented in
- *      `docs/audit-findings.md` under PROD-08 / SEC-01.
+ *      single Next.js server. Sufficient for one-instance hosting;
+ *      production should swap for Upstash / Redis.
  *
  *   3. **Shared-secret bypass** — if `TESSERA_API_SECRET` is set in env, a
  *      caller presenting it via `X-Tessera-Admin-Secret` skips both checks.

@@ -11,7 +11,7 @@
  * relayer's processing pipeline completes.
  *
  * This route used to run a server-side simulator (relay-helper.ts) — that
- * was P-9.5 hackathon scaffolding and was deleted in the P-10 cutover.
+ * was P-9.5 scaffolding and was deleted in the P-10 cutover.
  */
 
 export const dynamic = 'force-dynamic';

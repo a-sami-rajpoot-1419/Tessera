@@ -438,9 +438,7 @@ func newScenarioCmd() *cobra.Command {
   1     — S-1 Honest delivery: event → submit → execute (no fault)
   2     — S-2 Lying relayer: submitter tampers root → challenger detects → challenge filed
   3     — S-3 Silent relayer: submitter A skips → submitter B takes over
-  4     — S-4 Frivolous challenge: honest submission → baseless challenge → challenger slashed
-
-For real testnet runs use scripts/scenarios/0N-*.sh.`,
+  4     — S-4 Frivolous challenge: honest submission → baseless challenge → challenger slashed`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			ctx := cmd.Context()

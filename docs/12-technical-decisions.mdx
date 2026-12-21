@@ -5,6 +5,8 @@ section: 12
 slug: "technical-decisions"
 ---
 
+> **v1 documentation.** This page documents Tessera v1. Documentation for v2, which adds on-chain light-client verification in both directions, is in progress.
+
 # Technical Decisions
 
 > Architecture decision records (ADRs) for the choices that shaped Tessera. Each entry: context, decision, alternatives, consequences. Cited by file path so future contributors can find the code.
@@ -21,7 +23,7 @@ slug: "technical-decisions"
 
 **Alternatives.**
 
-- *ZK proof of state inclusion* — rejected on cost, latency, and infrastructure complexity for a hackathon scope. Reconsidered as long-term research in [`11-future-work.mdx`](./11-future-work).
+- *ZK proof of state inclusion* — rejected on cost, latency, and infrastructure complexity for the v1 prototype scope. Reconsidered as long-term research in [`11-future-work.mdx`](./11-future-work).
 - *Light-client verification with on-chain header tracking* — viable on EVM (header tracking is cheap) but expensive on Cosmos→EVM because of Ed25519 verification cost (see DEC-02).
 - *Trusted oracle (multisig)* — eliminates the cryptography problem but reintroduces the trust problem Tessera exists to solve.
 
@@ -105,7 +107,7 @@ slug: "technical-decisions"
 
 **Context.** The bonded-relayer model (DEC-03) requires at least two relayers to demonstrate adversarial scenarios — you need a submitter and a challenger to show the slash. Beyond two, additional relayers add operational complexity (race-condition handling for concurrent submissions) without changing what the demo demonstrates.
 
-**Decision.** Run exactly two relayers (Relayer A and Relayer B) for the hackathon demo. Both run identical code, with different keypairs and ports. Per-message role assignment is deterministic and on-chain (R-22): `assigned_index = (nonce + floor(elapsed / handover_period)) % count`. With two relayers, this means message #1 → A, message #2 → B, alternating by nonce.
+**Decision.** Run exactly two relayers (Relayer A and Relayer B) for the v1 demo. Both run identical code, with different keypairs and ports. Per-message role assignment is deterministic and on-chain (R-22): `assigned_index = (nonce + floor(elapsed / handover_period)) % count`. With two relayers, this means message #1 → A, message #2 → B, alternating by nonce.
 
 **Alternatives.**
 
@@ -124,20 +126,20 @@ slug: "technical-decisions"
 
 ## DEC-06: Server-side relay simulator for the frontend demo
 
-**Status:** Accepted (hackathon scope)
+**Status:** Accepted (v1 prototype scope)
 
-**Context.** Wiring the user-facing bridge widget to the full Go-relayer + Verifier dispatch path required the Go relayer to be deployed, addressable, and reliably submitting Patricia↔IAVL proofs to the deployed Verifiers on both chains. Doing all of that with a 90-second user-perceived latency target inside the hackathon window was schedule-incompatible with also delivering polished UX, four working scenarios, and the dashboard.
+**Context.** Wiring the user-facing bridge widget to the full Go-relayer + Verifier dispatch path required the Go relayer to be deployed, addressable, and reliably submitting Patricia↔IAVL proofs to the deployed Verifiers on both chains. Doing all of that with a 90-second user-perceived latency target inside the v1 build window was schedule-incompatible with also delivering polished UX, four working scenarios, and the dashboard.
 
 **Decision.** Implement a server-side relay simulator (`frontend/lib/relay-helper.ts`, exposed via `frontend/app/api/bridge/relay/route.ts`) that performs the destination-side action (Neutron mint or Sepolia release) using Relayer A's wallet directly, and writes the message + submission + 5 lifecycle events to Supabase. The user signs the source-side transaction; the simulator handles destination delivery. Real on-chain transactions, real tx hashes, real balance changes — but the cryptographic proof flow is not exercised in the user-facing path.
 
 **Alternatives.**
 
-- *Wire the full Go relayer + Verifier dispatch path for the user-facing flow* — correct for production; not feasible in the hackathon window. Deferred to post-hackathon (see [`post-hackathon-roadmap.md`](./post-hackathon-roadmap)).
+- *Wire the full Go relayer + Verifier dispatch path for the user-facing flow* — correct for production; not feasible in the v1 build window. Deferred to v2.
 - *Pure mock (no on-chain transactions)* — would disqualify the demo from any "does it work end-to-end" criterion.
 
 **Consequences.**
 
-- This is a hackathon-scope shortcut. **`docs/audit-findings.md` SEC-03 to SEC-15 cover the production gaps this introduces** (private key in env, no signature verification on the relay endpoint, no rate limiting, etc.).
+- This is a v1 prototype shortcut. It defers production work: key management for the relay wallet, request authentication on the relay endpoint, and rate limiting.
 - The proof flow is fully implemented and tested in the contract layer (`forge test` — 88 passing, `cargo test --workspace` — green) and in the Go relayer (`go test -race ./...` clean, including the 35 transform fixture tests). The demo scenarios in `relayer/internal/scenario/` exercise the full path through mock plugins. The gap is specifically the *user-facing* widget invoking the Go relayer rather than the Node.js helper.
 - Mainnet path: replace `frontend/lib/relay-helper.ts` with an HTTP call to the deployed Go relayer's submission queue. The frontend doesn't change beyond the URL.
 
@@ -155,11 +157,11 @@ slug: "technical-decisions"
 
 - *Self-hosted Postgres* — operationally heavier; no managed realtime channels; we'd build the websocket layer ourselves.
 - *On-chain truth only (no off-chain index)* — page loads would be 5–10 seconds, multiple RPC calls per render, no historical aggregation.
-- *The Graph or similar subgraph* — viable but slower to iterate on schema during a hackathon.
+- *The Graph or similar subgraph* — viable but slower to iterate on schema during a short build.
 
 **Consequences.**
 
-- RLS posture: today, all six tables have public-read policies (per P-0 setup). This is fine for hackathon scope — none of the data is sensitive — but production must split read/write roles and tighten policies (see [`post-hackathon-roadmap.md`](./post-hackathon-roadmap) §3).
+- RLS posture: today, all six tables have public-read policies (per P-0 setup). This is fine for the v1 prototype — none of the data is sensitive — but production must split read/write roles and tighten policies.
 - Realtime subscriptions on `messages`, `submissions`, `disputes`, `events` drive the dashboard's live updates. Configured via `ALTER PUBLICATION supabase_realtime ADD TABLE` (note in P-0 prompt log).
 - The relayer treats Supabase writes as best-effort: failures are logged to Sentry but never block the on-chain hot path. The chain remains the source of truth; Supabase is a derived index.
 - Implementation: `relayer/internal/supabase/client.go`, `frontend/lib/supabase.ts`, `frontend/lib/supabase-admin.ts`.
@@ -190,9 +192,9 @@ slug: "technical-decisions"
 
 ## DEC-09: Custom tUSDC test token
 
-**Status:** Accepted (hackathon scope)
+**Status:** Accepted (v1 prototype scope)
 
-**Context.** The reference application is a USDC bridge. Real USDC has compliance overhead (Circle's KYC, attestation delays, regulatory exposure) that doesn't fit hackathon scope and isn't needed to demonstrate the bridge mechanism.
+**Context.** The reference application is a USDC bridge. Real USDC has compliance overhead (Circle's KYC, attestation delays, regulatory exposure) that doesn't fit the v1 prototype scope and isn't needed to demonstrate the bridge mechanism.
 
 **Decision.** Deploy a custom `tUSDC` token on each chain — ERC20 on Sepolia (18 decimals to match each chain's native conventions), CW20 on Neutron (6 decimals). Both implement a `claim(address, amount)` function rate-limited to 1000 tUSDC per address per 24 hours. Demo visitors mint freely, bridge freely.
 
@@ -223,11 +225,11 @@ The error surfaced three times during the build before the durable fix landed: f
 
 - *Force-resolve `@cosmjs/stargate` to a single version via package.json overrides* — would work but is brittle (next dep upgrade may reintroduce the conflict) and risks breaking `@cosmjs/cosmwasm-stargate`'s internal calls.
 - *Dynamic-import workaround with `as unknown as` cast* — used once in `frontend/lib/keplr.ts` initially; works but is opaque to future maintainers.
-- *Wait for upstream alignment in `@cosmjs/cosmwasm-stargate`* — out of our control; not viable in hackathon scope.
+- *Wait for upstream alignment in `@cosmjs/cosmwasm-stargate`* — out of our control; not viable in v1 scope.
 
 **Consequences.**
 
 - Every Neutron `execute` call in the frontend uses `neutronFee(250_000)` (default gas; configurable per call). Same pattern in `frontend/lib/relay-helper.ts` server-side.
 - Gas price hard-coded to 0.025 untrn per gas unit (Neutron pion-1 mid-tier gas price). Production should read this from chain config rather than constant.
-- The cure is durable until the dep tree is realigned. PROMPT_LOG entry [P-9 bridge bugfixes] documents the root cause and the three sites where the fix was applied.
+- The cure is durable until the dep tree is realigned.
 - Implementation: `frontend/lib/keplr.ts::neutronFee`, used by `frontend/app/HomepageClient.tsx`, `frontend/lib/relay-helper.ts`, and any new code that invokes a CosmWasm contract.

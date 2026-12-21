@@ -338,7 +338,7 @@ function LoadedContent({ msg, id }: { msg: MessageRow; id: number }) {
         <Meta label="Transformed root" hash={transformedRoot} placeholder="Pending" />
         {/*
           * Audit fix UX-10: previous values "~142k" / "~218k" were hard-coded
-          * on every row, which violates CLAUDE.md anti-hallucination rule #3
+          * on every row, which violates the no-fabricated-numbers rule
           * (no invented numerical claims). Per-tx gas is not currently
           * captured in the schema; show '—' so judges aren't misled into
           * thinking these are real measurements. The benchmark page surfaces

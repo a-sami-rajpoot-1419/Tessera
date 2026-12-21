@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: Apache-2.0
 pragma solidity 0.8.24;
 
 /// @title IBond — Bond contract interface consumed by Verifier and RelayerRegistry

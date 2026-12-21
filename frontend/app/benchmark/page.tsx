@@ -70,7 +70,7 @@ function BoldSection({ number, title, color, icon: Icon, items }: BoldSectionPro
 
 function tesseraLatency(stats: BenchmarkStats | null): string {
   // P-10.11: no live data → render spec target rather than an invented range,
-  // per the no-fabricated-numerical-claims rule (CLAUDE.md anti-hallucination
+  // per the no-fabricated-numerical-claims rule (project anti-hallucination
   // #3). BRIDGE_PARAMS.estimatedTimeSec = 90 is the only authoritative value.
   if (!stats || stats.avgLatencyMs === null) return '~90s (spec target)';
   const secs = Math.round(stats.avgLatencyMs / 1000);

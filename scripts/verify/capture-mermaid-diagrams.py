@@ -7,15 +7,16 @@ Strategy:
   - Locate each <figure> wrapping a Mermaid <svg> and screenshot just that element
   - Save to docs/images/mermaid/<section>-<n>.png with descriptive names
 
-Output is suitable for embedding directly into the Notion docs (as images instead
-of mermaid code blocks).
+Output is suitable for embedding into Markdown docs (as images instead of
+mermaid code blocks).
 """
 
-from playwright.sync_api import sync_playwright
-from pathlib import Path
 import sys
 import time
+from pathlib import Path
 
+from playwright.sync_api import Error as PlaywrightError
+from playwright.sync_api import sync_playwright
 
 REPO = Path(__file__).resolve().parents[2]
 OUT = REPO / "docs" / "images" / "mermaid"
@@ -73,7 +74,7 @@ def main() -> int:
                     captured.append(fname)
                     kept += 1
                     print(f"   wrote {fname.relative_to(REPO)}", flush=True)
-                except Exception as e:
+                except (PlaywrightError, OSError) as e:
                     failures.append(f"{section_id} fig#{i}: {e}")
 
             if kept < expected:

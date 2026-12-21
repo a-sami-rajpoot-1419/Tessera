@@ -46,7 +46,7 @@ export default function Footer() {
             Docs
           </Link>
           <a
-            href="https://github.com/sami-funavry/Tessera"
+            href="https://github.com/a-sami-rajpoot-1419/Tessera"
             target="_blank"
             rel="noopener noreferrer"
             className="text-xs text-stone-500 hover:text-stone-300 transition-colors"

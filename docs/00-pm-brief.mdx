@@ -5,6 +5,8 @@ section: 0
 slug: "pm-brief"
 ---
 
+> **v1 documentation.** This page documents Tessera v1. Documentation for v2, which adds on-chain light-client verification in both directions, is in progress.
+
 # PM Brief
 
 A one-page product framing for Tessera. For technical depth, see [Overview](./01-overview) and [Architecture](./03-architecture).
@@ -58,7 +60,7 @@ Tessera is that alternative. Bonded-economic security, deterministic native proo
 - Dashboard reflects real on-chain state (bonds, submissions, events) with no mocked numbers.
 - Judges can connect MetaMask + Keplr, claim tUSDC on either chain, and bridge a real transaction in under 90 seconds.
 
-**For mainnet (post-hackathon, see [Post-Hackathon Roadmap](./post-hackathon-roadmap)):**
+**For mainnet (deferred beyond v1):**
 
 - TVL bridged through the contracts.
 - Number of bridges per day (growth metric).
@@ -70,7 +72,7 @@ Tessera is that alternative. Bonded-economic security, deterministic native proo
 
 ## Scope today vs scope tomorrow
 
-Mirrors SPEC.md §1.12. The hackathon ships the left column; the right column is deferred work.
+The v1 prototype ships the left column; the right column is deferred work.
 
 | Capability | Today | Tomorrow |
 |------------|-------|----------|
@@ -81,7 +83,7 @@ Mirrors SPEC.md §1.12. The hackathon ships the left column; the right column is
 | Token | Custom tUSDC (mintable, rate-limited) | Real USDC integration if/when product calls for it |
 | Relayer count | 2 (per spec, sufficient for adversarial demo) | N (architecture supports it) |
 | Bond thresholds | Testnet-low (0.02 ETH / 80,000 uNTRN) | Production values (~0.5 ETH / 100 NTRN) — config change only |
-| Audit | Internal three-lens review (`audit-findings.md`) | Trail of Bits / Spearbit + Immunefi bounty |
+| Audit | Internal three-lens review | Trail of Bits / Spearbit + Immunefi bounty |
 
 The architecture was built so that "tomorrow" never requires changing what's deployed today. New chains plug in as Go modules; new apps plug in as `IApp` contracts; production parameters are configuration.
 

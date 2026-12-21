@@ -1,65 +1,48 @@
-# Local-only working files
-info/
-
-# Secrets
+# Secrets and local environment
 .env
-.env.local
-.env.*.local
+.env.*
+!.env.example
 *.pem
 *.key
+
+# Local-only working material (never committed)
+info/
+research/
+.claude/
+.agents/
+skills-lock.json
+CLAUDE.md
+AGENTS.md
+.secops-reports/
+.playwright-mcp/
 
 # Dependencies
 node_modules/
 target/
 
-# Build artifacts (Foundry, CosmWasm, Next.js)
-out/
-cache/
+# Build artifacts (Foundry, CosmWasm, Next.js, Go)
+contracts-evm/out/
+contracts-evm/cache/
 broadcast/
+artifacts/
 .next/
 dist/
 *.wasm
+relayer/bin/
+/bin/
+tsconfig.tsbuildinfo
 
-# OS
+# Test and tool output
+coverage/
+lcov.info
+playwright-report/
+test-results/
+*.log
+
+# OS and editor
 .DS_Store
 Thumbs.db
-
-# Editor
 .vscode/
 .idea/
 *.swp
 *~
-
-# Logs
-*.log
-scripts/smoke-test.log
-
-# Local security audit reports
-.secops-reports/
-
-# TypeScript build info
-tsconfig.tsbuildinfo
-frontend/tsconfig.tsbuildinfo
-
-# Go binaries
-relayer/bin/
-/bin/
-
-# Foundry gas snapshots (committed intentionally per convention — but not broadcast)
-broadcast/
-
-# Playwright debug output (transient)
-.playwright-mcp/
-
-# Claude Code runtime artifacts (transient)
-.claude/scheduled_tasks.lock
-.claude/local/
-
-# UI testing screenshots (transient)
-*.png
-*.jpeg
-!frontend/public/**/*.png
-!frontend/public/**/*.jpeg
-# Documentation screenshots (committed for the Notion deliverable)
-!docs/images/**/*.png
-!docs/images/**/*.jpeg
