@@ -34,7 +34,7 @@ type CrossChainEvent struct {
 type Fingerprint struct {
 	ChainID   string
 	Height    uint64
-	Root      []byte    // 32-byte root hash
+	Root      []byte // 32-byte root hash
 	Timestamp time.Time
 }
 

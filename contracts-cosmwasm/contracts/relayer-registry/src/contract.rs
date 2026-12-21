@@ -1,13 +1,12 @@
 use cosmwasm_std::{
-    entry_point, to_json_binary, Addr, Binary, Deps, DepsMut, Env, MessageInfo,
-    Response, StdResult,
+    entry_point, to_json_binary, Addr, Binary, Deps, DepsMut, Env, MessageInfo, Response, StdResult,
 };
 
 use crate::error::ContractError;
 use crate::msg::{ExecuteMsg, InstantiateMsg, QueryMsg};
 use crate::state::{
-    ACTIVE_LIST, BOND, DEPLOYER, RELAYERS, REREGISTRATION_COOLDOWN, VERIFIER,
-    RelayerInfo, RelayerStatus,
+    RelayerInfo, RelayerStatus, ACTIVE_LIST, BOND, DEPLOYER, RELAYERS, REREGISTRATION_COOLDOWN,
+    VERIFIER,
 };
 
 // Bond query msg must match the bond contract's QueryMsg serialisation.
@@ -18,11 +17,21 @@ enum BondQuery {
 }
 
 fn is_above_initial(deps: Deps, bond: &Addr, addr: &Addr) -> StdResult<bool> {
-    deps.querier.query_wasm_smart(bond, &BondQuery::IsAboveInitial { addr: addr.to_string() })
+    deps.querier.query_wasm_smart(
+        bond,
+        &BondQuery::IsAboveInitial {
+            addr: addr.to_string(),
+        },
+    )
 }
 
 fn is_above_operating(deps: Deps, bond: &Addr, addr: &Addr) -> StdResult<bool> {
-    deps.querier.query_wasm_smart(bond, &BondQuery::IsAboveOperating { addr: addr.to_string() })
+    deps.querier.query_wasm_smart(
+        bond,
+        &BondQuery::IsAboveOperating {
+            addr: addr.to_string(),
+        },
+    )
 }
 
 #[entry_point]
@@ -91,7 +100,11 @@ fn execute_register(
         match existing.status {
             RelayerStatus::Active => return Err(ContractError::AlreadyRegistered {}),
             RelayerStatus::CoolingDown | RelayerStatus::Deregistered => {
-                let elapsed = env.block.time.seconds().saturating_sub(existing.deregistered_at);
+                let elapsed = env
+                    .block
+                    .time
+                    .seconds()
+                    .saturating_sub(existing.deregistered_at);
                 if elapsed < REREGISTRATION_COOLDOWN {
                     return Err(ContractError::RegistrationCooldown {});
                 }
@@ -99,12 +112,16 @@ fn execute_register(
             _ => {}
         }
     }
-    RELAYERS.save(deps.storage, &info.sender, &RelayerInfo {
-        pubkey: pubkey.clone(),
-        status: RelayerStatus::Active,
-        slash_count: 0,
-        deregistered_at: 0,
-    })?;
+    RELAYERS.save(
+        deps.storage,
+        &info.sender,
+        &RelayerInfo {
+            pubkey: pubkey.clone(),
+            status: RelayerStatus::Active,
+            slash_count: 0,
+            deregistered_at: 0,
+        },
+    )?;
     let mut list = ACTIVE_LIST.load(deps.storage)?;
     list.push(info.sender.clone());
     ACTIVE_LIST.save(deps.storage, &list)?;
@@ -118,7 +135,9 @@ fn execute_deregister(
     env: Env,
     info: MessageInfo,
 ) -> Result<Response, ContractError> {
-    let mut relayer = RELAYERS.load(deps.storage, &info.sender).map_err(|_| ContractError::NotRegistered {})?;
+    let mut relayer = RELAYERS
+        .load(deps.storage, &info.sender)
+        .map_err(|_| ContractError::NotRegistered {})?;
     if !matches!(relayer.status, RelayerStatus::Active) {
         return Err(ContractError::NotRegistered {});
     }
@@ -137,7 +156,9 @@ fn execute_rotate_key(
     if pubkey.is_empty() {
         return Err(ContractError::ZeroPubkey {});
     }
-    let mut relayer = RELAYERS.load(deps.storage, &info.sender).map_err(|_| ContractError::NotActive {})?;
+    let mut relayer = RELAYERS
+        .load(deps.storage, &info.sender)
+        .map_err(|_| ContractError::NotActive {})?;
     if !matches!(relayer.status, RelayerStatus::Active) {
         return Err(ContractError::NotActive {});
     }
@@ -157,7 +178,9 @@ fn execute_record_slash(
     }
     let relayer_addr = deps.api.addr_validate(&relayer)?;
     let bond = BOND.load(deps.storage)?;
-    let mut info_r = RELAYERS.load(deps.storage, &relayer_addr).map_err(|_| ContractError::NotRegistered {})?;
+    let mut info_r = RELAYERS
+        .load(deps.storage, &relayer_addr)
+        .map_err(|_| ContractError::NotRegistered {})?;
     info_r.slash_count += 1;
 
     // Check bond threshold and transition state.
@@ -200,7 +223,8 @@ pub fn query(deps: Deps, _env: Env, msg: QueryMsg) -> StdResult<Binary> {
         }
         QueryMsg::IsActive { addr } => {
             let a = deps.api.addr_validate(&addr)?;
-            let active = RELAYERS.may_load(deps.storage, &a)?
+            let active = RELAYERS
+                .may_load(deps.storage, &a)?
                 .map(|r| matches!(r.status, RelayerStatus::Active))
                 .unwrap_or(false);
             to_json_binary(&active)

@@ -5,43 +5,51 @@ import "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import "@openzeppelin/contracts/access/Ownable.sol";
 
 /// @title TUSDC — test token for the Tessera bridge demo
-/// @notice Freely mintable via claim() with a per-address 24h rate limit. BridgeMint can also mint/burn.
+/// @notice Freely mintable via claim() with a per-address 24h rate limit. BridgeMint can also
+/// mint/burn.
 contract TUSDC is ERC20, Ownable {
-    // ─── Constants ───────────────────────────────────────────────────────────
+    // ─── Constants
+    // ───────────────────────────────────────────────────────────
 
-    uint256 public constant CLAIM_AMOUNT = 1_000 * 1e18;
+    uint256 public constant CLAIM_AMOUNT = 1000 * 1e18;
     uint256 public constant CLAIM_COOLDOWN = 24 hours;
 
-    // ─── State ────────────────────────────────────────────────────────────────
+    // ─── State
+    // ────────────────────────────────────────────────────────────────
 
     address public bridgeMint;
     mapping(address => uint256) public lastClaim;
 
-    // ─── Events ───────────────────────────────────────────────────────────────
+    // ─── Events
+    // ───────────────────────────────────────────────────────────────
 
     event Claimed(address indexed to, uint256 amount);
     event BridgeMintSet(address indexed bridgeMint);
     event BridgeMinted(address indexed to, uint256 amount);
     event BridgeBurned(address indexed from, uint256 amount);
 
-    // ─── Errors ───────────────────────────────────────────────────────────────
+    // ─── Errors
+    // ───────────────────────────────────────────────────────────────
 
     error ClaimTooSoon(uint256 nextClaimAt);
     error NotBridgeMint();
     error ZeroAddress();
 
-    // ─── Modifiers ────────────────────────────────────────────────────────────
+    // ─── Modifiers
+    // ────────────────────────────────────────────────────────────
 
     modifier onlyBridgeMint() {
         if (msg.sender != bridgeMint) revert NotBridgeMint();
         _;
     }
 
-    // ─── Constructor ──────────────────────────────────────────────────────────
+    // ─── Constructor
+    // ──────────────────────────────────────────────────────────
 
-    constructor() ERC20("Test USDC", "tUSDC") Ownable(msg.sender) {}
+    constructor() ERC20("Test USDC", "tUSDC") Ownable(msg.sender) { }
 
-    // ─── External ─────────────────────────────────────────────────────────────
+    // ─── External
+    // ─────────────────────────────────────────────────────────────
 
     /// @notice Set the BridgeMint contract address (the only one allowed to bridge-mint/burn).
     /// @param _bridgeMint Address of the deployed BridgeMint contract.

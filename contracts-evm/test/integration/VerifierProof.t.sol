@@ -7,8 +7,8 @@ import "../../src/RelayerRegistry.sol";
 import "../../src/Verifier.sol";
 import "../../src/libraries/MessageEnvelope.sol";
 
-/// @title VerifierProofTest — Tests the real TesseraProof verification in Verifier._verifyProof (P-4).
-///
+/// @title VerifierProofTest — Tests the real TesseraProof verification in Verifier._verifyProof
+/// (P-4).
 ///      Unlike BridgeScenariosTest which uses TestableVerifier (whitelist), these tests exercise
 ///      the production proof verification path. A Go-generated TesseraProof is reproduced here
 ///      using the same deterministic algorithm to verify cross-language parity.
@@ -28,12 +28,12 @@ import "../../src/libraries/MessageEnvelope.sol";
 contract VerifierProofTest is Test {
     // Use the base Verifier (not TestableVerifier) to exercise _verifyProof directly.
     Verifier verifier;
-    Bond     bond;
+    Bond bond;
     RelayerRegistry registry;
     address relayerA = makeAddr("relayerA");
 
     function setUp() public {
-        bond     = new Bond();
+        bond = new Bond();
         registry = new RelayerRegistry(address(bond));
         verifier = new Verifier(address(bond), address(registry));
         bond.setVerifier(address(verifier));
@@ -41,12 +41,13 @@ contract VerifierProofTest is Test {
 
         deal(relayerA, 1 ether);
         vm.prank(relayerA);
-        bond.deposit{value: 0.5 ether}(relayerA);
+        bond.deposit{ value: 0.5 ether }(relayerA);
         vm.prank(relayerA);
         registry.register(hex"aabb");
     }
 
-    // ─── Helpers ──────────────────────────────────────────────────────────────
+    // ─── Helpers
+    // ──────────────────────────────────────────────────────────────
 
     /// @dev Build a TesseraProof (Keccak256 / Sepolia format, flags=0) and return
     ///      both the encoded bytes and the computed fingerprint (root).
@@ -61,19 +62,19 @@ contract VerifierProofTest is Test {
         // Encode wire format.
         proofBytes = abi.encodePacked(
             bytes4("TSSP"),
-            uint32(0),       // flags = 0 (Keccak256)
+            uint32(0), // flags = 0 (Keccak256)
             msgId,
             leafKey,
             leafValue,
             depth
         );
-        for (uint i = 0; i < depth; i++) {
+        for (uint256 i = 0; i < depth; i++) {
             proofBytes = abi.encodePacked(proofBytes, nodes[i]);
         }
 
         // Compute root using identical algorithm as _verifyProof.
         bytes32 h = keccak256(abi.encodePacked(bytes1(0x00), msgId, leafKey, leafValue));
-        for (uint i = 0; i < depth; i++) {
+        for (uint256 i = 0; i < depth; i++) {
             h = keccak256(abi.encodePacked(bytes1(0x01), h, nodes[i]));
         }
         fingerprint = h;
@@ -96,23 +97,24 @@ contract VerifierProofTest is Test {
 
     function _makeEnv(uint64 nonce) internal view returns (MessageEnvelope memory) {
         return MessageEnvelope({
-            sourceChainId:      bytes32(uint256(11_155_111)), // Sepolia
-            sourceApp:          abi.encodePacked("bridge_vault"),
-            destinationChainId: bytes32(uint256(1_329)),      // Neutron pion-1
-            destinationApp:     abi.encode(address(this)),
-            action:             bytes4(0x01020304),
-            payload:            abi.encode(uint256(500e6)),
-            nonce:              nonce
+            sourceChainId: bytes32(uint256(11_155_111)), // Sepolia
+            sourceApp: abi.encodePacked("bridge_vault"),
+            destinationChainId: bytes32(uint256(1329)), // Neutron pion-1
+            destinationApp: abi.encode(address(this)),
+            action: bytes4(0x01020304),
+            payload: abi.encode(uint256(500e6)),
+            nonce: nonce
         });
     }
 
-    // ─── Core verification tests ──────────────────────────────────────────────
+    // ─── Core verification tests
+    // ──────────────────────────────────────────────
 
     /// @dev Depth-0 proof: leaf hash alone IS the root.
     function test_verifyProof_depth0() public {
         MessageEnvelope memory env = _makeEnv(0);
         bytes32 msgHash = _envelopeHash(env);
-        bytes32 leafKey   = keccak256("storage_slot_key");
+        bytes32 leafKey = keccak256("storage_slot_key");
         bytes32 leafValue = keccak256("storage_slot_value");
 
         bytes32[] memory nodes = new bytes32[](0);
@@ -129,7 +131,7 @@ contract VerifierProofTest is Test {
     function test_verifyProof_depth3() public {
         MessageEnvelope memory env = _makeEnv(1);
         bytes32 msgHash = _envelopeHash(env);
-        bytes32 leafKey   = bytes32(uint256(0xaaaa));
+        bytes32 leafKey = bytes32(uint256(0xaaaa));
         bytes32 leafValue = bytes32(uint256(0xbbbb));
 
         bytes32[] memory nodes = new bytes32[](3);
@@ -149,11 +151,11 @@ contract VerifierProofTest is Test {
     function test_verifyProof_depth8() public {
         MessageEnvelope memory env = _makeEnv(2);
         bytes32 msgHash = _envelopeHash(env);
-        bytes32 leafKey   = keccak256(abi.encode(address(0xdead), uint256(0)));
+        bytes32 leafKey = keccak256(abi.encode(address(0xdead), uint256(0)));
         bytes32 leafValue = bytes32(uint256(1000e6)); // 1000 tUSDC
 
         bytes32[] memory nodes = new bytes32[](8);
-        for (uint i = 0; i < 8; i++) {
+        for (uint256 i = 0; i < 8; i++) {
             nodes[i] = keccak256(abi.encode("node", i));
         }
 
@@ -165,7 +167,8 @@ contract VerifierProofTest is Test {
         verifier.executeMessage(subId, proof);
     }
 
-    // ─── Rejection tests ──────────────────────────────────────────────────────
+    // ─── Rejection tests
+    // ──────────────────────────────────────────────────────
 
     /// @dev Wrong magic bytes → verification fails.
     function test_verifyProof_wrongMagic_reverts() public {
@@ -215,7 +218,7 @@ contract VerifierProofTest is Test {
         (bytes memory proof, bytes32 fp) = _buildKeccakProof(msgHash, bytes32(0), bytes32(0), nodes);
 
         // Tamper with node hash at offset 108 (first node).
-        for (uint i = 108; i < 140; i++) {
+        for (uint256 i = 108; i < 140; i++) {
             proof[i] = bytes1(uint8(proof[i]) ^ 0xff); // flip all bits
         }
 
@@ -235,10 +238,12 @@ contract VerifierProofTest is Test {
         // Build proof with WRONG msgId.
         bytes32 wrongMsgId = keccak256("different_message");
         (bytes memory proof,) = _buildKeccakProof(wrongMsgId, bytes32(0), bytes32(0), nodes);
-        bytes32 wrongFp = keccak256(abi.encodePacked(bytes1(0x00), wrongMsgId, bytes32(0), bytes32(0)));
+        bytes32 wrongFp =
+            keccak256(abi.encodePacked(bytes1(0x00), wrongMsgId, bytes32(0), bytes32(0)));
 
         vm.prank(relayerA);
-        bytes32 subId = verifier.submitMessage(env, msgHash, block.timestamp); // submit with real msgHash
+        bytes32 subId = verifier.submitMessage(env, msgHash, block.timestamp); // submit with real
+        // msgHash
         vm.warp(block.timestamp + verifier.CHALLENGE_WINDOW() + 1);
         vm.expectRevert(Verifier.InvalidProof.selector);
         verifier.executeMessage(subId, proof); // proof has wrong msgId → rejected
@@ -261,8 +266,8 @@ contract VerifierProofTest is Test {
 
     /// @dev Determinism: building the same proof twice gives the same fingerprint.
     function test_verifyProof_determinism() public pure {
-        bytes32 msgId     = keccak256("message_42");
-        bytes32 leafKey   = keccak256("key");
+        bytes32 msgId = keccak256("message_42");
+        bytes32 leafKey = keccak256("key");
         bytes32 leafValue = keccak256("value");
         bytes32[] memory nodes = new bytes32[](3);
         nodes[0] = keccak256("n0");
@@ -274,8 +279,8 @@ contract VerifierProofTest is Test {
         nodesCopy[1] = nodes[1];
         nodesCopy[2] = nodes[2];
 
-        (,bytes32 fp1) = _buildKeccakProofPure(msgId, leafKey, leafValue, nodes);
-        (,bytes32 fp2) = _buildKeccakProofPure(msgId, leafKey, leafValue, nodesCopy);
+        (, bytes32 fp1) = _buildKeccakProofPure(msgId, leafKey, leafValue, nodes);
+        (, bytes32 fp2) = _buildKeccakProofPure(msgId, leafKey, leafValue, nodesCopy);
         assertEq(fp1, fp2, "same inputs must produce same fingerprint");
     }
 
@@ -288,17 +293,18 @@ contract VerifierProofTest is Test {
     ) internal pure returns (bytes memory proofBytes, bytes32 fingerprint) {
         uint32 depth = uint32(nodes.length);
         proofBytes = abi.encodePacked(bytes4("TSSP"), uint32(0), msgId, leafKey, leafValue, depth);
-        for (uint i = 0; i < depth; i++) {
+        for (uint256 i = 0; i < depth; i++) {
             proofBytes = abi.encodePacked(proofBytes, nodes[i]);
         }
         bytes32 h = keccak256(abi.encodePacked(bytes1(0x00), msgId, leafKey, leafValue));
-        for (uint i = 0; i < depth; i++) {
+        for (uint256 i = 0; i < depth; i++) {
             h = keccak256(abi.encodePacked(bytes1(0x01), h, nodes[i]));
         }
         fingerprint = h;
     }
 
-    // ─── Challenge scenario with real proofs ──────────────────────────────────
+    // ─── Challenge scenario with real proofs
+    // ──────────────────────────────────
 
     /// @dev S-2 with real proofs: lying relayer submits wrong fingerprint;
     ///      challenger supplies a valid proof with the correct fingerprint.
@@ -308,13 +314,13 @@ contract VerifierProofTest is Test {
         address relayerB = makeAddr("relayerB");
         deal(relayerB, 1 ether);
         vm.prank(relayerB);
-        bond.deposit{value: 0.5 ether}(relayerB);
+        bond.deposit{ value: 0.5 ether }(relayerB);
         vm.prank(relayerB);
         registry.register(hex"ccdd");
 
         MessageEnvelope memory env = _makeEnv(0);
         bytes32 msgHash = _envelopeHash(env);
-        bytes32 leafKey   = keccak256("vault_slot");
+        bytes32 leafKey = keccak256("vault_slot");
         bytes32 leafValue = bytes32(uint256(500e6));
         bytes32[] memory nodes = new bytes32[](2);
         nodes[0] = keccak256("sibling_0");
@@ -342,6 +348,6 @@ contract VerifierProofTest is Test {
     }
 
     // Needed for IApp dispatch to not revert.
-    function onCrossChainMessage(bytes32, bytes calldata, bytes4, bytes calldata) external {}
-    receive() external payable {}
+    function onCrossChainMessage(bytes32, bytes calldata, bytes4, bytes calldata) external { }
+    receive() external payable { }
 }

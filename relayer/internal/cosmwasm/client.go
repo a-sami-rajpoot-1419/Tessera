@@ -18,7 +18,8 @@ import (
 
 	"github.com/btcsuite/btcd/btcec/v2"
 	btcecdsa "github.com/btcsuite/btcd/btcec/v2/ecdsa"
-	"golang.org/x/crypto/ripemd160" //nolint:staticcheck // Cosmos uses RIPEMD-160 by spec
+	"github.com/btcsuite/btcd/btcutil/bech32"
+	cmtsecp256k1 "github.com/cometbft/cometbft/crypto/secp256k1"
 	"google.golang.org/protobuf/encoding/protowire"
 )
 
@@ -400,97 +401,18 @@ func (c *Client) broadcast(ctx context.Context, txRawBytes []byte) (string, erro
 
 // ─── Address derivation ────────────────────────────────────────────────────
 
-// cosmosAddress derives a bech32 address from a compressed secp256k1 public key.
-// Algorithm: bech32(prefix, convertbits(ripemd160(sha256(pubkey)), 8→5)).
-// Returns an error instead of panicking so callers can propagate it cleanly.
+// cosmosAddress derives a bech32 account address from a compressed secp256k1
+// public key: bech32(prefix, RIPEMD-160(SHA-256(pubkey))), per the Cosmos SDK
+// account address scheme.
 func cosmosAddress(compressedPubKey []byte, prefix string) (string, error) {
-	sha := sha256.Sum256(compressedPubKey)
-	h := ripemd160.New()
-	h.Write(sha[:])
-	addrBytes := h.Sum(nil) // 20 bytes
-	converted, err := convertBits(addrBytes, 8, 5, true)
-	if err != nil {
-		return "", fmt.Errorf("cosmosAddress convertBits: %w", err)
+	// PubKey.Address panics on a wrong length; reject it as an error instead.
+	if len(compressedPubKey) != cmtsecp256k1.PubKeySize {
+		return "", fmt.Errorf("cosmosAddress: public key is %d bytes, want %d", len(compressedPubKey), cmtsecp256k1.PubKeySize)
 	}
-	encoded, err := bech32Encode(prefix, converted)
+	addr := cmtsecp256k1.PubKey(compressedPubKey).Address()
+	encoded, err := bech32.EncodeFromBase256(prefix, addr)
 	if err != nil {
-		return "", fmt.Errorf("cosmosAddress bech32Encode: %w", err)
+		return "", fmt.Errorf("cosmosAddress: %w", err)
 	}
 	return encoded, nil
-}
-
-// ─── Minimal bech32 ─────────────────────────────────────────────────────────
-
-const bech32Charset = "qpzry9x8gf2tvdw0s3jn54khce6mua7l"
-
-func bech32Encode(hrp string, data []byte) (string, error) {
-	chk := bech32Checksum(hrp, data)
-	combined := append(data, chk...)
-	var out []byte
-	out = append(out, []byte(hrp)...)
-	out = append(out, '1')
-	for _, b := range combined {
-		if b >= 32 {
-			return "", fmt.Errorf("invalid data byte %d", b)
-		}
-		out = append(out, bech32Charset[b])
-	}
-	return string(out), nil
-}
-
-func bech32Polymod(values []byte) uint32 {
-	gen := []uint32{0x3b6a57b2, 0x26508e6d, 0x1ea119fa, 0x3d4233dd, 0x2a1462b3}
-	chk := uint32(1)
-	for _, v := range values {
-		top := chk >> 25
-		chk = (chk&0x1ffffff)<<5 ^ uint32(v)
-		for i := 0; i < 5; i++ {
-			if (top>>uint(i))&1 == 1 {
-				chk ^= gen[i]
-			}
-		}
-	}
-	return chk
-}
-
-func bech32HRPExpand(hrp string) []byte {
-	out := make([]byte, len(hrp)*2+1)
-	for i, c := range hrp {
-		out[i] = byte(c) >> 5
-		out[i+len(hrp)+1] = byte(c) & 31
-	}
-	out[len(hrp)] = 0
-	return out
-}
-
-func bech32Checksum(hrp string, data []byte) []byte {
-	values := append(bech32HRPExpand(hrp), data...)
-	values = append(values, []byte{0, 0, 0, 0, 0, 0}...)
-	poly := bech32Polymod(values) ^ 1
-	ret := make([]byte, 6)
-	for i := range ret {
-		ret[i] = byte((poly >> uint(5*(5-i))) & 31)
-	}
-	return ret
-}
-
-// convertBits re-encodes a byte slice from fromBits bits per byte to toBits bits per byte.
-func convertBits(data []byte, fromBits, toBits uint, pad bool) ([]byte, error) {
-	acc, bits := 0, uint(0)
-	var ret []byte
-	maxv := (1 << toBits) - 1
-	for _, b := range data {
-		acc = (acc << fromBits) | int(b)
-		bits += fromBits
-		for bits >= toBits {
-			bits -= toBits
-			ret = append(ret, byte((acc>>bits)&maxv))
-		}
-	}
-	if pad && bits > 0 {
-		ret = append(ret, byte((acc<<(toBits-bits))&maxv))
-	} else if bits >= fromBits || ((acc<<(toBits-bits))&maxv) != 0 {
-		return nil, fmt.Errorf("convertBits: invalid padding")
-	}
-	return ret, nil
 }

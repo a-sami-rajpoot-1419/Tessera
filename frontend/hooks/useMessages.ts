@@ -68,10 +68,7 @@ export function useMessage(id: number): HookState<MessageRow> {
 
   useEffect(() => {
     // Guard: don't send a Supabase query for non-numeric IDs (would produce a 400).
-    if (!Number.isFinite(id)) {
-      setState({ data: null, loading: false, error: 'invalid id' });
-      return;
-    }
+    if (!Number.isFinite(id)) return;
 
     let cancelled = false;
 
@@ -98,7 +95,7 @@ export function useMessage(id: number): HookState<MessageRow> {
     };
   }, [id]);
 
-  return state;
+  return Number.isFinite(id) ? state : { data: null, loading: false, error: 'invalid id' };
 }
 
 // ---------- useMessageByNonce ----------

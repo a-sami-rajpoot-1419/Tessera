@@ -60,8 +60,8 @@ func (r *Runner) RunMockSepoliaToNeutron(ctx context.Context) error {
 	mockEvent := chain.Event{
 		SourceChainID: "sepolia",
 		DestChainID:   "pion-1",
-		SourceApp:     "<BRIDGE_VAULT_PLACEHOLDER>",     // P-5: deployed BridgeVault address
-		DestApp:       "<BRIDGE_MINT_PLACEHOLDER>",      // P-5: deployed BridgeMint contract addr
+		SourceApp:     "<BRIDGE_VAULT_PLACEHOLDER>",    // P-5: deployed BridgeVault address
+		DestApp:       "<BRIDGE_MINT_PLACEHOLDER>",     // P-5: deployed BridgeMint contract addr
 		Action:        [4]byte{0x12, 0x34, 0x56, 0x78}, // P-5: real Locked event selector
 		Payload:       []byte(`{"recipient":"neutron1placeholder","amount":"1000000","nonce":0}`),
 		Nonce:         0,
@@ -171,8 +171,8 @@ func (r *Runner) RunMockNeutronToSepolia(ctx context.Context) error {
 	mockEvent := chain.Event{
 		SourceChainID: "pion-1",
 		DestChainID:   "sepolia",
-		SourceApp:     "<BRIDGE_BURN_PLACEHOLDER>",      // P-5: deployed bridge burn contract addr
-		DestApp:       "<BRIDGE_UNLOCK_PLACEHOLDER>",    // P-5: deployed BridgeVault address
+		SourceApp:     "<BRIDGE_BURN_PLACEHOLDER>",     // P-5: deployed bridge burn contract addr
+		DestApp:       "<BRIDGE_UNLOCK_PLACEHOLDER>",   // P-5: deployed BridgeVault address
 		Action:        [4]byte{0xAB, 0xCD, 0xEF, 0x01}, // P-5: real Burned event type
 		Payload:       []byte(`{"recipient":"0xplaceholder","amount":"1000000","nonce":0}`),
 		Nonce:         0,

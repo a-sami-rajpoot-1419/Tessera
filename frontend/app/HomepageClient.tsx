@@ -1,7 +1,7 @@
 'use client';
 
-import { useState, useEffect, useCallback, useRef } from 'react';
-import { useForm } from 'react-hook-form';
+import { useState, useEffect, useCallback, useRef, useSyncExternalStore } from 'react';
+import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { motion, AnimatePresence, type Variants } from 'framer-motion';
@@ -15,7 +15,7 @@ import { parseUnits, formatUnits, toHex, padHex, maxUint256 } from 'viem';
 
 import { cn, explorerTxUrl } from '@/lib/utils';
 import { neutronFee } from '@/lib/keplr';
-import { BRIDGE_PARAMS, ADDRESSES, CHAIN_CONFIG } from '@/lib/config';
+import { ADDRESSES } from '@/lib/config';
 import { ERC20_ABI, BRIDGE_VAULT_ABI } from '@/lib/bridgeAbis';
 import { supabase } from '@/lib/supabase';
 import { useWalletContext } from '@/hooks/useWalletContext';
@@ -34,7 +34,7 @@ function useNeutronTusdcBalance(neutronAddress: string | null) {
   const [stale, setStale] = useState(false);
 
   useEffect(() => {
-    if (!neutronAddress) { setBalance(null); setStale(false); return; }
+    if (!neutronAddress) return;
 
     let cancelled = false;
     const rpc = process.env.NEXT_PUBLIC_NEUTRON_RPC_URL ?? 'https://neutron-testnet-rpc.polkachu.com';
@@ -63,7 +63,8 @@ function useNeutronTusdcBalance(neutronAddress: string | null) {
     return () => { cancelled = true; clearInterval(id); };
   }, [neutronAddress]);
 
-  return { balance, stale };
+  // Derived rather than reset in the effect: no address means no balance.
+  return neutronAddress ? { balance, stale } : { balance: null, stale: false };
 }
 
 // ─── Zod schema ───────────────────────────────────────────────────────────────
@@ -803,7 +804,7 @@ function BridgeWidget({
     register,
     handleSubmit,
     setValue,
-    watch,
+    control,
     formState: { errors },
   } = useForm<BridgeFormValues>({
     resolver: zodResolver(bridgeSchema),
@@ -819,7 +820,7 @@ function BridgeWidget({
     },
   });
 
-  const amount = watch('amount');
+  const amount = useWatch({ control, name: 'amount' });
 
   // Auto-fill recipient from connected wallet when direction changes.
   useEffect(() => {
@@ -1073,14 +1074,30 @@ const STATS_DEFAULTS = {
   lastSync: new Date().toISOString(),
 };
 
+// Current time, re-read every `intervalMs`. Reading the clock through an
+// external store keeps render pure; the server snapshot (0) renders a
+// placeholder so hydration matches.
+function useNow(intervalMs: number): number {
+  return useSyncExternalStore(
+    (onChange) => {
+      const id = setInterval(onChange, intervalMs);
+      return () => clearInterval(id);
+    },
+    () => Math.floor(Date.now() / intervalMs) * intervalMs,
+    () => 0,
+  );
+}
+
 function SystemStatusStrip() {
   const { data, loading } = useSystemStats();
   const stats = data ?? STATS_DEFAULTS;
 
+  const now = useNow(10_000);
   const lastSyncText = (() => {
+    if (now === 0) return '—';
     try {
       const diff = Math.floor(
-        (Date.now() - new Date(stats.lastSync).getTime()) / 1000
+        (now - new Date(stats.lastSync).getTime()) / 1000
       );
       if (diff < 10) return 'just now';
       if (diff < 60) return `${diff}s ago`;
@@ -1168,7 +1185,6 @@ export default function HomepageClient({
   const [liveLockHash, setLiveLockHash] = useState<string | null>(null);
   const [liveDestHash, setLiveDestHash] = useState<string | null>(null);
   const [txNonce, setTxNonce] = useState<bigint | null>(null);
-  const [txError, setTxError] = useState<string | null>(null);
   const timeoutsRef = useRef<ReturnType<typeof setTimeout>[]>([]);
 
   const { evmAddress, neutronAddress, cosmWasmClient } = useWalletContext();
@@ -1316,20 +1332,17 @@ export default function HomepageClient({
       setTxProgress(0);
       setLiveLockHash(null);
       setLiveDestHash(null);
-      setTxError(null);
       timeoutsRef.current.forEach(clearTimeout);
       timeoutsRef.current = [];
 
       // ─── Sepolia → Neutron ────────────────────────────────────────────
       if (data.fromChain === 'sepolia') {
         if (!walletClient || !publicClient || !evmAddress) {
-          setTxError('Connect MetaMask first');
           setTxActive(false);
           toast({ title: 'Wallet not connected', description: 'Connect MetaMask to bridge from Sepolia.', variant: 'error' });
           return;
         }
         if (!data.recipient.startsWith('neutron1')) {
-          setTxError('Recipient must be a neutron1... address');
           setTxActive(false);
           toast({ title: 'Invalid recipient', description: 'Sepolia→Neutron requires a neutron1... address.', variant: 'error' });
           return;
@@ -1428,7 +1441,6 @@ export default function HomepageClient({
           const msg = err instanceof Error
             ? (err.message.includes('User rejected') ? 'Transaction rejected' : err.message.slice(0, 400))
             : 'Transaction failed';
-          setTxError(msg);
           setTxActive(false);
           setTxProgress(0);
           toast({ title: 'Bridge failed', description: msg, variant: 'error' });
@@ -1438,13 +1450,11 @@ export default function HomepageClient({
 
       // ─── Neutron → Sepolia ────────────────────────────────────────────
       if (!cosmWasmClient || !neutronAddress) {
-        setTxError('Connect Keplr first');
         setTxActive(false);
         toast({ title: 'Wallet not connected', description: 'Connect Keplr to bridge from Neutron.', variant: 'error' });
         return;
       }
       if (!data.recipient.startsWith('0x')) {
-        setTxError('Recipient must be a 0x... EVM address');
         setTxActive(false);
         toast({ title: 'Invalid recipient', description: 'Neutron→Sepolia requires a 0x... address.', variant: 'error' });
         return;
@@ -1533,7 +1543,6 @@ export default function HomepageClient({
         const msg = err instanceof Error
           ? (err.message.includes('rejected') || err.message.includes('Request rejected') ? 'Transaction rejected' : err.message.slice(0, 400))
           : 'Transaction failed';
-        setTxError(msg);
         setTxActive(false);
         setTxProgress(0);
         toast({ title: 'Bridge failed', description: msg, variant: 'error' });
@@ -1548,7 +1557,6 @@ export default function HomepageClient({
     setLiveLockHash(null);
     setLiveDestHash(null);
     setTxNonce(null);
-    setTxError(null);
     timeoutsRef.current.forEach(clearTimeout);
     timeoutsRef.current = [];
   }, []);

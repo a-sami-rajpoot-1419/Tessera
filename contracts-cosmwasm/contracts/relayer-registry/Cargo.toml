@@ -10,11 +10,9 @@ crate-type = ["cdylib", "rlib"]
 cosmwasm-std    = { workspace = true }
 cosmwasm-schema = { workspace = true }
 cw-storage-plus = { workspace = true }
-cw2             = { workspace = true }
 schemars        = { workspace = true }
 serde           = { workspace = true }
 thiserror       = { workspace = true }
-tessera-types   = { workspace = true }
 
 [dev-dependencies]
 cw-multi-test = { workspace = true }

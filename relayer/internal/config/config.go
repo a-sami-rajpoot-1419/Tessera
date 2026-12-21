@@ -10,19 +10,19 @@ import (
 // Addresses holds deployed contract addresses for both chains.
 type Addresses struct {
 	// Sepolia (EVM)
-	SepoliaTUSDC          string
-	SepoliaBond           string
+	SepoliaTUSDC           string
+	SepoliaBond            string
 	SepoliaRelayerRegistry string
-	SepoliaVerifier       string
-	SepoliaBridgeVault    string
-	SepoliaBridgeMint     string
+	SepoliaVerifier        string
+	SepoliaBridgeVault     string
+	SepoliaBridgeMint      string
 	// Neutron (CosmWasm)
-	NeutronTUSDC          string
-	NeutronBond           string
+	NeutronTUSDC           string
+	NeutronBond            string
 	NeutronRelayerRegistry string
-	NeutronVerifier       string
-	NeutronBridgeVault    string
-	NeutronBridgeMint     string
+	NeutronVerifier        string
+	NeutronBridgeVault     string
+	NeutronBridgeMint      string
 }
 
 // Config holds all runtime configuration for the Tessera relayer.

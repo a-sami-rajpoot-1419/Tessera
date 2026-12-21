@@ -61,7 +61,8 @@ contract VerifierTest is Test {
         );
     }
 
-    // ─── MessageAlreadyExecuted in submitMessage ──────────────────────────────
+    // ─── MessageAlreadyExecuted in submitMessage
+    // ──────────────────────────────
 
     function test_submitMessage_afterExecution_reverts() public {
         _register(relayerA, PUBKEY_A);
@@ -81,7 +82,8 @@ contract VerifierTest is Test {
         verifier.submitMessage(env, fp, block.timestamp);
     }
 
-    // ─── executeMessage InvalidProof ─────────────────────────────────────────
+    // ─── executeMessage InvalidProof
+    // ─────────────────────────────────────────
 
     function test_executeMessage_invalidProof_reverts() public {
         _register(relayerA, PUBKEY_A);
@@ -99,7 +101,8 @@ contract VerifierTest is Test {
         verifier.executeMessage(subId, badProof);
     }
 
-    // ─── claimAbsenceSlash — double-claim reverts ────────────────────────────
+    // ─── claimAbsenceSlash — double-claim reverts
+    // ────────────────────────────
 
     function test_claimAbsenceSlash_doubleClaimReverts() public {
         _register(relayerA, PUBKEY_A);
@@ -121,7 +124,8 @@ contract VerifierTest is Test {
         verifier.claimAbsenceSlash(subId); // second must revert
     }
 
-    // ─── claimAbsenceSlash — RegistryEmpty ───────────────────────────────────
+    // ─── claimAbsenceSlash — RegistryEmpty
+    // ───────────────────────────────────
 
     function test_claimAbsenceSlash_emptyRegistry_reverts() public {
         // No relayers registered — registry is empty after deregistering all.
@@ -152,7 +156,8 @@ contract VerifierTest is Test {
         verifier.claimAbsenceSlash(subId);
     }
 
-    // ─── claimAbsenceSlash — status must be Executed ─────────────────────────
+    // ─── claimAbsenceSlash — status must be Executed
+    // ─────────────────────────
 
     function test_claimAbsenceSlash_pendingStatus_reverts() public {
         _register(relayerA, PUBKEY_A);
@@ -168,7 +173,8 @@ contract VerifierTest is Test {
         verifier.claimAbsenceSlash(subId);
     }
 
-    // ─── IApp dispatch ────────────────────────────────────────────────────────
+    // ─── IApp dispatch
+    // ────────────────────────────────────────────────────────
 
     // This test contract implements IApp so we can verify dispatch is called
     bool public crossChainCalled;
@@ -178,7 +184,9 @@ contract VerifierTest is Test {
         bytes calldata, /* sourceApp */
         bytes4, /* action */
         bytes calldata /* payload */
-    ) external {
+    )
+        external
+    {
         crossChainCalled = true;
     }
 
@@ -234,10 +242,11 @@ contract VerifierTest is Test {
         // relayerA's submission executes successfully
         verifier.executeMessage(subIdA, proof);
 
-        // relayerB's submission is still Pending but messageId is executed → MessageAlreadyExecuted
+        // relayerB's submission is still Pending but messageId is executed →
+        // MessageAlreadyExecuted
         vm.expectRevert(Verifier.MessageAlreadyExecuted.selector);
         verifier.executeMessage(subIdB, proof);
     }
 
-    receive() external payable {}
+    receive() external payable { }
 }

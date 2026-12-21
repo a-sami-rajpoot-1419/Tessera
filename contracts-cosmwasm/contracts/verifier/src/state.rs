@@ -32,6 +32,6 @@ pub const EXECUTED_MESSAGES: Map<&str, bool> = Map::new("executed_messages");
 /// True after claimAbsenceSlash has been called for a submissionId.
 pub const ABSENCE_SLASH_CLAIMED: Map<&str, bool> = Map::new("absence_claimed");
 
-pub const CHALLENGE_WINDOW: u64 = 60;  // seconds
-pub const HANDOVER_PERIOD: u64 = 30;   // seconds
+pub const CHALLENGE_WINDOW: u64 = 60; // seconds
+pub const HANDOVER_PERIOD: u64 = 30; // seconds
 pub const BASIS_POINTS: u128 = 10_000;

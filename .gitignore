@@ -6,8 +6,8 @@
 *.key
 
 # Local-only working material (never committed)
-info/
-research/
+/info/
+/research/
 .claude/
 .agents/
 skills-lock.json
@@ -38,6 +38,12 @@ lcov.info
 playwright-report/
 test-results/
 *.log
+
+# Local devnet state (throwaway keys and chain data)
+devnet/*/.data/
+
+# Spike build outputs (rebuilt with the pinned optimizer)
+tools/spikes/*/artifacts/
 
 # OS and editor
 .DS_Store

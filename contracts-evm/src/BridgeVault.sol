@@ -12,7 +12,8 @@ import "./interfaces/IApp.sol";
 contract BridgeVault is IApp, ReentrancyGuard {
     using SafeERC20 for IERC20;
 
-    // ─── State ────────────────────────────────────────────────────────────────
+    // ─── State
+    // ────────────────────────────────────────────────────────────────
 
     address public immutable verifier;
     address public immutable token; // tUSDC on Sepolia
@@ -21,7 +22,8 @@ contract BridgeVault is IApp, ReentrancyGuard {
     mapping(uint64 => uint256) public lockedAmount;
     mapping(uint64 => address) public lockedBy;
 
-    // ─── Events ───────────────────────────────────────────────────────────────
+    // ─── Events
+    // ───────────────────────────────────────────────────────────────
 
     /// @dev `destinationRecipient` is the user's address on the destination chain
     /// (e.g. a Neutron bech32 string for Sepolia→Neutron). The relayer reads this
@@ -40,7 +42,8 @@ contract BridgeVault is IApp, ReentrancyGuard {
     );
     event Released(address indexed recipient, uint256 amount, uint64 nonce);
 
-    // ─── Errors ───────────────────────────────────────────────────────────────
+    // ─── Errors
+    // ───────────────────────────────────────────────────────────────
 
     error NotVerifier();
     error ZeroAmount();
@@ -48,14 +51,16 @@ contract BridgeVault is IApp, ReentrancyGuard {
     error NonceDuplicate(uint64 nonce);
     error UnknownNonce(uint64 nonce);
 
-    // ─── Modifiers ────────────────────────────────────────────────────────────
+    // ─── Modifiers
+    // ────────────────────────────────────────────────────────────
 
     modifier onlyVerifier() {
         if (msg.sender != verifier) revert NotVerifier();
         _;
     }
 
-    // ─── Constructor ──────────────────────────────────────────────────────────
+    // ─── Constructor
+    // ──────────────────────────────────────────────────────────
 
     /// @param _verifier Address of the Verifier contract.
     /// @param _token Address of the tUSDC ERC20 token on this chain.
@@ -64,11 +69,13 @@ contract BridgeVault is IApp, ReentrancyGuard {
         token = _token;
     }
 
-    // ─── External ─────────────────────────────────────────────────────────────
+    // ─── External
+    // ─────────────────────────────────────────────────────────────
 
     /// @notice Lock `amount` tokens. Caller must have approved this contract first.
     /// @param amount Token amount in wei (18 decimals).
-    /// @param nonce Globally unique message nonce assigned by the caller (typically the Verifier on the source side).
+    /// @param nonce Globally unique message nonce assigned by the caller (typically the Verifier on
+    /// the source side).
     /// @param destinationChainId Target chain identifier.
     /// @param destinationApp Target app contract address encoded as bytes.
     /// @param destinationRecipient Target user address on the destination chain
@@ -91,10 +98,13 @@ contract BridgeVault is IApp, ReentrancyGuard {
         lockedBy[nonce] = msg.sender;
 
         IERC20(token).safeTransferFrom(msg.sender, address(this), amount);
-        emit Locked(msg.sender, amount, nonce, destinationChainId, destinationApp, destinationRecipient);
+        emit Locked(
+            msg.sender, amount, nonce, destinationChainId, destinationApp, destinationRecipient
+        );
     }
 
-    // ─── IApp ─────────────────────────────────────────────────────────────────
+    // ─── IApp
+    // ─────────────────────────────────────────────────────────────────
 
     /// @notice Called by Verifier after a verified return message (burn on destination side).
     /// @dev payload is abi.encode(recipient, amount, nonce).
@@ -103,8 +113,13 @@ contract BridgeVault is IApp, ReentrancyGuard {
         bytes calldata, /* sourceApp */
         bytes4, /* action */
         bytes calldata payload
-    ) external onlyVerifier nonReentrant {
-        (address recipient, uint256 amount, uint64 nonce) = abi.decode(payload, (address, uint256, uint64));
+    )
+        external
+        onlyVerifier
+        nonReentrant
+    {
+        (address recipient, uint256 amount, uint64 nonce) =
+            abi.decode(payload, (address, uint256, uint64));
         if (amount == 0) revert ZeroAmount();
         // CEI: clear storage before external call to prevent double-release (H-6).
         if (lockedAmount[nonce] == 0) revert UnknownNonce(nonce);

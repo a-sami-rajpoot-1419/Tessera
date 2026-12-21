@@ -21,7 +21,7 @@ type EventRow = Database['public']['Tables']['events']['Row'];
 function useEventsForMessage(nonce: number | null): EventRow[] {
   const [rows, setRows] = useState<EventRow[]>([]);
   useEffect(() => {
-    if (nonce == null) { setRows([]); return; }
+    if (nonce == null) return;
     let cancelled = false;
     (async () => {
       const { data } = await supabase
@@ -33,7 +33,7 @@ function useEventsForMessage(nonce: number | null): EventRow[] {
     })();
     return () => { cancelled = true; };
   }, [nonce]);
-  return rows;
+  return nonce == null ? [] : rows;
 }
 
 // ---------------------------------------------------------------------------

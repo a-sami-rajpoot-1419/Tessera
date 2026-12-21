@@ -28,14 +28,14 @@ import (
 
 // Plugin is the Sepolia/EVM chain adapter.
 type Plugin struct {
-	rpcURL       string
-	chainID      string
-	chainIDBig   *big.Int // numeric chain ID for transaction signing
-	addrs        config.Addresses
-	privKeyHex   string // hex, no 0x prefix
-	mu           sync.Mutex
-	client       *ethclient.Client
-	gethClient   *gethclient.Client
+	rpcURL     string
+	chainID    string
+	chainIDBig *big.Int // numeric chain ID for transaction signing
+	addrs      config.Addresses
+	privKeyHex string // hex, no 0x prefix
+	mu         sync.Mutex
+	client     *ethclient.Client
+	gethClient *gethclient.Client
 	// parsed ABI instances, initialised lazily
 	verifierABI   *abi.ABI
 	registryABI   *abi.ABI

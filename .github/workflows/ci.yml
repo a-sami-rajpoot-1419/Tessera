@@ -6,118 +6,143 @@ on:
   pull_request:
     branches: [main]
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+# Toolchains are pinned so CI runs exactly what was verified locally.
+# Actions are pinned by commit SHA (tag in the trailing comment).
+env:
+  FOUNDRY_VERSION: v1.8.1
+  RUST_TOOLCHAIN: 1.100.1
+  GO_VERSION: 1.27.5
+  NODE_VERSION: 24
+
 jobs:
-  # ── Solidity ──────────────────────────────────────────────────────────────
   contracts-evm:
-    name: Foundry tests
+    name: Solidity
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: contracts-evm
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           submodules: recursive
-
-      - name: Install Foundry
-        uses: foundry-rs/foundry-toolchain@v1
+      - uses: foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf # v1.9.2
         with:
-          version: stable
-
+          version: ${{ env.FOUNDRY_VERSION }}
+      - name: Format
+        run: forge fmt --check
       - name: Build
-        working-directory: contracts-evm
         run: forge build --sizes
-
       - name: Test
-        working-directory: contracts-evm
         run: forge test -vvv
+      - name: Gas snapshot
+        run: forge snapshot --check
 
-      - name: Snapshot
-        working-directory: contracts-evm
-        run: forge snapshot --check || true   # non-blocking until P-1 baselines set
-
-  # ── CosmWasm ─────────────────────────────────────────────────────────────
   contracts-cosmwasm:
-    name: CosmWasm tests
+    name: CosmWasm
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: contracts-cosmwasm
     steps:
-      - uses: actions/checkout@v4
-
-      - name: Install Rust stable
-        uses: dtolnay/rust-toolchain@stable
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
           targets: wasm32-unknown-unknown
-
-      - name: Cache cargo
-        uses: actions/cache@v4
+          components: clippy, rustfmt
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.cargo/registry
             ~/.cargo/git
             contracts-cosmwasm/target
-          key: ${{ runner.os }}-cargo-${{ hashFiles('contracts-cosmwasm/Cargo.lock') }}
-
+          key: ${{ runner.os }}-cargo-${{ env.RUST_TOOLCHAIN }}-${{ hashFiles('contracts-cosmwasm/Cargo.lock') }}
+      - name: Format
+        run: cargo fmt --all -- --check
       - name: Clippy
-        working-directory: contracts-cosmwasm
-        run: cargo clippy --all-targets -- -D warnings
-
+        run: cargo clippy --all-targets --locked -- -D warnings
       - name: Test
-        working-directory: contracts-cosmwasm
-        run: cargo test --workspace
-
+        run: cargo test --workspace --locked
       - name: Wasm build check
-        working-directory: contracts-cosmwasm
-        run: cargo check --target wasm32-unknown-unknown --workspace
+        run: cargo check --target wasm32-unknown-unknown --workspace --locked
+      - name: Dependency audit
+        run: |
+          cargo install --locked cargo-audit@0.23.0
+          cargo audit
 
-  # ── Go relayer ────────────────────────────────────────────────────────────
-  relayer:
-    name: Go tests
+  go:
+    name: Go (${{ matrix.module }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        module: [relayer, tools]
+    defaults:
+      run:
+        working-directory: ${{ matrix.module }}
     steps:
-      - uses: actions/checkout@v4
-
-      - name: Set up Go
-        uses: actions/setup-go@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: "1.22"
-          cache-dependency-path: relayer/go.sum
-
+          go-version: ${{ env.GO_VERSION }}
+          cache-dependency-path: ${{ matrix.module }}/go.sum
+      - name: Format
+        run: test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
       - name: Build
-        working-directory: relayer
         run: go build ./...
-
-      - name: Test (with race detector)
-        working-directory: relayer
-        run: go test -race -count=1 ./...
-
       - name: Vet
-        working-directory: relayer
         run: go vet ./...
+      - name: Staticcheck
+        run: go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 ./...
+      - name: Test (race detector)
+        run: go test -race -count=1 ./...
+      - name: Vulnerability check
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
 
-  # ── Frontend ──────────────────────────────────────────────────────────────
   frontend:
-    name: TypeScript check
+    name: Frontend
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - name: Install
+        run: pnpm install --frozen-lockfile
+      - name: Lint
+        run: pnpm lint
+      - name: Type check
+        run: pnpm typecheck
+      - name: Build
+        run: pnpm build
+      - name: Dependency audit
+        run: pnpm audit
+
+  secrets:
+    name: Secret scan
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          version: 10
-
-      - name: Setup Node
-        uses: actions/setup-node@v4
-        with:
-          node-version: "20"
-          cache: "pnpm"
-          cache-dependency-path: frontend/pnpm-lock.yaml
-
-      - name: Install
-        working-directory: frontend
-        run: pnpm install --frozen-lockfile
-
-      - name: Type check
-        working-directory: frontend
-        run: pnpm tsc --noEmit
-
-      - name: Build
-        working-directory: frontend
-        run: pnpm build
+          fetch-depth: 0
+      - name: gitleaks (full history)
+        run: |
+          base=https://github.com/gitleaks/gitleaks/releases/download/v8.30.1
+          curl -sSfL -o gitleaks_8.30.1_linux_x64.tar.gz "$base/gitleaks_8.30.1_linux_x64.tar.gz"
+          curl -sSfL -o checksums.txt "$base/gitleaks_8.30.1_checksums.txt"
+          grep ' gitleaks_8.30.1_linux_x64.tar.gz$' checksums.txt | sha256sum -c -
+          tar -xzf gitleaks_8.30.1_linux_x64.tar.gz gitleaks
+          ./gitleaks git --no-banner --redact --exit-code 1 .

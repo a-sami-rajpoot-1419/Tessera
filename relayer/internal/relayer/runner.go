@@ -16,26 +16,26 @@ import (
 
 // Config holds the configuration for a single relayer instance.
 type Config struct {
-	RelayerAddr string        // this relayer's on-chain address (used for both chains)
-	EthPlugin   chain.Plugin  // Sepolia plugin
-	TmPlugin    chain.Plugin  // Neutron plugin
-	FromBlock   uint64        // starting block for event subscription
+	RelayerAddr string           // this relayer's on-chain address (used for both chains)
+	EthPlugin   chain.Plugin     // Sepolia plugin
+	TmPlugin    chain.Plugin     // Neutron plugin
+	FromBlock   uint64           // starting block for event subscription
 	DB          *supabase.Client // nil = no DB writes (e.g. in unit tests)
 }
 
 // pendingSubmission tracks a message the relayer submitted, waiting for challenge window.
 type pendingSubmission struct {
-	SubmissionID  [32]byte
+	SubmissionID   [32]byte
 	SubmissionDBID int64
-	MessageDBID   int64
-	SourceChainID string
-	BlockHeight   uint64
-	Nonce         uint64
-	Deadline      time.Time // challenge window closes (60 s)
-	Env           chain.MessageEnvelope
-	Proof         chain.Proof // transformed proof submitted to dest
-	DestPlugin    chain.Plugin
-	TxHash        string
+	MessageDBID    int64
+	SourceChainID  string
+	BlockHeight    uint64
+	Nonce          uint64
+	Deadline       time.Time // challenge window closes (60 s)
+	Env            chain.MessageEnvelope
+	Proof          chain.Proof // transformed proof submitted to dest
+	DestPlugin     chain.Plugin
+	TxHash         string
 	// AmountStr is the source-native amount as a decimal string (e.g. "10000000000000000000"
 	// = 10 tUSDC for a Sepolia-source row at 1e18 wei). Threaded through from
 	// the source Event so the Executed pipeline event can render it instead of
@@ -57,11 +57,11 @@ type pendingSubmission struct {
 
 // Runner runs all goroutines and coordinates the relayer loop.
 type Runner struct {
-	cfg      Config
-	admin    *AdminState
-	mu       sync.Mutex
-	pending  map[[32]byte]*pendingSubmission // keyed by submissionID
-	execWg   sync.WaitGroup                 // tracks scheduleExecuteMessage goroutines
+	cfg     Config
+	admin   *AdminState
+	mu      sync.Mutex
+	pending map[[32]byte]*pendingSubmission // keyed by submissionID
+	execWg  sync.WaitGroup                  // tracks scheduleExecuteMessage goroutines
 }
 
 // New creates a new Runner.

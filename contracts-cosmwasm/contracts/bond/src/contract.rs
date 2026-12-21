@@ -6,7 +6,7 @@ use cosmwasm_std::{
 use crate::error::ContractError;
 use crate::msg::{ExecuteMsg, InstantiateMsg, QueryMsg};
 use crate::state::{
-    BALANCE, BASIS_POINTS, DEREGISTRATION_THRESHOLD, DEPLOYER, INITIAL_BOND, LAST_ACTIVITY,
+    BALANCE, BASIS_POINTS, DEPLOYER, DEREGISTRATION_THRESHOLD, INITIAL_BOND, LAST_ACTIVITY,
     OPERATING_THRESHOLD, VERIFIER, WITHDRAWAL_COOLDOWN,
 };
 
@@ -31,9 +31,11 @@ pub fn execute(
     match msg {
         ExecuteMsg::SetVerifier { verifier } => execute_set_verifier(deps, info, verifier),
         ExecuteMsg::Deposit { for_relayer } => execute_deposit(deps, env, info, for_relayer),
-        ExecuteMsg::Slash { target, recipient, bps } => {
-            execute_slash(deps, info, target, recipient, bps)
-        }
+        ExecuteMsg::Slash {
+            target,
+            recipient,
+            bps,
+        } => execute_slash(deps, info, target, recipient, bps),
         ExecuteMsg::Withdraw { amount } => execute_withdraw(deps, env, info, amount),
     }
 }
@@ -45,7 +47,9 @@ fn execute_set_verifier(
 ) -> Result<Response, ContractError> {
     // may_load so that a missing deployer (already burned after first call) returns NotDeployer
     // rather than propagating StdError::NotFound.
-    let deployer = DEPLOYER.may_load(deps.storage)?.ok_or(ContractError::NotDeployer {})?;
+    let deployer = DEPLOYER
+        .may_load(deps.storage)?
+        .ok_or(ContractError::NotDeployer {})?;
     if info.sender != deployer {
         return Err(ContractError::NotDeployer {});
     }
@@ -73,7 +77,9 @@ fn execute_deposit(
         .ok_or(ContractError::NativeFundsRequired {})?;
 
     let relayer = deps.api.addr_validate(&for_relayer)?;
-    let bal = BALANCE.may_load(deps.storage, &relayer)?.unwrap_or_default();
+    let bal = BALANCE
+        .may_load(deps.storage, &relayer)?
+        .unwrap_or_default();
     BALANCE.save(deps.storage, &relayer, &(bal + amount))?;
     LAST_ACTIVITY.save(deps.storage, &relayer, &env.block.time.seconds())?;
 
@@ -97,7 +103,9 @@ fn execute_slash(
     let target_addr = deps.api.addr_validate(&target)?;
     let recipient_addr = deps.api.addr_validate(&recipient)?;
 
-    let bal = BALANCE.may_load(deps.storage, &target_addr)?.unwrap_or_default();
+    let bal = BALANCE
+        .may_load(deps.storage, &target_addr)?
+        .unwrap_or_default();
     let slash_amount = Uint128::new((bal.u128() * bps as u128) / BASIS_POINTS);
 
     BALANCE.save(deps.storage, &target_addr, &(bal - slash_amount))?;
@@ -131,7 +139,9 @@ fn execute_withdraw(
     if env.block.time.seconds() < last + WITHDRAWAL_COOLDOWN {
         return Err(ContractError::WithdrawalCooldown {});
     }
-    let bal = BALANCE.may_load(deps.storage, &info.sender)?.unwrap_or_default();
+    let bal = BALANCE
+        .may_load(deps.storage, &info.sender)?
+        .unwrap_or_default();
     if bal < amount {
         return Err(ContractError::InsufficientFunds {});
     }

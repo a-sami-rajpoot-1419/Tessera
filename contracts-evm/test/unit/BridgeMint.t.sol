@@ -22,7 +22,8 @@ contract BridgeMintTest is Test {
         tusdc.setBridgeMint(address(bridgeMint));
     }
 
-    // ─── onCrossChainMessage (mint) ───────────────────────────────────────────
+    // ─── onCrossChainMessage (mint)
+    // ───────────────────────────────────────────
 
     function test_mint_notVerifier_reverts() public {
         vm.prank(alice);
@@ -54,13 +55,14 @@ contract BridgeMintTest is Test {
         bridgeMint.onCrossChainMessage(DEST_CHAIN, DEST_APP, bytes4(0), payload);
     }
 
-    // ─── burn ─────────────────────────────────────────────────────────────────
+    // ─── burn
+    // ─────────────────────────────────────────────────────────────────
 
     function test_burn_destroysTokens() public {
         // First mint some to alice
         vm.prank(verifier);
         bridgeMint.onCrossChainMessage(
-            DEST_CHAIN, DEST_APP, bytes4(0), abi.encode(alice, uint256(1_000 * 1e18), uint64(1))
+            DEST_CHAIN, DEST_APP, bytes4(0), abi.encode(alice, uint256(1000 * 1e18), uint64(1))
         );
         vm.prank(alice);
         bridgeMint.burn(400 * 1e18, DEST_CHAIN, DEST_APP);
@@ -76,7 +78,7 @@ contract BridgeMintTest is Test {
     function test_burn_emitsEvent() public {
         vm.prank(verifier);
         bridgeMint.onCrossChainMessage(
-            DEST_CHAIN, DEST_APP, bytes4(0), abi.encode(alice, uint256(1_000 * 1e18), uint64(1))
+            DEST_CHAIN, DEST_APP, bytes4(0), abi.encode(alice, uint256(1000 * 1e18), uint64(1))
         );
         vm.expectEmit(true, false, false, true);
         emit BridgeMint.Burned(alice, 400 * 1e18, DEST_CHAIN, DEST_APP);

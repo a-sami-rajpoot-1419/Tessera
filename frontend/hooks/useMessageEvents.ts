@@ -29,10 +29,7 @@ export function useMessageEvents(nonce: number | null): HookState<EventRow[]> {
   });
 
   useEffect(() => {
-    if (nonce == null) {
-      setState({ data: null, loading: false, error: null });
-      return;
-    }
+    if (nonce == null) return;
 
     let cancelled = false;
 
@@ -97,5 +94,6 @@ export function useMessageEvents(nonce: number | null): HookState<EventRow[]> {
     };
   }, [nonce]);
 
-  return state;
+  // No nonce means nothing to load; derived here rather than set in the effect.
+  return nonce == null ? { data: null, loading: false, error: null } : state;
 }

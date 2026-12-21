@@ -1,0 +1,30 @@
+# Local 4-validator Neutron v11.1.0 network. Started by `make devnet-up`.
+# Only node0 publishes ports, bound to 127.0.0.1 so nothing is reachable
+# from outside this machine.
+x-node: &node
+  image: tessera/neutrond:v11.1.0
+  # Run as the host user so the bind-mounted data stays owned by them.
+  user: "${DEVNET_UID:-1000}:${DEVNET_GID:-1000}"
+  environment:
+    HOME: /tmp
+  volumes:
+    - ./.data:/devnet
+  restart: unless-stopped
+
+services:
+  node0:
+    <<: *node
+    command: ["neutrond", "start", "--home", "/devnet/node0"]
+    ports:
+      - "127.0.0.1:26657:26657"
+      - "127.0.0.1:1317:1317"
+      - "127.0.0.1:9090:9090"
+  node1:
+    <<: *node
+    command: ["neutrond", "start", "--home", "/devnet/node1"]
+  node2:
+    <<: *node
+    command: ["neutrond", "start", "--home", "/devnet/node2"]
+  node3:
+    <<: *node
+    command: ["neutrond", "start", "--home", "/devnet/node3"]

@@ -11,8 +11,14 @@ use crate::state::{TUSDC, VERIFIER};
 // tUSDC execute message (must match tusdc contract's ExecuteMsg JSON).
 #[cosmwasm_schema::cw_serde]
 enum TusdcExecute {
-    BridgeMintTo { recipient: String, amount: cosmwasm_std::Uint128 },
-    BridgeBurnFrom { from: String, amount: cosmwasm_std::Uint128 },
+    BridgeMintTo {
+        recipient: String,
+        amount: cosmwasm_std::Uint128,
+    },
+    BridgeBurnFrom {
+        from: String,
+        amount: cosmwasm_std::Uint128,
+    },
 }
 
 #[entry_point]
@@ -37,12 +43,25 @@ pub fn execute(
     msg: ExecuteMsg,
 ) -> Result<Response, ContractError> {
     match msg {
-        ExecuteMsg::OnCrossChainMessage { source_chain_id: _, source_app: _, action: _, payload } => {
-            execute_on_cross_chain_message(deps, info, payload)
-        }
-        ExecuteMsg::Burn { amount, destination_chain_id, destination_app, destination_recipient } => {
-            execute_burn(deps, info, amount, destination_chain_id, destination_app, destination_recipient)
-        }
+        ExecuteMsg::OnCrossChainMessage {
+            source_chain_id: _,
+            source_app: _,
+            action: _,
+            payload,
+        } => execute_on_cross_chain_message(deps, info, payload),
+        ExecuteMsg::Burn {
+            amount,
+            destination_chain_id,
+            destination_app,
+            destination_recipient,
+        } => execute_burn(
+            deps,
+            info,
+            amount,
+            destination_chain_id,
+            destination_app,
+            destination_recipient,
+        ),
     }
 }
 

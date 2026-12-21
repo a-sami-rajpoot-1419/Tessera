@@ -27,7 +27,8 @@ contract RelayerRegistryTest is Test {
         bond.deposit{ value: amount }(relayer);
     }
 
-    // ─── register ─────────────────────────────────────────────────────────────
+    // ─── register
+    // ─────────────────────────────────────────────────────────────
 
     function test_register_insufficientBond_reverts() public {
         _fund(alice, bond.INITIAL_BOND() - 1); // 1 wei below INITIAL_BOND threshold
@@ -79,7 +80,8 @@ contract RelayerRegistryTest is Test {
         assertEq(registry.activeCount(), 2);
     }
 
-    // ─── deregister ───────────────────────────────────────────────────────────
+    // ─── deregister
+    // ───────────────────────────────────────────────────────────
 
     function test_deregister_removesFromActiveList() public {
         _fund(alice, 0.5 ether);
@@ -120,7 +122,8 @@ contract RelayerRegistryTest is Test {
         assertTrue(registry.isActive(alice));
     }
 
-    // ─── rotateKey ────────────────────────────────────────────────────────────
+    // ─── rotateKey
+    // ────────────────────────────────────────────────────────────
 
     function test_rotateKey_updatesKey() public {
         _fund(alice, 0.5 ether);
@@ -128,7 +131,7 @@ contract RelayerRegistryTest is Test {
         registry.register(PUBKEY_A);
         vm.prank(alice);
         registry.rotateKey(PUBKEY_B);
-        (,bytes memory key,,, ) = registry.relayers(alice);
+        (, bytes memory key,,,) = registry.relayers(alice);
         assertEq(key, PUBKEY_B);
     }
 
@@ -138,7 +141,8 @@ contract RelayerRegistryTest is Test {
         registry.rotateKey(PUBKEY_B);
     }
 
-    // ─── recordSlash (via verifier) ───────────────────────────────────────────
+    // ─── recordSlash (via verifier)
+    // ───────────────────────────────────────────
 
     function test_recordSlash_notVerifier_reverts() public {
         _fund(alice, 0.5 ether);
@@ -154,12 +158,14 @@ contract RelayerRegistryTest is Test {
         _fund(alice, bond.INITIAL_BOND());
         vm.prank(alice);
         registry.register(PUBKEY_A);
-        // First 50% slash: INITIAL_BOND → INITIAL_BOND/2 = OPERATING_THRESHOLD (still at threshold, not benched)
+        // First 50% slash: INITIAL_BOND → INITIAL_BOND/2 = OPERATING_THRESHOLD (still at
+        // threshold, not benched)
         vm.prank(verifier);
-        bond.slash(alice, bob, 5_000);
-        // Second 50% slash: OPERATING_THRESHOLD → OPERATING_THRESHOLD/2 = DEREGISTRATION_THRESHOLD (below, benched)
+        bond.slash(alice, bob, 5000);
+        // Second 50% slash: OPERATING_THRESHOLD → OPERATING_THRESHOLD/2 =
+        // DEREGISTRATION_THRESHOLD (below, benched)
         vm.prank(verifier);
-        bond.slash(alice, bob, 5_000);
+        bond.slash(alice, bob, 5000);
         // recordSlash twice to trigger state machine transitions
         vm.prank(verifier);
         registry.recordSlash(alice);
@@ -168,7 +174,8 @@ contract RelayerRegistryTest is Test {
         assertFalse(registry.isActive(alice));
     }
 
-    // ─── active list integrity ────────────────────────────────────────────────
+    // ─── active list integrity
+    // ────────────────────────────────────────────────
 
     function test_activeList_swapAndPop_integrity() public {
         address charlie = makeAddr("charlie");
@@ -199,5 +206,5 @@ contract RelayerRegistryTest is Test {
         assertTrue(foundCharlie);
     }
 
-    receive() external payable {}
+    receive() external payable { }
 }

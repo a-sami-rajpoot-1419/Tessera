@@ -12,10 +12,6 @@ import (
 	"github.com/tessera-bridge/tessera/internal/transform"
 )
 
-const (
-	challengeWindow = 65 * time.Second // 60 s window + 5 s buffer before executing
-)
-
 // runSubmitter runs the event listener + submission handler for a source→dest direction.
 // For each event it executes: VerifyConsensus → FetchProof → Transform → Submit → schedule Execute.
 func (r *Runner) runSubmitter(ctx context.Context, src, dst chain.Plugin) error {
