@@ -1,11 +1,13 @@
 # cargo-audit configuration. Every ignore needs a reason and a removal point.
 [advisories]
 ignore = [
-  # crypto-bigint 0.5 timing variability, and curve25519-dalek 4 AVX-512
-  # scalar-multiplication bug. Both come in through cosmwasm-crypto 2.x, which
-  # contracts only use natively in unit tests (MockApi); deployed contracts call
-  # the chain's host crypto instead. Removed when the workspace moves to
-  # cosmwasm-std 3 (needed for Neutron's wasmvm v3) in feat/message-layer-v2.
+  # crypto-bigint 0.5 timing variability (fixed in 0.7.6) and curve25519-dalek 4
+  # AVX-512 scalar-multiplication bug (fixed in 5.1.0). Both arrive only through
+  # cosmwasm-crypto 3.0.12, which pins the older major versions. They are not in
+  # the contract build: `cargo tree -i <crate> --target wasm32-unknown-unknown`
+  # prints nothing, because deployed contracts call the chain's host crypto.
+  # They run natively in unit tests only (MockApi). Remove both when
+  # cosmwasm-crypto moves to the patched majors.
   "RUSTSEC-2026-0387",
   "RUSTSEC-2026-0620",
 ]

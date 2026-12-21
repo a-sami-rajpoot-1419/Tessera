@@ -43,6 +43,16 @@ jobs:
         run: forge test -vvv
       - name: Gas snapshot
         run: forge snapshot --check
+      - name: Coverage
+        run: forge coverage --no-match-coverage 'test/|lib/' --report summary
+      - name: Static analysis (slither)
+        run: |
+          pipx install slither-analyzer==0.11.6
+          slither . --config-file slither.config.json
+      - name: Symbolic properties (halmos)
+        run: |
+          pipx install halmos==0.3.3
+          halmos --match-contract SymbolicProperties --solver-timeout-assertion 0
 
   contracts-cosmwasm:
     name: CosmWasm
@@ -70,8 +80,19 @@ jobs:
         run: cargo clippy --all-targets --locked -- -D warnings
       - name: Test
         run: cargo test --workspace --locked
-      - name: Wasm build check
-        run: cargo check --target wasm32-unknown-unknown --workspace --locked
+      # Same command as local builds (`make wasm`), so paths inside the
+      # container match and the checksums must equal the committed ones.
+      - name: Reproducible wasm build (pinned optimizer, checksums must match)
+        working-directory: .
+        run: |
+          make wasm
+          git diff --exit-code -- contracts-cosmwasm/artifacts/checksums.txt
+      - name: Wasm capability check
+        run: |
+          cargo install --locked cosmwasm-check@3.0.12
+          cosmwasm-check --available-capabilities "$WASM_CAPABILITIES" artifacts/*.wasm
+        env:
+          WASM_CAPABILITIES: iterator,staking,stargate,neutron,cosmwasm_1_1,cosmwasm_1_2,cosmwasm_1_3,cosmwasm_1_4,cosmwasm_2_0,cosmwasm_2_1,cosmwasm_2_2
       - name: Dependency audit
         run: |
           cargo install --locked cargo-audit@0.23.0
@@ -105,6 +126,11 @@ jobs:
         run: go test -race -count=1 ./...
       - name: Vulnerability check
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
+      - name: Test vectors (no drift)
+        if: matrix.module == 'tools'
+        run: |
+          go run ./fixturegen vectors -out ../test-vectors
+          git diff --exit-code -- ../test-vectors
 
   frontend:
     name: Frontend

@@ -7,6 +7,7 @@ The documents are organized by the [Diátaxis](https://diataxis.fr/) framework. 
 | Reference | [Protocol specification](../SPEC.md) | v2 |
 | Reference | [Diagrams](diagrams/), Mermaid sources checked in CI | v2 |
 | Explanation | [Threat model](threat-model.md) | v2 |
+| Reference | [Security review](security-review.md): audit tools, findings and their resolution | v2 |
 | Explanation | [Architecture decision records](adr/README.md) | v2 |
 | Explanation | [Research spikes](research/spikes.md): measured facts the design relies on | v2 |
 | Tutorial, how-to | `01-` to `15-*.mdx` (website docs) | v1, being rewritten |

@@ -8,6 +8,9 @@
 //	wasmproof -rpc URL -contract ADDR -key HEX -out FILE    abci_query proof for a raw wasm storage key
 //	beacon    -api URL -out FILE                            light-client finality update and bootstrap
 //	synthetic -validators N -height H -out FILE             N-validator commit signed with seeded keys
+//	vectors   -out DIR                                      message, commitment and payload test vectors
+//	mpt-synthetic -out FILE                                 go-ethereum trie proofs incl. embedded nodes
+//	ethproof  -rpc URL -address A -slot S -out FILE         eth_getProof for one storage slot
 package main
 
 import (
@@ -52,7 +55,7 @@ type provenance struct {
 
 func main() {
 	if len(os.Args) < 2 {
-		fmt.Fprintln(os.Stderr, "usage: fixturegen comet|wasmproof|beacon|synthetic [flags]")
+		fmt.Fprintln(os.Stderr, "usage: fixturegen comet|wasmproof|beacon|synthetic|vectors|mpt-synthetic|ethproof [flags]")
 		os.Exit(2)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
@@ -68,6 +71,12 @@ func main() {
 		err = cmdBeacon(ctx, os.Args[2:])
 	case "synthetic":
 		err = cmdSynthetic(os.Args[2:])
+	case "vectors":
+		err = cmdVectors(os.Args[2:])
+	case "mpt-synthetic":
+		err = cmdMptSynthetic(os.Args[2:])
+	case "ethproof":
+		err = cmdEthProof(ctx, os.Args[2:])
 	default:
 		err = fmt.Errorf("unknown subcommand %q", os.Args[1])
 	}
@@ -218,6 +227,7 @@ func cmdWasmProof(ctx context.Context, args []string) error {
 	contract := fs.String("contract", "", "contract address (bech32)")
 	key := fs.String("key", "", "contract storage key, hex")
 	out := fs.String("out", "", "output file")
+	extra := fs.String("extra", "", "optional JSON object merged into the fixture as \"extra\"")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -266,20 +276,33 @@ func cmdWasmProof(ctx context.Context, args []string) error {
 	if err != nil {
 		return fmt.Errorf("fetch header %d: %w", next, err)
 	}
+	flat, err := flattenWasmProof(r.ProofOps.Ops, iavlKey, r.Value, hdr.Header.AppHash)
+	if err != nil {
+		return err
+	}
 	ops := make([]map[string]string, 0, 2)
 	for _, op := range r.ProofOps.Ops {
 		ops = append(ops, map[string]string{"type": op.Type, "key": hex.EncodeToString(op.Key), "data": hex.EncodeToString(op.Data)})
 	}
-	return writeJSON(*out, map[string]any{
+	fixture := map[string]any{
 		"provenance":       provenance{Tool: Version, Source: *rpc, ChainID: hdr.Header.ChainID, Height: r.Height, Generated: now()},
-		"iavl_key":         hex.EncodeToString(iavlKey),
-		"value":            hex.EncodeToString(r.Value),
+		"iavl_key":         hx(iavlKey),
+		"value":            hx(r.Value),
 		"query_height":     r.Height,
 		"app_hash_height":  next,
-		"app_hash":         hex.EncodeToString(hdr.Header.AppHash),
+		"app_hash":         hx(hdr.Header.AppHash),
 		"proof_ops":        ops,
-		"contract_address": hex.EncodeToString(addr),
-	})
+		"contract_address": hx(addr),
+		"proof":            flat,
+	}
+	if *extra != "" {
+		var e map[string]any
+		if err := json.Unmarshal([]byte(*extra), &e); err != nil {
+			return fmt.Errorf("-extra: %w", err)
+		}
+		fixture["extra"] = e
+	}
+	return writeJSON(*out, fixture)
 }
 
 // ── Beacon light-client data ───────────────────────────────────────────────

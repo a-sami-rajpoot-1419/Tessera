@@ -1,17 +1,21 @@
 [package]
-name        = "tessera-types"
-version     = "0.1.0"
-edition     = "2021"
-
-[lib]
-crate-type = ["cdylib", "rlib"]
+name = "tessera-types"
+description = "Tessera message format, tUSDC payload and shared contract interfaces (SPEC.md §4, §5, §8)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
 
 [dependencies]
-cosmwasm-std    = { workspace = true }
-cosmwasm-schema = { workspace = true }
-schemars        = { workspace = true }
-serde           = { workspace = true }
-thiserror       = { workspace = true }
+cosmwasm-std.workspace = true
+cosmwasm-schema.workspace = true
+cw-storage-plus.workspace = true
+sha3.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
 
 [lints]
 workspace = true

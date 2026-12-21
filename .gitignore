@@ -32,8 +32,13 @@ relayer/bin/
 /bin/
 tsconfig.tsbuildinfo
 
-# Test and tool output
+# Test and tool output (forge coverage, echidna/medusa, slither, halmos)
 coverage/
+crytic-export/
+corpus/
+.medusa-artifact-hash
+slither_results.json
+tools/fixturegen/fixturegen
 lcov.info
 playwright-report/
 test-results/

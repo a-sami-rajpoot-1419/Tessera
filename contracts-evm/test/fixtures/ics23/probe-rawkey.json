@@ -1,0 +1,62 @@
+{
+  "app_hash": "0xb1db441a57f0f763d70e8e9904af9cf8bc9268bc0f4f17116ad3a9fdfc875d4d",
+  "app_hash_height": 3903,
+  "contract_address": "0xade4a5f5803a439835c636395a8d648dee57b2fc90d98dc17fa887159b69638b",
+  "iavl_key": "0x03ade4a5f5803a439835c636395a8d648dee57b2fc90d98dc17fa887159b69638b7261776b6579",
+  "proof": {
+    "iavl": {
+      "key": "0x03ade4a5f5803a439835c636395a8d648dee57b2fc90d98dc17fa887159b69638b7261776b6579",
+      "value": "0x01",
+      "leaf_prefix": "0x0002ae03",
+      "path_prefixes": [
+        "0x0204fe0720",
+        "0x0408fe07209fdad5c203efb447f7cf458a943797cd9afddbc76cc2537b7a48363dbdbdec4620",
+        "0x06108608200fb8d07cf7d8b3c824c30db19a2c7e1f0c7b34b9a0d4ae674bed1e0d2015c8f420",
+        "0x0a22960820"
+      ],
+      "path_suffixes": [
+        "0x203fce79b2e6d4d494a21ad44eaf8f43fc36fb8a8f13349fb8b04c39aea4e4583b",
+        "0x",
+        "0x",
+        "0x205b7ec49248499ed03cad8e233675e43cda8216fcab134d3773433b8e1d65f4c8"
+      ]
+    },
+    "multistore": {
+      "key": "0x7761736d",
+      "value": "0xd7a6a357124a3698d123c14f62b5765e6cbf3d454218f9018df616bb428b0f6d",
+      "leaf_prefix": "0x00",
+      "path_prefixes": [
+        "0x01f80bd96119f55e5043532d5ba2ab4b30de015ec54f80e86720b305d870edae88",
+        "0x014e4912524fcbc6851008c2c9581f56b65a220002a42840df09cdf9a9b0131c1f",
+        "0x012f51e04180e847fd4b46b744e280af9f40f390d6b3dba5909df5a487278fd9f5"
+      ],
+      "path_suffixes": [
+        "0x",
+        "0x",
+        "0x"
+      ]
+    }
+  },
+  "proof_ops": [
+    {
+      "data": "0aee010a2703ade4a5f5803a439835c636395a8d648dee57b2fc90d98dc17fa887159b69638b7261776b65791201011a0c0801180120012a040002ae03222c080112050204fe07201a21203fce79b2e6d4d494a21ad44eaf8f43fc36fb8a8f13349fb8b04c39aea4e4583b222a080112260408fe07209fdad5c203efb447f7cf458a943797cd9afddbc76cc2537b7a48363dbdbdec4620222a0801122606108608200fb8d07cf7d8b3c824c30db19a2c7e1f0c7b34b9a0d4ae674bed1e0d2015c8f420222c080112050a229608201a21205b7ec49248499ed03cad8e233675e43cda8216fcab134d3773433b8e1d65f4c8",
+      "key": "03ade4a5f5803a439835c636395a8d648dee57b2fc90d98dc17fa887159b69638b7261776b6579",
+      "type": "ics23:iavl"
+    },
+    {
+      "data": "0aa8010a047761736d1220d7a6a357124a3698d123c14f62b5765e6cbf3d454218f9018df616bb428b0f6d1a090801180120012a010022250801122101f80bd96119f55e5043532d5ba2ab4b30de015ec54f80e86720b305d870edae88222508011221014e4912524fcbc6851008c2c9581f56b65a220002a42840df09cdf9a9b0131c1f222508011221012f51e04180e847fd4b46b744e280af9f40f390d6b3dba5909df5a487278fd9f5",
+      "key": "7761736d",
+      "type": "ics23:simple"
+    }
+  ],
+  "provenance": {
+    "tool": "fixturegen/0.1.0",
+    "source": "http://127.0.0.1:26657",
+    "chain_id": "tessera-local-1",
+    "height": 3902,
+    "synthetic": false,
+    "generated_at": "2026-12-21T17:07:30Z"
+  },
+  "query_height": 3902,
+  "value": "0x01"
+}
