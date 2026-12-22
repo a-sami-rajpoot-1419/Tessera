@@ -218,6 +218,8 @@ The caller MUST have at least `minBond` unlocked in `BondManager`. That amount i
 
 The client stores `pending[id] = {submissionHash = keccak256(abi.encode(trustedHeight, sub)), submitter, height, deadline = block.timestamp + W, consensusState}`, where `id = keccak256(abi.encode(height, header hash, submitter, block.number))`.
 
+It then emits `HeaderSubmitted` and `SubmissionPublished(id, abi.encode(trustedHeight, sub))`. The second event carries the exact preimage of `submissionHash`, which a challenge must present ([§6.4](#64-signature-challenge)). Publishing it in a log is what makes A-3 sufficient: any watcher can rebuild the submission from `eth_getLogs`, which every RPC serves. Transaction calldata is not enough, because a contract or an EIP-7702 account can call `submitHeader` internally with the submission computed from other input.
+
 **What is not checked at submission:** the Ed25519 signatures. This is the optimistic step. Checking one costs about 0.5M gas (measured: 500,286 gas for one verification over a 128-byte message, `contracts-evm/snapshots/ed25519.json`), so checking every signature of a commit crosses the 16.7M per-transaction cap (S6) at about 30 signatures (measured per N in `contracts-evm/snapshots/full-verification.json`).
 
 ### 6.3 CometBFT encodings

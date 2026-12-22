@@ -95,6 +95,7 @@ Everything outside the two chains' consensus is untrusted for **safety**. Relaye
 | Header that does not reach quorum | Power checked at submission | design (Phase 4) |
 | Equivocation (two valid headers at one height) | Freeze (I-8) | design (Phase 4) |
 | Long-range attack with old validator keys | Trusting period < unbonding period; expired client refuses updates | design (Phase 4) |
+| Hiding the submission (a contract or EIP-7702 account calls `submitHeader` internally, so calldata does not contain it) | `SubmissionPublished` logs the exact submission; watchers read it from logs, never from calldata | design; regression test `test_watcherRecoversAHiddenSubmissionFromLogs` |
 | Challenge censorship (the attacker fills blocks during W) | W ≥ 5 slots; two independent watchers; W can be raised per deployment | Residual: A-3 |
 | Front-running the executor | The fee goes to whoever executes; the recipient is unaffected | Accepted |
 | Fee griefing (fee = 0) | The user can self-execute | Accepted |

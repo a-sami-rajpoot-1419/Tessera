@@ -104,8 +104,9 @@ contract TendermintLightClient is ILightClient, ITendermintLightClient, Ownable2
         pendingId = keccak256(abi.encode(h.height, headerHash, msg.sender, block.number));
         if (_pending[pendingId].submitter != address(0)) revert DuplicatePending(pendingId);
         uint64 deadline = uint64(block.timestamp) + challengeWindow;
+        bytes memory submission = abi.encode(trustedHeight, sub);
         _pending[pendingId] = PendingHeader({
-            submissionHash: keccak256(abi.encode(trustedHeight, sub)),
+            submissionHash: keccak256(submission),
             submitter: msg.sender,
             height: h.height,
             deadline: deadline,
@@ -119,6 +120,7 @@ contract TendermintLightClient is ILightClient, ITendermintLightClient, Ownable2
         emit HeaderSubmitted(
             pendingId, h.height, msg.sender, trustedHeight, headerHash, h.appHash, deadline
         );
+        emit SubmissionPublished(pendingId, submission);
         bonds.lock(msg.sender);
     }
 
