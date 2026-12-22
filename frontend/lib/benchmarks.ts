@@ -7,6 +7,9 @@ import data from '@/data/benchmarks.json';
  */
 export type Provenance = { commit: string; measured_at?: string; started_at?: string; [k: string]: unknown };
 
+/** A read of chain state rather than a run of this repository's code: no commit applies. */
+export type ChainReadProvenance = { rpc: string; measured_at: string; first_block: number; last_block: number; [k: string]: unknown };
+
 export type Spread = {
   n: number;
   median: number;
@@ -58,7 +61,7 @@ export type BenchmarkSummary = {
   };
   cost: {
     source: string;
-    provenance: Provenance & { first_block: number; last_block: number; rpc: string };
+    provenance: ChainReadProvenance;
     priceWei: { median: number; p90: number };
     neutronToSepolia: { sepoliaGas: number; neutronBurnGas: number; from: string; sepoliaEth: string };
     sepoliaToNeutron: { sepoliaGas: number; from: string; sepoliaEth: string };
@@ -68,6 +71,7 @@ export type BenchmarkSummary = {
 
 export const benchmarks: BenchmarkSummary = data;
 
-export function measuredAt(p: Provenance): string {
-  return (p.measured_at ?? p.started_at ?? '').slice(0, 10);
+export function measuredAt(p: Provenance | ChainReadProvenance): string {
+  const at = p.measured_at ?? p.started_at;
+  return typeof at === 'string' ? at.slice(0, 10) : '';
 }

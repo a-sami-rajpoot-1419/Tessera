@@ -5,7 +5,7 @@ import { motion } from 'framer-motion';
 import Card from '@/components/Card';
 import SectionLabel from '@/components/SectionLabel';
 import { Stat } from '@/components/ui/Stat';
-import { type BenchmarkSummary, type LatencyRun, type Provenance, type Spread, measuredAt } from '@/lib/benchmarks';
+import { type BenchmarkSummary, type ChainReadProvenance, type LatencyRun, type Provenance, type Spread, measuredAt } from '@/lib/benchmarks';
 import { count } from '@/lib/client/format';
 import { REPO_URL } from '@/lib/client/links';
 import { cn } from '@/lib/utils';
@@ -20,16 +20,22 @@ const fade = (delay: number) => ({
 const secs = (x: number) => `${x.toFixed(1)} s`;
 
 /** Where a figure came from: the raw file (on main) and the commit it was measured at. */
-function Source({ file, prov }: { file: string; prov: Provenance }) {
+function Source({ file, prov }: { file: string; prov: Provenance | ChainReadProvenance }) {
   return (
     <p className="mt-3 font-mono text-[11px] text-stone-500 break-all">
       <a className="underline decoration-stone-700 hover:text-stone-300" href={`${REPO_URL}/blob/main/${file}`}>
         {file}
       </a>{' '}
-      · measured at{' '}
-      <a className="underline decoration-stone-700 hover:text-stone-300" href={`${REPO_URL}/commit/${prov.commit}`}>
-        {prov.commit.slice(0, 7)}
-      </a>{' '}
+      {'commit' in prov && typeof prov.commit === 'string' ? (
+        <>
+          · measured at{' '}
+          <a className="underline decoration-stone-700 hover:text-stone-300" href={`${REPO_URL}/commit/${prov.commit}`}>
+            {prov.commit.slice(0, 7)}
+          </a>{' '}
+        </>
+      ) : (
+        <>· read from {String(prov.rpc)} </>
+      )}
       · {measuredAt(prov)}
     </p>
   );
