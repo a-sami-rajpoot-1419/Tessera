@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 pragma solidity 0.8.24;
 
-import { Test } from "forge-std/Test.sol";
+import { Test, Vm } from "forge-std/Test.sol";
 import { Ownable } from "@openzeppelin/contracts/access/Ownable.sol";
 import { TendermintLightClient } from "../../src/TendermintLightClient.sol";
 import { BondManager } from "../../src/BondManager.sol";
@@ -592,5 +592,110 @@ contract TendermintLightClientTest is Test {
         vm.prank(watcher);
         lc.challengeSignature(id, f.trustedHeight, s, 2);
         vm.snapshotGasLastCall("tendermint-light-client", "challengeSignature_success_4");
+    }
+
+    // ── Data availability of submissions (docs/security-review.md, TLC-DA-1)
+    // ──────
+
+    /// A submitter that calls submitHeader from a contract, decoding the submission from
+    /// masked input, leaves no readable submission in the transaction's calldata. The
+    /// watcher must still be able to rebuild it, from the logs alone, and slash.
+    function test_watcherRecoversAHiddenSubmissionFromLogs() public {
+        (CometFixture.Fx memory f, T.HeaderSubmission memory s) =
+            _setup("synthetic-forged-signature");
+        bytes32 mask = keccak256("mask");
+        bytes memory masked = _xor(abi.encode(f.trustedHeight, s), mask);
+        HiddenSubmitter hidden = new HiddenSubmitter(lc);
+        vm.deal(address(hidden), 1 ether);
+        hidden.bond{ value: 1 ether }(bonds);
+
+        vm.recordLogs();
+        bytes32 id = hidden.submit(masked, mask);
+        (uint64 trustedHeight, T.HeaderSubmission memory recovered) = _publishedSubmission(id);
+
+        assertEq(
+            keccak256(abi.encode(trustedHeight, recovered)),
+            keccak256(abi.encode(f.trustedHeight, s))
+        );
+        vm.prank(watcher);
+        lc.challengeSignature(id, trustedHeight, recovered, 2);
+        assertEq(bonds.accountOf(address(hidden)).balance, 1 ether - MIN_BOND);
+        assertEq(bonds.accountOf(watcher).balance, MIN_BOND / 2);
+    }
+
+    function test_publishedSubmissionMatchesTheStoredHash() public {
+        (CometFixture.Fx memory f, T.HeaderSubmission memory s) = _setup("devnet-adjacent");
+        vm.recordLogs();
+        bytes32 id = _submit(f, s, relayer);
+        Vm.Log[] memory logs = vm.getRecordedLogs();
+        bytes memory published;
+        for (uint256 i = 0; i < logs.length; ++i) {
+            if (logs[i].topics[0] == SUBMISSION_PUBLISHED) {
+                assertEq(logs[i].topics[1], id);
+                published = abi.decode(logs[i].data, (bytes));
+            }
+        }
+        assertEq(keccak256(published), lc.pendingHeader(id).submissionHash);
+        assertEq(published, abi.encode(f.trustedHeight, s));
+    }
+
+    bytes32 internal constant SUBMISSION_PUBLISHED =
+        keccak256("SubmissionPublished(bytes32,bytes)");
+
+    function _publishedSubmission(bytes32 id)
+        internal
+        returns (uint64 trustedHeight, T.HeaderSubmission memory sub)
+    {
+        Vm.Log[] memory logs = vm.getRecordedLogs();
+        for (uint256 i = 0; i < logs.length; ++i) {
+            if (
+                logs[i].emitter == address(lc) && logs[i].topics[0] == SUBMISSION_PUBLISHED
+                    && logs[i].topics[1] == id
+            ) {
+                bytes memory data = abi.decode(logs[i].data, (bytes));
+                return abi.decode(data, (uint64, T.HeaderSubmission));
+            }
+        }
+        revert("submission not published");
+    }
+
+    function _xor(bytes memory data, bytes32 mask) internal pure returns (bytes memory out) {
+        out = new bytes(data.length);
+        for (uint256 i = 0; i < data.length; ++i) {
+            out[i] = data[i] ^ mask[i % 32];
+        }
+    }
+}
+
+/// @dev A bonded contract that decodes a masked submission and calls submitHeader
+/// internally, so the submission never appears in calldata.
+contract HiddenSubmitter {
+    TendermintLightClient internal immutable lc;
+
+    constructor(TendermintLightClient lc_) {
+        lc = lc_;
+    }
+
+    function bond(BondManager bonds) external payable {
+        bonds.deposit{ value: msg.value }();
+    }
+
+    function submit(bytes calldata masked, bytes32 mask) external returns (bytes32) {
+        bytes memory data = new bytes(masked.length);
+        for (uint256 i = 0; i < masked.length; ++i) {
+            data[i] = masked[i] ^ mask[i % 32];
+        }
+        (uint64 trustedHeight, T.HeaderSubmission memory sub) =
+            abi.decode(data, (uint64, T.HeaderSubmission));
+        return this.forward(trustedHeight, sub);
+    }
+
+    /// @dev submitHeader takes calldata; an external self-call converts memory to calldata.
+    function forward(uint64 trustedHeight, T.HeaderSubmission calldata sub)
+        external
+        returns (bytes32)
+    {
+        require(msg.sender == address(this), "self only");
+        return lc.submitHeader(trustedHeight, sub);
     }
 }

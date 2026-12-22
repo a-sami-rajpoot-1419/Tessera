@@ -75,6 +75,11 @@ interface ITendermintLightClient {
         bytes32 appHash,
         uint64 deadline
     );
+    /// @notice `abi.encode(trustedHeight, submission)`, the preimage of the pending header's
+    /// `submissionHash`. A challenge must present exactly this submission, so it is published
+    /// in a log: every RPC serves logs, whereas calldata does not hold the submission when a
+    /// contract (or an EIP-7702 account) calls `submitHeader` internally.
+    event SubmissionPublished(bytes32 indexed pendingId, bytes submission);
     event HeaderFinalized(bytes32 indexed pendingId, uint64 indexed height, bytes32 appHash);
     event HeaderRejected(bytes32 indexed pendingId, uint256 index, address indexed challenger);
     event HeaderDiscarded(bytes32 indexed pendingId);
