@@ -198,6 +198,14 @@ func TestAuditDetectsEachKindOfDrift(t *testing.T) {
 		{"grant create on schema public to tessera_relayer", "schema public: tessera_relayer has CREATE"},
 		{"grant usage on schema tessera_api to anon", "schema tessera_api: anon has USAGE"},
 		{"grant create on schema tessera_api to tessera_writer", "schema tessera_api: tessera_writer has CREATE"},
+		{"grant select on tessera.rate_limits to tessera_web", "tessera.rate_limits: tessera_web has SELECT"},
+		{"grant select on public.indexer_cursors to anon", "indexer_cursors: anon has SELECT"},
+		{"grant insert on tessera.relayer_reports to tessera_web", "tessera.relayer_reports: tessera_web has INSERT"},
+		{"grant delete on tessera.relayer_reports to tessera_writer", "tessera.relayer_reports: tessera_writer has DELETE"},
+		{"grant execute on function tessera_web_api.rate_limit_hit(bytea, integer, integer) to tessera_relayer", "rate_limit_hit(bytea,integer,integer): executable by tessera_relayer"},
+		{"grant execute on function " + fn + " to tessera_web", "get_cursor(text,text): executable by tessera_web"},
+		{"alter function tessera_web_api.rate_limit_hit(bytea, integer, integer) security invoker", "rate_limit_hit(bytea,integer,integer): is not SECURITY DEFINER"},
+		{"grant usage on schema tessera_web_api to tessera_relayer", "schema tessera_web_api: tessera_relayer has USAGE"},
 		{`create function tessera_api.evil(t text) returns void language plpgsql security definer
 		  set search_path = '' as $$ begin execute t; end $$`, "uses dynamic SQL"},
 	}

@@ -15,21 +15,13 @@ const nextConfig: NextConfig = {
       { protocol: 'https', hostname: 'neutron.celat.one' },
     ],
   },
-  // Security headers
+  // Pages and /api get their security headers, CSP included, from proxy.ts. Static assets
+  // bypass the proxy and need only these.
   async headers() {
     return [
       {
-        source: '/(.*)',
-        headers: [
-          { key: 'X-Content-Type-Options', value: 'nosniff' },
-          { key: 'X-Frame-Options', value: 'DENY' },
-          { key: 'X-XSS-Protection', value: '1; mode=block' },
-          { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
-          {
-            key: 'Permissions-Policy',
-            value: 'camera=(), microphone=(), geolocation=()',
-          },
-        ],
+        source: '/_next/static/:path*',
+        headers: [{ key: 'X-Content-Type-Options', value: 'nosniff' }],
       },
     ];
   },

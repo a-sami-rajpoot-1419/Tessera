@@ -52,10 +52,6 @@ export const BRIDGE_PARAMS = {
   relayerFeeBps: 10,
 } as const;
 
-// Server-side only — never expose to client bundle
-export const RELAYER_ADMIN_URL =
-  process.env.RELAYER_ADMIN_URL ?? 'http://localhost:8080';
-
 // Bond thresholds in wei / uNTRN
 export const BOND_THRESHOLDS = {
   sepolia: {

@@ -10,10 +10,14 @@
 #       executed exactly once.
 #   eth-updater (when SEPOLIA_BEACON_URL is set): real Sepolia light-client updates are
 #       applied to the Neutron eth-light-client.
+#   API  The website's server (frontend, production build) on the same chains and index:
+#       every figure checked against a direct chain or index read, signed relayer reports
+#       accepted from a bonded operator and refused from an unbonded one, typed errors,
+#       security headers and the rate limit.
 #
 # Sepolia -> Neutron delivery needs a real beacon chain and runs on the testnet (S5).
 #
-# Needs: make devnet-up, make test-db, make wasm; anvil, forge, cast, jq, go, docker.
+# Needs: make devnet-up, make test-db, make wasm; anvil, forge, cast, jq, go, docker, pnpm.
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
@@ -31,6 +35,7 @@ cleanup() {
   for p in "${PIDS[@]}"; do kill "$p" 2>/dev/null || true; done
   wait 2>/dev/null || true
   sql postgres "drop database if exists $DB_NAME" >/dev/null 2>&1 || true
+  sql postgres "alter role tessera_relayer nologin password null; alter role tessera_web nologin password null" >/dev/null 2>&1 || true
   rm -f "$ROOT/deployments/$NETWORK.json"
   echo "logs kept in $WORK" >&2
 }
@@ -43,6 +48,11 @@ wait_for() { # seconds description command...
   for _ in $(seq "$t"); do "$@" && return 0; sleep 1; done
   fail "$what within ${t}s"
 }
+
+# The website, built first so a build failure stops the run early.
+WEB_PORT=${WEB_PORT:-13000}
+WEB=http://127.0.0.1:$WEB_PORT
+(cd "$ROOT/frontend" && pnpm build) >"$WORK/web-build.log" 2>&1 || { tail -20 "$WORK/web-build.log" >&2; fail "website build"; }
 
 # Chains, keys, contracts.
 anvil --port "$ANVIL_PORT" --block-time 1 >"$WORK/anvil.log" 2>&1 &
@@ -68,14 +78,35 @@ DB_PASS=$(openssl rand -hex 16)
 sql "$DB_NAME" "alter role tessera_relayer login password '$DB_PASS'" >/dev/null
 (cd "$ROOT/relayer" && go build -o "$WORK/tessera" ./cmd/tessera && go build -o "$WORK/tessera-adversary" ./cmd/tessera-adversary)
 
+# The website's server, as tessera_web, with its own login for this run only.
+WEB_DB_PASS=$(openssl rand -hex 16)
+sql "$DB_NAME" "alter role tessera_web login password '$WEB_DB_PASS'" >/dev/null
+# Its settings stay in its own subshell, as the operators' do.
+# shellcheck disable=SC2030
+(export TESSERA_ENV=devnet TESSERA_NETWORK=$NETWORK TESSERA_DEPLOYMENTS_DIR=$ROOT/deployments
+  export SEPOLIA_RPC_URLS=$RPC NEUTRON_RPC_URLS=http://127.0.0.1:26657
+  export TESSERA_WEB_DATABASE_URL="postgres://tessera_web:$WEB_DB_PASS@$DB_HOST/$DB_NAME?sslmode=disable"
+  TESSERA_RATE_LIMIT_SECRET=$(openssl rand -hex 32)
+  export TESSERA_RATE_LIMIT_SECRET TESSERA_CLIENT_IP_HEADER=x-forwarded-for PORT=$WEB_PORT HOSTNAME=127.0.0.1
+  cd "$ROOT/frontend/.next/standalone" && exec node server.js) >"$WORK/web.log" 2>&1 &
+PIDS+=($!)
+# Each API check comes from its own client address, so the rate-limit check below cannot
+# throttle the others.
+api() { curl -sS -H 'x-forwarded-for: 198.51.100.1' "$WEB/api/v1/$1"; }
+web_up() { [ "$(api health | jq -r .ok 2>/dev/null)" = true ]; }
+wait_for 60 "website healthy" web_up
+pass "website up ($WEB)"
+
 # Operators: A runs everything, B only watches, with its own key.
 for k in "$RELAYER_A_KEY" "$ADVERSARY_KEY"; do
   cast send "$BONDS" "deposit()" --value 1ether --rpc-url "$RPC" --private-key "$k" >/dev/null
 done
+# shellcheck disable=SC2031
 common() {
   export TESSERA_ENV=devnet TESSERA_NETWORK=$NETWORK TESSERA_DEPLOYMENTS_DIR=$ROOT/deployments TESSERA_POLL_INTERVAL=2s
   export SEPOLIA_RPC_URL=$RPC NEUTRON_RPC_URL=http://127.0.0.1:26657
   export TESSERA_DATABASE_URL="postgres://tessera_relayer:$DB_PASS@$DB_HOST/$DB_NAME?sslmode=disable"
+  export TESSERA_REPORT_URL=$WEB
 }
 ROLES_A=indexer,header-relay,watcher,executor
 [ -n "${SEPOLIA_BEACON_URL:-}" ] && ROLES_A=$ROLES_A,eth-updater
@@ -180,3 +211,59 @@ if grep -h '"level":"ERROR"' "$WORK"/operator-*.log | grep -v '"msg":"heartbeat 
   fail "operators logged errors"
 fi
 pass "no operator errors"
+
+# API: every figure against a direct read.
+eq() { [ "$1" = "$2" ] || fail "API $3: got '$1', want '$2'"; }
+lc() { tr 'A-F' 'a-f' <<<"$1"; }
+eq "$(lc "$(api protocol/deployment | jq -r .sepolia.contracts.bond_manager)")" "$(lc "$BONDS")" "deployment bond_manager"
+reported() { [ "$(api network/overview | jq -r .relayers.online)" -ge 1 ]; }
+wait_for 90 "operator A's signed report accepted" reported
+grep -q 'NOT_BONDED' "$WORK/operator-b.log" || fail "API accepted or never saw operator B's report (B holds no bond)"
+O=$(api network/overview)
+eq "$(jq -r .params.lightClient.challengeWindowSeconds <<<"$O")" "$W" "challenge window"
+eq "$(jq -r .params.bonds.totalBurnedWei <<<"$O")" "$(cast call "$BONDS" "totalBurned()(uint256)" --rpc-url "$RPC" | cut -d' ' -f1)" "total burned"
+eq "$(jq -r .params.bonds.totalBondedWei <<<"$O")" "$(cast call "$BONDS" "totalBalance()(uint256)" --rpc-url "$RPC" | cut -d' ' -f1)" "total bonded"
+eq "$(jq -r .slashing.count <<<"$O")" 1 "slash count"
+eq "$(jq -r .headers.rejected <<<"$O")" "$(sql "$DB_NAME" "select count(*) from public.tm_headers where status = 'rejected'")" "rejected headers"
+[ "$(jq -r .index.sepolia.indexedTo <<<"$O")" -gt 0 ] || fail "API index cursor"
+RL=$(api network/relayers)
+eq "$(jq -r --arg a "$(lc "$A_ADDR")" '.relayers[] | select(.evmAddress == $a) | .operator' <<<"$RL")" operator-a "relayer list"
+A_BAL=$(cast call "$BONDS" "accountOf(address)((uint256,uint256,uint256,uint64))" "$A_ADDR" --rpc-url "$RPC" | tr -d '()' | cut -d' ' -f1 | tr -d ,)
+eq "$(jq -r --arg a "$(lc "$A_ADDR")" '.relayers[] | select(.evmAddress == $a) | .bond.balanceWei' <<<"$RL")" "$A_BAL" "operator A bond"
+eq "$(jq -r '[.relayers[] | select(.operator == "operator-b")] | length' <<<"$RL")" 0 "unbonded relayer listed"
+ACT=$(api "network/relayers/$A_ADDR" | jq -r '[.activity.items[].kind] | unique | join(",")')
+[[ $ACT == *header_submitted* && $ACT == *message_executed* ]] || fail "API operator A activity: $ACT"
+[[ $(api "network/relayers/$ADV" | jq -r '[.activity.items[].kind] | join(",")') == *bond_slashed* ]] || fail "API adversary slash"
+T=$(api tusdc/overview)
+eq "$(jq -r .backing.lockedOnSepolia <<<"$T")" "$(bal "$VAULT")" "vault balance"
+eq "$(jq -r .backing.wrappedOnNeutron <<<"$T")" "$(nd q wasm contract-state smart "$MINT" '{"supply":{}}' -o json | jq -r .data)" "wrapped supply"
+eq "$(jq -r .backing.holds <<<"$T")" true "supply invariant"
+eq "$(jq -r .latency.neutronToSepolia.samples <<<"$T")" 2 "latency samples"
+TR=$(api "tusdc/transfers?account=0x$R1")
+eq "$(jq -r '.transfers | length' <<<"$TR")" 1 "transfers by recipient"
+eq "$(jq -r '.transfers[0].stage' <<<"$TR")" executed "transfer stage"
+eq "$(jq -r '.transfers[0].amount' <<<"$TR")" 200000000000000000000 "transfer amount"
+ID=$(jq -r '.transfers[0].id' <<<"$TR")
+eq "$(api "tusdc/transfers/$ID" | jq -r .id)" "$ID" "transfer by id"
+pass "API figures match the chains and the index; signed report from operator A accepted, unbonded operator B refused"
+
+# API: typed errors, headers and the rate limit.
+H=$(mktemp -p "$WORK")
+BODY=$(curl -sS -D "$H" -H 'x-forwarded-for: 198.51.100.2' "$WEB/api/v1/tusdc/transfers/0x12")
+eq "$(jq -r .error.code <<<"$BODY")" BAD_REQUEST "error code"
+eq "$(jq -r .error.ref <<<"$BODY")" "$(grep -i '^x-request-id:' "$H" | cut -d' ' -f2 | tr -d '\r')" "error ref"
+eq "$(curl -sS -o /dev/null -w '%{http_code}' -H 'x-forwarded-for: 198.51.100.2' "$WEB/api/v1/tusdc/transfers/0x$(printf '%064d' 0)")" 404 "unknown transfer"
+eq "$(curl -sS -o /dev/null -w '%{http_code}' -X POST -H 'content-type: text/plain' -H 'x-forwarded-for: 198.51.100.2' -d x "$WEB/api/v1/network/reports")" 415 "report content type"
+grep -qi "^content-security-policy: default-src 'none'" "$H" || fail "API CSP header"
+PAGE=$(curl -sS -D - -o /dev/null -H 'x-forwarded-for: 198.51.100.2' "$WEB/")
+grep -qi "^content-security-policy:.*script-src 'self' 'nonce-" <<<"$PAGE" || fail "page CSP nonce"
+grep -qi '^x-frame-options: DENY' <<<"$PAGE" || fail "page frame options"
+CODES=$(for _ in $(seq 125); do curl -sS -o /dev/null -w '%{http_code}\n' -H 'x-forwarded-for: 198.51.100.3' "$WEB/api/v1/protocol/deployment"; done | sort | uniq -c)
+grep -q ' 429$' <<<"$CODES" || fail "rate limit never applied: $CODES"
+eq "$(api protocol/deployment >/dev/null; curl -sS -o /dev/null -w '%{http_code}' -H 'x-forwarded-for: 198.51.100.4' "$WEB/api/v1/protocol/deployment")" 200 "other clients unaffected"
+pass "API errors are typed with a request ref; CSP with nonce; rate limit 429 after 120/min per client"
+if grep -q '"level":"error"' "$WORK/web.log"; then
+  grep '"level":"error"' "$WORK/web.log" | head -5 >&2
+  fail "website logged errors"
+fi
+pass "no website errors"

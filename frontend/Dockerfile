@@ -32,15 +32,13 @@ ARG NEXT_PUBLIC_SEPOLIA_CHAIN_ID
 ARG NEXT_PUBLIC_NEUTRON_RPC_URL
 ARG NEXT_PUBLIC_NEUTRON_REST_URL
 ARG NEXT_PUBLIC_NEUTRON_CHAIN_ID
-ARG NEXT_PUBLIC_RELAYER_ADMIN_URL
 ENV NEXT_PUBLIC_SUPABASE_URL=$NEXT_PUBLIC_SUPABASE_URL \
     NEXT_PUBLIC_SUPABASE_ANON_KEY=$NEXT_PUBLIC_SUPABASE_ANON_KEY \
     NEXT_PUBLIC_SEPOLIA_RPC_URL=$NEXT_PUBLIC_SEPOLIA_RPC_URL \
     NEXT_PUBLIC_SEPOLIA_CHAIN_ID=$NEXT_PUBLIC_SEPOLIA_CHAIN_ID \
     NEXT_PUBLIC_NEUTRON_RPC_URL=$NEXT_PUBLIC_NEUTRON_RPC_URL \
     NEXT_PUBLIC_NEUTRON_REST_URL=$NEXT_PUBLIC_NEUTRON_REST_URL \
-    NEXT_PUBLIC_NEUTRON_CHAIN_ID=$NEXT_PUBLIC_NEUTRON_CHAIN_ID \
-    NEXT_PUBLIC_RELAYER_ADMIN_URL=$NEXT_PUBLIC_RELAYER_ADMIN_URL
+    NEXT_PUBLIC_NEUTRON_CHAIN_ID=$NEXT_PUBLIC_NEUTRON_CHAIN_ID
 
 RUN pnpm build
 
@@ -55,10 +53,14 @@ ENV HOSTNAME=0.0.0.0
 # PORT is provided by Railway; default to 3000 for local docker run.
 ENV PORT=3000
 
-# Standalone output bundles only the modules actually imported.
+# Standalone output bundles only the modules actually imported. The server runs as the
+# image's unprivileged `node` user (1000:1000) and cannot write its own code.
 COPY --from=builder /app/.next/standalone ./
 COPY --from=builder /app/.next/static ./.next/static
 COPY --from=builder /app/public ./public
+# The one directory it writes: Next.js's image-optimisation cache.
+RUN mkdir -p .next/cache && chown 1000:1000 .next/cache
+USER 1000:1000
 
 EXPOSE 3000
 

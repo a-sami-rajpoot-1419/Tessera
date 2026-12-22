@@ -1,0 +1,73 @@
+import { describe, expect, it } from 'vitest';
+import { ConfigError, parseServerEnv } from './env';
+
+const secret = 'x'.repeat(32);
+const testnet = {
+  TESSERA_ENV: 'testnet',
+  TESSERA_NETWORK: 'testnet',
+  TESSERA_DEPLOYMENTS_DIR: '/srv/deployments',
+  SEPOLIA_RPC_URLS: 'https://eth-sepolia.example/v2/sEcReTkEy, https://sepolia.backup.example',
+  NEUTRON_RPC_URLS: 'https://rpc.neutron.example',
+  TESSERA_WEB_DATABASE_URL: 'postgres://tessera_web.ref:pA55w0rd@pooler.example:6543/postgres?sslmode=require',
+  TESSERA_RATE_LIMIT_SECRET: secret,
+  TESSERA_CLIENT_IP_HEADER: 'x-real-ip',
+  TESSERA_NETWORK_HOST: 'network.tessera.example',
+};
+
+function problems(over: Record<string, string | undefined>): string[] {
+  try {
+    parseServerEnv({ ...testnet, ...over });
+  } catch (e) {
+    expect(e).toBeInstanceOf(ConfigError);
+    return (e as ConfigError).problems;
+  }
+  return [];
+}
+
+describe('parseServerEnv', () => {
+  it('accepts a complete testnet configuration', () => {
+    const e = parseServerEnv(testnet);
+    expect(e.sepoliaRpcUrls).toHaveLength(2);
+    expect(e.hosts.network).toBe('network.tessera.example');
+    expect(e.hosts.tusdc).toBeUndefined();
+  });
+
+  it('names every missing value', () => {
+    const p = problems({ TESSERA_WEB_DATABASE_URL: undefined, TESSERA_RATE_LIMIT_SECRET: '' });
+    expect(p.join('\n')).toMatch(/TESSERA_WEB_DATABASE_URL/);
+    expect(p.join('\n')).toMatch(/TESSERA_RATE_LIMIT_SECRET/);
+  });
+
+  it('refuses local, plain-HTTP and unencrypted endpoints outside devnet, without echoing them', () => {
+    const p = problems({
+      SEPOLIA_RPC_URLS: 'http://eth-sepolia.example/v2/sEcReTkEy',
+      NEUTRON_RPC_URLS: 'https://localhost:26657',
+      TESSERA_WEB_DATABASE_URL: 'postgres://u:pA55w0rd@db.example:5432/postgres',
+    }).join('\n');
+    expect(p).toMatch(/SEPOLIA_RPC_URLS\[0\]: a testnet deployment must use https/);
+    expect(p).toMatch(/NEUTRON_RPC_URLS\[0\]: a testnet deployment must not use a local endpoint/);
+    expect(p).toMatch(/sslmode=require/);
+    expect(p).not.toMatch(/sEcReTkEy|pA55w0rd/);
+  });
+
+  it('lets a devnet use local endpoints', () => {
+    const e = parseServerEnv({
+      ...testnet,
+      TESSERA_ENV: 'devnet',
+      SEPOLIA_RPC_URLS: 'http://127.0.0.1:8545',
+      NEUTRON_RPC_URLS: 'http://localhost:26657',
+      TESSERA_WEB_DATABASE_URL: 'postgres://tessera_web@127.0.0.1:55432/tessera',
+      TESSERA_CLIENT_IP_HEADER: 'none',
+    });
+    expect(e.env).toBe('devnet');
+  });
+
+  it('requires a trusted client-address header on a testnet', () => {
+    expect(problems({ TESSERA_CLIENT_IP_HEADER: 'none' }).join()).toMatch(/TESSERA_CLIENT_IP_HEADER/);
+  });
+
+  it('caps the endpoint list', () => {
+    const six = Array.from({ length: 6 }, (_, i) => `https://rpc${i}.example`).join(',');
+    expect(problems({ SEPOLIA_RPC_URLS: six }).join()).toMatch(/1 to 5/);
+  });
+});
