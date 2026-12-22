@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/ethereum/go-ethereum/common"
+	"github.com/ethereum/go-ethereum/core/types"
 	"github.com/tessera-bridge/tessera/internal/chains/cosmos"
 	"github.com/tessera-bridge/tessera/internal/chains/evm"
 	"github.com/tessera-bridge/tessera/internal/contracts"
@@ -33,7 +34,22 @@ type HeaderRelay struct {
 	// inflight covers the index's lag: heights this process submitted, until the indexer
 	// lists them as pending (or they finalize).
 	inflight map[uint64]time.Time
+	// own are the headers this process submitted, read from the submit receipt, so it
+	// finalizes them as soon as the window closes. The index lists a header only once
+	// Sepolia has finalized its block, which can be longer than the window itself.
+	// Memory only: after a restart the index finds them, later but just as surely.
+	own map[[32]byte]ownHeader
+	// resolved are headers this process finalized or found resolved that the lagging index
+	// may still list as pending; kept until it stops listing them, so they are not retried.
+	resolved map[[32]byte]bool
 }
+
+type ownHeader struct {
+	height   uint64
+	deadline time.Time
+}
+
+var headerSubmitted = contracts.MustABI(contracts.TendermintLightClient).Events["HeaderSubmitted"]
 
 // maxBisections bounds the search for a header the trusted validators can vouch for.
 const maxBisections = 16
@@ -56,7 +72,7 @@ func NewHeaderRelay(ctx context.Context, lcAddr common.Address, sender *evm.Send
 	return &HeaderRelay{
 		lc: lc, bonds: &bondReader{sep: sender.Client(), addr: bondsAddr, abi: contracts.MustABI(contracts.BondManager)},
 		sender: sender, neu: neu, st: st, m: m, trusting: trusting, window: window,
-		inflight: map[uint64]time.Time{},
+		inflight: map[uint64]time.Time{}, own: map[[32]byte]ownHeader{}, resolved: map[[32]byte]bool{},
 	}, nil
 }
 
@@ -148,23 +164,70 @@ func neededHeight(latest uint64, trustedAt, now time.Time, trusting time.Duratio
 	return need
 }
 
+// finalize resolves every header whose window has closed by Sepolia's clock: those this
+// process submitted, straight from memory, and every other one the index lists.
 func (r *HeaderRelay) finalize(ctx context.Context, pending []store.PendingHeader, now time.Time) error {
-	for _, p := range pending {
-		if now.Before(p.Deadline) {
-			continue
+	due := map[[32]byte]uint64{}
+	for id, h := range r.own {
+		if !now.Before(h.deadline) {
+			due[id] = h.height
 		}
-		_, err := r.sender.Send(ctx, r.lc.addr, r.lc.abi, nil, "finalize", [32]byte(p.PendingID))
+	}
+	listed := map[[32]byte]bool{}
+	for _, p := range pending {
+		id := [32]byte(p.PendingID)
+		listed[id] = true
+		if !now.Before(p.Deadline) && !r.resolved[id] {
+			due[id] = p.Height
+		}
+	}
+	for id := range r.resolved {
+		if !listed[id] {
+			delete(r.resolved, id)
+		}
+	}
+	for id, height := range due {
+		_, err := r.sender.Send(ctx, r.lc.addr, r.lc.abi, nil, "finalize", id)
 		switch {
 		case err == nil:
 			r.m.actions.WithLabelValues(r.Name(), "finalize").Inc()
-			slog.Info("header finalized", "pending_id", common.Hash(p.PendingID), "height", p.Height)
-		case contracts.IsRevert(err, "UnknownPending"), contracts.IsRevert(err, "ChallengeWindowOpen"):
-			// Resolved already (the index lags), or Sepolia's clock is behind ours.
+			slog.Info("header finalized", "pending_id", common.Hash(id), "height", height)
+			delete(r.own, id)
+			r.resolved[id] = true
+		case contracts.IsRevert(err, "UnknownPending"):
+			// Resolved already: finalized by someone else, or rejected by a challenge.
+			delete(r.own, id)
+			r.resolved[id] = true
+		case contracts.IsRevert(err, "ChallengeWindowOpen"):
+			// Sepolia's clock is behind the block time we read; retried next step.
 		default:
-			return fmt.Errorf("finalize %s: %w", common.Hash(p.PendingID), err)
+			return fmt.Errorf("finalize %s: %w", common.Hash(id), err)
 		}
 	}
 	return nil
+}
+
+// submittedHeader reads the pending ID and deadline of the light client's HeaderSubmitted
+// event from a submitHeader receipt.
+func submittedHeader(lc common.Address, logs []*types.Log) ([32]byte, ownHeader, error) {
+	for _, l := range logs {
+		if l.Address != lc || len(l.Topics) != 4 || l.Topics[0] != headerSubmitted.ID {
+			continue
+		}
+		vals, err := headerSubmitted.Inputs.NonIndexed().Unpack(l.Data)
+		if err != nil {
+			return [32]byte{}, ownHeader{}, fmt.Errorf("decode HeaderSubmitted: %w", err)
+		}
+		deadline, ok := vals[len(vals)-1].(uint64)
+		if !ok {
+			return [32]byte{}, ownHeader{}, errors.New("decode HeaderSubmitted: deadline is not a uint64")
+		}
+		return l.Topics[1], ownHeader{
+			height:   l.Topics[2].Big().Uint64(),
+			deadline: time.Unix(int64(deadline), 0), // #nosec G115 -- a block timestamp
+		}, nil
+	}
+	return [32]byte{}, ownHeader{}, errors.New("submitHeader receipt has no HeaderSubmitted event")
 }
 
 // submit relays the newest Neutron header the trusted validators can vouch for, which is
@@ -213,6 +276,12 @@ func (r *HeaderRelay) submit(ctx context.Context, latest uint64, trusted contrac
 		return fmt.Errorf("submit header %d: %w", target, err)
 	}
 	r.inflight[target] = time.Now()
+	if id, h, err := submittedHeader(r.lc.addr, rcpt.Logs); err != nil {
+		// The header is on chain; the index will list it for finalizing, only later.
+		slog.Warn("submitted header not tracked for prompt finalizing", "height", target, "tx", rcpt.TxHash, "err", err)
+	} else {
+		r.own[id] = h
+	}
 	r.m.actions.WithLabelValues(r.Name(), "submit_header").Inc()
 	slog.Info("header submitted", "height", target, "trusted_height", latest, "tx", rcpt.TxHash, "gas", rcpt.GasUsed)
 	return nil
