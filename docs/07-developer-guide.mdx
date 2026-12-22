@@ -137,6 +137,20 @@ go run ./cmd/tessera migrate            # once per schema change
 go run ./cmd/tessera run --roles indexer
 ```
 
+### In a container
+
+`relayer/Dockerfile` builds a static binary onto Alpine, running as a non-root user (UID 10001), with a healthcheck on `/healthz`. The image holds no configuration: keys and endpoints come from the environment, and the deployment manifest is mounted. With no arguments it prints its help, so its roles are always chosen explicitly.
+
+```bash
+docker build -t tessera-relayer relayer/
+docker run --env-file relayer.env \
+  -e TESSERA_DEPLOYMENTS_DIR=/etc/tessera/deployments -e TESSERA_HTTP_ADDR=0.0.0.0:9090 \
+  -v "$PWD/deployments:/etc/tessera/deployments:ro" -p 127.0.0.1:9090:9090 \
+  tessera-relayer run --roles watcher,executor
+```
+
+The two `-e` flags override a `relayer.env` written for running the binary directly, such as the one the network console's onboarding guide writes. `E2E_RELAYER_IMAGE=tessera-relayer make e2e` runs the image as a third watcher and checks it is healthy and its reports are accepted.
+
 ### Roles
 
 | Role | Responsibility |

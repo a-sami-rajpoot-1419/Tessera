@@ -55,6 +55,8 @@ export function relayerEnv(i: EnvInput): string {
     `TESSERA_NETWORK=${i.network}`,
     'TESSERA_DEPLOYMENTS_DIR=./deployments',
     `TESSERA_OPERATOR=${i.operator}`,
+    '# How often each role polls the chains (1s to 5m).',
+    'TESSERA_POLL_INTERVAL=6s',
     '# Health and metrics listener: keep it private.',
     'TESSERA_HTTP_ADDR=127.0.0.1:9090',
     '# Your own endpoints. Outside devnet they must be https.',
