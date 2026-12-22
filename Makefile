@@ -1,4 +1,4 @@
-.PHONY: abi abi-check setup build test test-db test-db-down lint audit audit-contracts wasm vectors fixtures-e2e fixtures-sepolia bench-eth-light-client devnet-image devnet-up devnet-down devnet-status
+.PHONY: abi abi-check setup build test test-db test-db-down lint audit audit-contracts wasm vectors fixtures-e2e fixtures-sepolia bench-eth-light-client e2e devnet-image devnet-up devnet-down devnet-status
 
 # Pinned CosmWasm optimizer (rustc 1.86); see docs/research/spikes.md.
 OPTIMIZER := cosmwasm/optimizer@sha256:7e0b9229c1a4118d0c9a2af2e7f5d95a91f264c26a2ce5681c779926e74d7f85
@@ -48,19 +48,19 @@ test: test-db
 	cd relayer && TESSERA_TEST_DATABASE_URL=$(TEST_DATABASE_URL) go test -race -count=1 ./...
 	cd tools && go test -race -count=1 ./...
 
-# Event ABIs the indexer decodes, generated from the contracts so the two cannot drift.
-INDEXER_ABI_DIR := relayer/internal/indexer/abi
-INDEXER_ABI_CONTRACTS := TesseraOutbox TesseraInbox TendermintLightClient BondManager BridgeVault
+# Contract ABIs the relayer calls and decodes, generated from the contracts so the two cannot drift.
+CONTRACT_ABI_DIR := relayer/internal/contracts/abi
+CONTRACT_ABI_NAMES := TesseraOutbox TesseraInbox TendermintLightClient BondManager BridgeVault TUSDC
 
 abi:
-	@mkdir -p $(INDEXER_ABI_DIR)
-	@for c in $(INDEXER_ABI_CONTRACTS); do \
-	  (cd contracts-evm && forge inspect $$c abi --json) | python3 scripts/events-abi.py > $(INDEXER_ABI_DIR)/$$c.json || exit 1; \
+	@mkdir -p $(CONTRACT_ABI_DIR)
+	@for c in $(CONTRACT_ABI_NAMES); do \
+	  (cd contracts-evm && forge inspect $$c abi --json) | python3 scripts/abi-json.py > $(CONTRACT_ABI_DIR)/$$c.json || exit 1; \
 	done
 
 abi-check: abi
-	git diff --exit-code -- $(INDEXER_ABI_DIR)
-	test -z "$$(git ls-files --others --exclude-standard -- $(INDEXER_ABI_DIR))"
+	git diff --exit-code -- $(CONTRACT_ABI_DIR)
+	test -z "$$(git ls-files --others --exclude-standard -- $(CONTRACT_ABI_DIR))"
 
 # Same gates as CI: any warning fails.
 lint: abi-check
@@ -103,6 +103,11 @@ wasm:
 	docker run --rm -u "$$(id -u):$$(id -g)" -e HOME=/tmp -e CARGO_HOME=/tmp/cargo \
 		-v $(CURDIR)/contracts-cosmwasm:/code -v $(OPTIMIZER_CACHE)/cargo:/tmp/cargo \
 		-v $(OPTIMIZER_CACHE)/target:/target $(OPTIMIZER)
+
+# Relayer end to end on real chains: the Neutron devnet, anvil, the real contracts and two
+# operators (scripts/devnet/e2e.sh). Set SEPOLIA_BEACON_URL to include the eth-updater.
+e2e: wasm test-db
+	scripts/devnet/e2e.sh
 
 # Regenerate the cross-language vectors; CI fails if they drift.
 vectors:

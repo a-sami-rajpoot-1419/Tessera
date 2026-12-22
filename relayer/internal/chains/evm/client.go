@@ -1,4 +1,5 @@
-// Package evm reads Sepolia (or the local anvil): finalized height, logs and block times.
+// Package evm talks to Sepolia (or the local anvil): heights, logs, block times, contract
+// views, and transactions from a relayer key.
 package evm
 
 import (
@@ -16,10 +17,11 @@ import (
 	"github.com/tessera-bridge/tessera/internal/chains/retry"
 )
 
-// Client is a read-only EVM RPC client with retries.
+// Client is an EVM RPC client with retries on reads.
 type Client struct {
-	eth    *ethclient.Client
-	policy retry.Policy
+	eth     *ethclient.Client
+	chainID *big.Int
+	policy  retry.Policy
 }
 
 // Dial connects and checks that the endpoint serves the expected chain, so a
@@ -44,6 +46,7 @@ func Dial(ctx context.Context, url string, wantChainID uint64) (*Client, error) 
 		eth.Close()
 		return nil, fmt.Errorf("sepolia rpc serves chain %s, the deployment expects %d", id, wantChainID)
 	}
+	c.chainID = id
 	return c, nil
 }
 
@@ -112,3 +115,54 @@ func (c *Client) Logs(ctx context.Context, from, to uint64, addrs []common.Addre
 	}
 	return append(left, right...), nil
 }
+
+// LatestBlock is the newest block number (not final; the watcher reacts within W).
+func (c *Client) LatestBlock(ctx context.Context) (uint64, error) {
+	var n uint64
+	err := retry.Do(ctx, c.policy, "sepolia block number", func(ctx context.Context) error {
+		var err error
+		n, err = c.eth.BlockNumber(ctx)
+		return err
+	})
+	return n, err
+}
+
+// LatestTime is the newest block's timestamp: the chain's notion of "now" for deadlines.
+func (c *Client) LatestTime(ctx context.Context) (time.Time, error) {
+	var t time.Time
+	err := retry.Do(ctx, c.policy, "sepolia latest header", func(ctx context.Context) error {
+		h, err := c.eth.HeaderByNumber(ctx, nil)
+		if err != nil {
+			return err
+		}
+		t = time.Unix(int64(h.Time), 0).UTC() // #nosec G115 -- block times fit in int64
+		return nil
+	})
+	return t, err
+}
+
+// FilterLogs returns logs matching q (one attempt per retry; no range splitting).
+func (c *Client) FilterLogs(ctx context.Context, q ethereum.FilterQuery) ([]types.Log, error) {
+	var logs []types.Log
+	err := retry.Do(ctx, c.policy, "sepolia filter logs", func(ctx context.Context) error {
+		var err error
+		logs, err = c.eth.FilterLogs(ctx, q)
+		return err
+	})
+	return logs, err
+}
+
+// HeaderByHash returns a block header by hash.
+func (c *Client) HeaderByHash(ctx context.Context, h common.Hash) (*types.Header, error) {
+	var out *types.Header
+	err := retry.Do(ctx, c.policy, "sepolia header by hash", func(ctx context.Context) error {
+		var err error
+		out, err = c.eth.HeaderByHash(ctx, h)
+		return err
+	})
+	return out, err
+}
+
+// RPC exposes the underlying JSON-RPC client for calls go-ethereum's ethclient lacks
+// (eth_getProof through gethclient).
+func (c *Client) RPC() *rpc.Client { return c.eth.Client() }

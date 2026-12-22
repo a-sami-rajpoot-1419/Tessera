@@ -15,8 +15,11 @@ import (
 	"github.com/tessera-bridge/tessera/internal/chains/cosmos"
 	"github.com/tessera-bridge/tessera/internal/chains/evm"
 	"github.com/tessera-bridge/tessera/internal/config"
+	"github.com/tessera-bridge/tessera/internal/cosmwasm"
 	"github.com/tessera-bridge/tessera/internal/deployments"
+	"github.com/tessera-bridge/tessera/internal/ethereum"
 	"github.com/tessera-bridge/tessera/internal/indexer"
+	"github.com/tessera-bridge/tessera/internal/roles"
 	"github.com/tessera-bridge/tessera/internal/server"
 	"github.com/tessera-bridge/tessera/internal/store"
 )
@@ -79,7 +82,7 @@ func run(ctx context.Context, cfg *config.Config) error {
 
 	reg := prometheus.NewRegistry()
 	reg.MustRegister(collectors.NewGoCollector(), collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}))
-	ix, err := indexer.New(st, dep, sep, neu, indexer.NewMetrics(reg))
+	loops, err := buildRoles(startCtx, cfg, dep, st, sep, neu, reg)
 	if err != nil {
 		return err
 	}
@@ -98,9 +101,19 @@ func run(ctx context.Context, cfg *config.Config) error {
 
 	ctx, cancelAll := context.WithCancel(ctx)
 	defer cancelAll()
-	errc := make(chan error, 3)
-	go func() { errc <- server.Run(ctx, cfg.HTTPAddr, reg, func() error { return ix.Ready(readyAge) }) }()
-	go func() { errc <- ix.Run(ctx, cfg.PollInterval) }()
+	n := len(loops) + 2
+	errc := make(chan error, n)
+	ready := func() error {
+		var errs []error
+		for _, l := range loops {
+			errs = append(errs, l.ready(readyAge))
+		}
+		return errors.Join(errs...)
+	}
+	go func() { errc <- server.Run(ctx, cfg.HTTPAddr, reg, ready) }()
+	for _, l := range loops {
+		go func() { errc <- l.run(ctx, cfg.PollInterval) }()
+	}
 	go func() {
 		t := time.NewTicker(heartbeatInterval)
 		defer t.Stop()
@@ -119,7 +132,7 @@ func run(ctx context.Context, cfg *config.Config) error {
 
 	// The first goroutine to stop decides the outcome; the rest stop with ctx.
 	var first error
-	for range 3 {
+	for range n {
 		err := <-errc
 		if first == nil && err != nil {
 			first = err
@@ -132,4 +145,78 @@ func run(ctx context.Context, cfg *config.Config) error {
 	}
 	slog.Info("relayer stopped")
 	return nil
+}
+
+// loop is a started role: its run loop and readiness.
+type loop struct {
+	run   func(ctx context.Context, interval time.Duration) error
+	ready func(maxAge time.Duration) error
+}
+
+// buildRoles creates the enabled roles, loading only the keys they need.
+func buildRoles(ctx context.Context, cfg *config.Config, dep *deployments.Deployment, st *store.Store,
+	sep *evm.Client, neu *cosmos.Client, reg prometheus.Registerer,
+) ([]loop, error) {
+	var loops []loop
+	if cfg.Has(config.RoleIndexer) {
+		ix, err := indexer.New(st, dep, sep, neu, indexer.NewMetrics(reg))
+		if err != nil {
+			return nil, err
+		}
+		loops = append(loops, loop{run: ix.Run, ready: ix.Ready})
+	}
+	var sender *evm.Sender
+	if cfg.EVMKey != "" {
+		var err error
+		if sender, err = sep.NewSender(cfg.EVMKey); err != nil {
+			return nil, err
+		}
+		slog.Info("sepolia account loaded", "address", sender.Address())
+	}
+	var signer *cosmwasm.Signer
+	if cfg.NeutronMnemonic != "" {
+		key, err := cosmwasm.KeyFromMnemonic(cfg.NeutronMnemonic)
+		if err != nil {
+			return nil, err
+		}
+		if signer, err = cosmwasm.NewSigner(neu, key); err != nil {
+			return nil, err
+		}
+		slog.Info("neutron account loaded", "address", signer.Address())
+	}
+	m := roles.NewMetrics(reg)
+	add := func(r roles.Role) {
+		rr := roles.NewRunner(r, m)
+		loops = append(loops, loop{run: rr.Run, ready: rr.Ready})
+	}
+	lc := dep.Sepolia.Contracts.TendermintLightClient
+	if cfg.Has(config.RoleHeaderRelay) {
+		r, err := roles.NewHeaderRelay(ctx, lc, sender, neu, st, m)
+		if err != nil {
+			return nil, err
+		}
+		add(r)
+	}
+	if cfg.Has(config.RoleWatcher) {
+		w, err := roles.NewWatcher(ctx, lc, sender, neu, m)
+		if err != nil {
+			return nil, err
+		}
+		add(w)
+	}
+	if cfg.Has(config.RoleEthUpdater) {
+		b, err := ethereum.NewBeacon(cfg.BeaconURL)
+		if err != nil {
+			return nil, err
+		}
+		add(roles.NewEthUpdater(dep.Neutron.Contracts.EthLightClient, neu, signer, b, sep, st, m))
+	}
+	if cfg.Has(config.RoleExecutor) {
+		e, err := roles.NewExecutor(dep, st, m, sender, neu, signer)
+		if err != nil {
+			return nil, err
+		}
+		add(e)
+	}
+	return loops, nil
 }

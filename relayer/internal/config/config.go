@@ -37,9 +37,13 @@ const (
 // AllRoles lists the roles in the order they start.
 var AllRoles = []Role{RoleIndexer, RoleHeaderRelay, RoleWatcher, RoleEthUpdater, RoleExecutor}
 
-// Implemented lists the roles this build can run. The others are refused at startup
-// rather than accepted and ignored.
-var Implemented = []Role{RoleIndexer}
+// Which roles need which secrets and endpoints. A role is refused at startup when one of
+// its values is missing, rather than failing on its first transaction.
+var (
+	needsEVMKey     = []Role{RoleHeaderRelay, RoleWatcher, RoleExecutor}
+	needsNeutronKey = []Role{RoleEthUpdater, RoleExecutor}
+	needsBeacon     = []Role{RoleEthUpdater}
+)
 
 // Config is everything the relayer reads from its environment.
 type Config struct {
@@ -53,7 +57,21 @@ type Config struct {
 	DatabaseURL    string // the tessera_relayer login
 	Roles          []Role
 	PollInterval   time.Duration
+
+	// Role-specific; empty when no enabled role needs them. Never logged.
+	EVMKey          string // RELAYER_EVM_PRIVATE_KEY: hex secp256k1 key that sends Sepolia txs
+	NeutronMnemonic string // RELAYER_NEUTRON_MNEMONIC: BIP-39 phrase of the Neutron account
+	BeaconURL       string // SEPOLIA_BEACON_URL: beacon API with the light-client endpoints
 }
+
+// Has reports whether a role is enabled.
+func (c *Config) Has(r Role) bool { return slices.Contains(c.Roles, r) }
+
+func (c *Config) needs(rs []Role) bool {
+	return slices.ContainsFunc(rs, c.Has)
+}
+
+var evmKey = regexp.MustCompile(`^(0x)?[0-9a-fA-F]{64}$`)
 
 var (
 	operatorName = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,62}$`)
@@ -132,6 +150,26 @@ func Load(getenv func(string) string, roles string) (*Config, error) {
 		errs = append(errs, err)
 	}
 	c.Roles = parsed
+	if c.needs(needsEVMKey) {
+		c.EVMKey = req("RELAYER_EVM_PRIVATE_KEY")
+		if c.EVMKey != "" && !evmKey.MatchString(c.EVMKey) {
+			errs = append(errs, errors.New("RELAYER_EVM_PRIVATE_KEY must be 32 bytes of hex"))
+		}
+	}
+	if c.needs(needsNeutronKey) {
+		c.NeutronMnemonic = req("RELAYER_NEUTRON_MNEMONIC")
+		if n := len(strings.Fields(c.NeutronMnemonic)); c.NeutronMnemonic != "" && n != 12 && n != 24 {
+			errs = append(errs, errors.New("RELAYER_NEUTRON_MNEMONIC must have 12 or 24 words"))
+		}
+	}
+	if c.needs(needsBeacon) {
+		c.BeaconURL = req("SEPOLIA_BEACON_URL")
+		if c.BeaconURL != "" {
+			if err := checkEndpoint(c.Env, c.BeaconURL, "http", "https"); err != nil {
+				errs = append(errs, fmt.Errorf("SEPOLIA_BEACON_URL: %w", err))
+			}
+		}
+	}
 	if err := errors.Join(errs...); err != nil {
 		return nil, err
 	}
@@ -148,8 +186,6 @@ func ParseRoles(s string) ([]Role, error) {
 			continue
 		case !slices.Contains(AllRoles, r):
 			return nil, fmt.Errorf("unknown role %q (roles: %s)", r, joinRoles(AllRoles))
-		case !slices.Contains(Implemented, r):
-			return nil, fmt.Errorf("role %q is not implemented in this build (available: %s)", r, joinRoles(Implemented))
 		case slices.Contains(out, r):
 			return nil, fmt.Errorf("role %q is listed twice", r)
 		}

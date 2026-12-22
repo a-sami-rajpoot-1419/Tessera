@@ -30,6 +30,6 @@ func NewRootCmd() *cobra.Command {
 		},
 	}
 	root.PersistentFlags().BoolVar(&verbose, "verbose", false, "debug logging")
-	root.AddCommand(newMigrateCmd(), newRunCmd())
+	root.AddCommand(newMigrateCmd(), newRunCmd(), newBondCmd())
 	return root
 }

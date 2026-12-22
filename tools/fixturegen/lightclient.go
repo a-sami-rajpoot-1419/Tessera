@@ -7,100 +7,23 @@ import (
 	"errors"
 	"flag"
 	"fmt"
-	"math/big"
 	"path/filepath"
 	"time"
 
 	"github.com/cometbft/cometbft/crypto/ed25519"
-	"github.com/cometbft/cometbft/crypto/merkle"
-	cmtmath "github.com/cometbft/cometbft/libs/math"
 	cmtproto "github.com/cometbft/cometbft/proto/tendermint/types"
 	cmtversionpb "github.com/cometbft/cometbft/proto/tendermint/version"
 	rpchttp "github.com/cometbft/cometbft/rpc/client/http"
 	"github.com/cometbft/cometbft/types"
 	cmtversion "github.com/cometbft/cometbft/version"
-	gogotypes "github.com/cosmos/gogoproto/types"
-	"github.com/ethereum/go-ethereum/accounts/abi"
 	"github.com/oasisprotocol/curve25519-voi/curve"
+	"github.com/tessera-bridge/tessera/internal/contracts"
+	"github.com/tessera-bridge/tessera/internal/tendermint"
 )
 
 // Light-client fixtures: a trusted consensus state plus a HeaderSubmission, ABI-encoded exactly
 // as TendermintLightClient.submitHeader takes it (SPEC §6.2). The encoder here is the reference
 // the relayer's encoder is tested against.
-
-type abiValidator struct {
-	PubKey [32]byte
-	Power  uint64
-}
-
-type abiHeader struct {
-	ChainId            []byte //nolint:revive // must match the Solidity field name chainId
-	Height             uint64
-	TimeSeconds        uint64
-	TimeNanos          uint32
-	ValidatorsHash     [32]byte
-	NextValidatorsHash [32]byte
-	AppHash            [32]byte
-	OtherLeaves        [8][32]byte
-}
-
-type abiCommitSig struct {
-	Flag        uint8
-	TimeSeconds uint64
-	TimeNanos   uint32
-	Signature   []byte
-}
-
-type abiCommit struct {
-	Round      uint32
-	BlockHash  [32]byte
-	PartsTotal uint32
-	PartsHash  [32]byte
-	Signatures []abiCommitSig
-}
-
-type abiSubmission struct {
-	Header            abiHeader
-	Commit            abiCommit
-	Validators        []abiValidator
-	TrustedValidators []abiValidator
-	TrustedIndex      []*big.Int
-}
-
-var submissionArgs = func() abi.Arguments {
-	validator := []abi.ArgumentMarshaling{{Name: "pubKey", Type: "bytes32"}, {Name: "power", Type: "uint64"}}
-	t, err := abi.NewType("tuple", "HeaderSubmission", []abi.ArgumentMarshaling{
-		{Name: "header", Type: "tuple", Components: []abi.ArgumentMarshaling{
-			{Name: "chainId", Type: "bytes"},
-			{Name: "height", Type: "uint64"},
-			{Name: "timeSeconds", Type: "uint64"},
-			{Name: "timeNanos", Type: "uint32"},
-			{Name: "validatorsHash", Type: "bytes32"},
-			{Name: "nextValidatorsHash", Type: "bytes32"},
-			{Name: "appHash", Type: "bytes32"},
-			{Name: "otherLeaves", Type: "bytes32[8]"},
-		}},
-		{Name: "commit", Type: "tuple", Components: []abi.ArgumentMarshaling{
-			{Name: "round", Type: "uint32"},
-			{Name: "blockHash", Type: "bytes32"},
-			{Name: "partsTotal", Type: "uint32"},
-			{Name: "partsHash", Type: "bytes32"},
-			{Name: "signatures", Type: "tuple[]", Components: []abi.ArgumentMarshaling{
-				{Name: "flag", Type: "uint8"},
-				{Name: "timeSeconds", Type: "uint64"},
-				{Name: "timeNanos", Type: "uint32"},
-				{Name: "signature", Type: "bytes"},
-			}},
-		}},
-		{Name: "validators", Type: "tuple[]", Components: validator},
-		{Name: "trustedValidators", Type: "tuple[]", Components: validator},
-		{Name: "trustedIndex", Type: "uint256[]"},
-	})
-	if err != nil {
-		panic(err)
-	}
-	return abi.Arguments{{Type: t}}
-}()
 
 type lcState struct {
 	AppHash            string `json:"app_hash"`
@@ -137,32 +60,10 @@ func buildLCFixture(p provenance, scenario string, trusted *types.Header, sh *ty
 	vals, trustedNext *types.ValidatorSet,
 ) (*lcFixture, error) {
 	h := sh.Header
-	leaves, err := otherLeaves(h)
+	sub, err := tendermint.Build(trusted.Height, sh, vals, trustedNext)
 	if err != nil {
 		return nil, err
 	}
-	sub := abiSubmission{
-		Header: abiHeader{
-			ChainId:     []byte(h.ChainID),
-			Height:      uint64(h.Height),
-			TimeSeconds: uint64(h.Time.Unix()),
-			TimeNanos:   uint32(h.Time.Nanosecond()),
-			OtherLeaves: leaves,
-		},
-		Commit: abiCommit{
-			Round:      uint32(sh.Commit.Round),
-			PartsTotal: sh.Commit.BlockID.PartSetHeader.Total,
-		},
-		TrustedValidators: []abiValidator{},
-		TrustedIndex:      []*big.Int{},
-	}
-	copy(sub.Header.ValidatorsHash[:], h.ValidatorsHash)
-	copy(sub.Header.NextValidatorsHash[:], h.NextValidatorsHash)
-	copy(sub.Header.AppHash[:], h.AppHash)
-	copy(sub.Commit.BlockHash[:], sh.Commit.BlockID.Hash)
-	copy(sub.Commit.PartsHash[:], sh.Commit.BlockID.PartSetHeader.Hash)
-	sub.Validators = toABIValidators(vals)
-
 	f := &lcFixture{
 		Provenance: p, Scenario: scenario, ChainID: h.ChainID,
 		TrustedHeight: trusted.Height, Trusted: stateOf(trusted),
@@ -170,106 +71,20 @@ func buildLCFixture(p provenance, scenario string, trusted *types.Header, sh *ty
 		HeaderHash: hex0x(h.Hash()), AppHash: hex0x(h.AppHash), Validators: vals.Size(),
 	}
 	for i, cs := range sh.Commit.Signatures {
-		s := abiCommitSig{Flag: uint8(cs.BlockIDFlag), Signature: append([]byte{}, cs.Signature...)}
 		v := lcVote{Index: i, Flag: int(cs.BlockIDFlag), SignBytes: "0x"}
-		if cs.BlockIDFlag != types.BlockIDFlagAbsent {
-			s.TimeSeconds = uint64(cs.Timestamp.Unix())
-			s.TimeNanos = uint32(cs.Timestamp.Nanosecond())
-		}
 		if cs.BlockIDFlag == types.BlockIDFlagCommit {
 			msg := sh.Commit.VoteSignBytes(h.ChainID, int32(i))
 			v.SignBytes = hex0x(msg)
 			v.Valid = vals.Validators[i].PubKey.VerifySignature(msg, cs.Signature)
 		}
-		sub.Commit.Signatures = append(sub.Commit.Signatures, s)
 		f.Votes = append(f.Votes, v)
 	}
-	if h.Height != trusted.Height+1 {
-		sub.TrustedValidators = toABIValidators(trustedNext)
-		for _, v := range vals.Validators {
-			idx := new(big.Int).Sub(new(big.Int).Lsh(big.NewInt(1), 256), big.NewInt(1))
-			for j, tv := range trustedNext.Validators {
-				if bytes.Equal(tv.PubKey.Bytes(), v.PubKey.Bytes()) {
-					idx = big.NewInt(int64(j))
-					break
-				}
-			}
-			sub.TrustedIndex = append(sub.TrustedIndex, idx)
-		}
-	}
-	enc, err := submissionArgs.Pack(sub)
+	enc, err := contracts.MustABI(contracts.TendermintLightClient).Methods["submitHeader"].Inputs[1:].Pack(sub)
 	if err != nil {
 		return nil, fmt.Errorf("abi-encode submission: %w", err)
 	}
 	f.Submission = hex0x(enc)
 	return f, nil
-}
-
-// otherLeaves returns the RFC 6962 leaf hashes of the eight header fields the contract does not
-// encode itself, after checking that all fourteen reproduce header.Hash().
-func otherLeaves(h *types.Header) ([8][32]byte, error) {
-	var out [8][32]byte
-	version, err := h.Version.Marshal()
-	if err != nil {
-		return out, fmt.Errorf("version: %w", err)
-	}
-	lbi := h.LastBlockID.ToProto()
-	lastBlockID, err := lbi.Marshal()
-	if err != nil {
-		return out, fmt.Errorf("last block id: %w", err)
-	}
-	ts, err := gogotypes.StdTimeMarshal(h.Time)
-	if err != nil {
-		return out, fmt.Errorf("time: %w", err)
-	}
-	fields := [][]byte{
-		version, cdcString(h.ChainID), cdcInt64(h.Height), ts, lastBlockID,
-		cdcBytes(h.LastCommitHash), cdcBytes(h.DataHash), cdcBytes(h.ValidatorsHash),
-		cdcBytes(h.NextValidatorsHash), cdcBytes(h.ConsensusHash), cdcBytes(h.AppHash),
-		cdcBytes(h.LastResultsHash), cdcBytes(h.EvidenceHash), cdcBytes(h.ProposerAddress),
-	}
-	if !bytes.Equal(merkle.HashFromByteSlices(fields), h.Hash()) {
-		return out, errors.New("header fields do not reproduce header.Hash()")
-	}
-	for i, idx := range []int{0, 4, 5, 6, 9, 11, 12, 13} {
-		out[i] = sha256.Sum256(append([]byte{0}, fields[idx]...))
-	}
-	return out, nil
-}
-
-func cdcString(s string) []byte {
-	if s == "" {
-		return nil
-	}
-	b, _ := (&gogotypes.StringValue{Value: s}).Marshal()
-	return b
-}
-
-func cdcInt64(v int64) []byte {
-	if v == 0 {
-		return nil
-	}
-	b, _ := (&gogotypes.Int64Value{Value: v}).Marshal()
-	return b
-}
-
-func cdcBytes(v []byte) []byte {
-	if len(v) == 0 {
-		return nil
-	}
-	b, _ := (&gogotypes.BytesValue{Value: v}).Marshal()
-	return b
-}
-
-func toABIValidators(vs *types.ValidatorSet) []abiValidator {
-	out := make([]abiValidator, 0, vs.Size())
-	for _, v := range vs.Validators {
-		var a abiValidator
-		copy(a.PubKey[:], v.PubKey.Bytes())
-		a.Power = uint64(v.VotingPower)
-		out = append(out, a)
-	}
-	return out
 }
 
 func stateOf(h *types.Header) lcState {
@@ -324,7 +139,7 @@ func cmdLightClient(ctx context.Context, args []string) error {
 	scenario := "devnet-adjacent"
 	if *height != *trustedH+1 {
 		scenario = "devnet-skipping"
-		if err := trustedNext.VerifyCommitLightTrusting(sh.ChainID, sh.Commit, defaultTrustLevel()); err != nil {
+		if err := trustedNext.VerifyCommitLightTrusting(sh.ChainID, sh.Commit, tendermint.TrustLevel); err != nil {
 			return fmt.Errorf("trusting verification: %w", err)
 		}
 	}
@@ -475,7 +290,7 @@ func synthFixture(s synthSpec) (*lcFixture, error) {
 			return nil, fmt.Errorf("commit does not verify: %w", err)
 		}
 		if s.skip > 1 {
-			if err := trustedSet.VerifyCommitLightTrusting(chainID, sh.Commit, defaultTrustLevel()); err != nil {
+			if err := trustedSet.VerifyCommitLightTrusting(chainID, sh.Commit, tendermint.TrustLevel); err != nil {
 				return nil, fmt.Errorf("trusting verification: %w", err)
 			}
 		}
@@ -503,8 +318,6 @@ func synthHeader(chainID string, height int64, t time.Time, vals, next *types.Va
 		ProposerAddress:    vals.GetProposer().Address,
 	}
 }
-
-func defaultTrustLevel() cmtmath.Fraction { return cmtmath.Fraction{Numerator: 1, Denominator: 3} }
 
 func contains(xs []int, x int) bool {
 	for _, v := range xs {

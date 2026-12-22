@@ -1,9 +1,7 @@
 package indexer
 
 import (
-	"bytes"
 	"context"
-	"embed"
 	"fmt"
 	"math"
 	"math/big"
@@ -12,22 +10,12 @@ import (
 	"github.com/ethereum/go-ethereum/accounts/abi"
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/core/types"
+	"github.com/tessera-bridge/tessera/internal/contracts"
 	"github.com/tessera-bridge/tessera/internal/deployments"
 	"github.com/tessera-bridge/tessera/internal/store"
 )
 
-// abi/*.json are generated from the contracts by `make abi`; `make lint` fails if they drift.
-//
-//go:embed abi/*.json
-var abiFiles embed.FS
-
-func loadABI(name string) (abi.ABI, error) {
-	raw, err := abiFiles.ReadFile("abi/" + name + ".json")
-	if err != nil {
-		return abi.ABI{}, err
-	}
-	return abi.JSON(bytes.NewReader(raw))
-}
+func loadABI(name string) (abi.ABI, error) { return contracts.ABI(name) }
 
 // op is one store write, applied in chain order inside a batch's transaction.
 type op struct {

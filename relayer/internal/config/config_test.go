@@ -77,12 +77,45 @@ func TestParseRoles(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, []Role{RoleIndexer}, r)
 	for in, want := range map[string]string{
-		"":                 "--roles is empty",
-		"indexer,indexer":  "listed twice",
-		"admin":            "unknown role",
-		"indexer,executor": "not implemented",
+		"":                "--roles is empty",
+		"indexer,indexer": "listed twice",
+		"admin":           "unknown role",
 	} {
 		_, err := ParseRoles(in)
 		require.ErrorContains(t, err, want, in)
 	}
+}
+
+func TestRoleSecretsAreRequiredOnlyByTheRolesThatUseThem(t *testing.T) {
+	c, err := Load(env(nil), "indexer")
+	require.NoError(t, err)
+	require.Empty(t, c.EVMKey)
+	require.Empty(t, c.NeutronMnemonic)
+
+	_, err = Load(env(nil), "watcher,eth-updater")
+	require.Error(t, err)
+	for _, want := range []string{"RELAYER_EVM_PRIVATE_KEY is not set", "RELAYER_NEUTRON_MNEMONIC is not set", "SEPOLIA_BEACON_URL is not set"} {
+		require.Contains(t, err.Error(), want)
+	}
+
+	key := "0x" + strings.Repeat("ab", 32)
+	words := strings.TrimSpace(strings.Repeat("abandon ", 11) + "about")
+	c, err = Load(env(map[string]string{
+		"RELAYER_EVM_PRIVATE_KEY":  key,
+		"RELAYER_NEUTRON_MNEMONIC": words,
+		"SEPOLIA_BEACON_URL":       "https://beacon.example",
+	}), "indexer,header-relay,watcher,eth-updater,executor")
+	require.NoError(t, err)
+	require.True(t, c.Has(RoleExecutor))
+	require.Equal(t, key, c.EVMKey)
+
+	_, err = Load(env(map[string]string{
+		"RELAYER_EVM_PRIVATE_KEY":  "0x" + strings.Repeat("zz", 32),
+		"RELAYER_NEUTRON_MNEMONIC": "secret words",
+	}), "executor")
+	require.Error(t, err)
+	require.Contains(t, err.Error(), "must be 32 bytes of hex")
+	require.Contains(t, err.Error(), "12 or 24 words")
+	require.NotContains(t, err.Error(), "zz")
+	require.NotContains(t, err.Error(), "secret words")
 }

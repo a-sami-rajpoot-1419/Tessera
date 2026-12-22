@@ -1,149 +1,192 @@
-// Package cosmwasm provides a minimal CosmWasm transaction client for Neutron.
-// It encodes MsgExecuteContract transactions manually using protowire (no cosmos-sdk dep)
-// and broadcasts them to the Neutron REST endpoint.
+// Package cosmwasm signs and submits CosmWasm execute transactions to Neutron. It
+// encodes the protobuf messages directly (no cosmos-sdk dependency) and talks to the
+// node over CometBFT RPC: the account and gas simulation through ABCI queries, then
+// broadcast and inclusion.
 package cosmwasm
 
 import (
-	"bytes"
 	"context"
 	"crypto/sha256"
-	"encoding/base64"
 	"encoding/hex"
-	"encoding/json"
+	"errors"
 	"fmt"
-	"io"
 	"log/slog"
-	"net/http"
+	"strconv"
+	"sync"
 	"time"
 
 	"github.com/btcsuite/btcd/btcec/v2"
 	btcecdsa "github.com/btcsuite/btcd/btcec/v2/ecdsa"
 	"github.com/btcsuite/btcd/btcutil/bech32"
+	abci "github.com/cometbft/cometbft/abci/types"
 	cmtsecp256k1 "github.com/cometbft/cometbft/crypto/secp256k1"
+	"github.com/tessera-bridge/tessera/internal/chains/cosmos"
 	"google.golang.org/protobuf/encoding/protowire"
 )
 
-// Client is a minimal Neutron REST client capable of signing and broadcasting
-// CosmWasm execute contract transactions.
-type Client struct {
-	restURL    string
-	chainID    string
-	privKey    *btcec.PrivateKey
-	address    string // bech32 neutron1... address
-	httpClient *http.Client
+// Node is what the signer needs from a CometBFT RPC client (*cosmos.Client).
+type Node interface {
+	ChainID() string
+	ABCIQuery(ctx context.Context, path string, data []byte, height int64, prove bool) (*abci.ResponseQuery, error)
+	BroadcastTxSync(ctx context.Context, tx []byte) ([32]byte, error)
+	WaitTx(ctx context.Context, hash [32]byte, timeout time.Duration) (cosmos.Tx, error)
 }
 
-// New creates a CosmWasm client from a hex-encoded secp256k1 private key.
-// privKeyHex must be 64 hex chars (32 bytes), no 0x prefix.
-func New(restURL, chainID, privKeyHex string) (*Client, error) {
-	privBytes, err := hex.DecodeString(privKeyHex)
-	if err != nil {
-		return nil, fmt.Errorf("cosmwasm: decode private key: %w", err)
-	}
-	privKey, pubKey := btcec.PrivKeyFromBytes(privBytes)
-	addr, err := cosmosAddress(pubKey.SerializeCompressed(), "neutron")
-	if err != nil {
-		return nil, fmt.Errorf("cosmwasm: derive address: %w", err)
-	}
-	slog.Info("cosmwasm client ready", "address", addr, "chain", chainID)
-	return &Client{
-		restURL:    restURL,
-		chainID:    chainID,
-		privKey:    privKey,
-		address:    addr,
-		httpClient: &http.Client{},
-	}, nil
+const (
+	// gasPrice is the fee per unit of gas, in untrn (Neutron's minimum is about 0.0053).
+	gasPriceNum, gasPriceDen = 1, 100
+	// gasAdjustment multiplies the simulated gas: execution can differ slightly from simulation.
+	gasAdjustNum, gasAdjustDen = 13, 10
+	// maxGas bounds one transaction (a sync-committee rotation measured 2.46M).
+	maxGas = 10_000_000
+	// inclusionTimeout bounds waiting for a broadcast transaction to land in a block.
+	inclusionTimeout = time.Minute
+)
+
+// Signer signs and submits transactions from one secp256k1 account. Transactions from one
+// Signer are serialized, so their sequence numbers never collide.
+type Signer struct {
+	node    Node
+	privKey *btcec.PrivateKey
+	address string
+	mu      sync.Mutex
 }
 
-// Address returns the bech32 address for this key.
-func (c *Client) Address() string { return c.address }
-
-// PubKeyBytes returns the 33-byte compressed secp256k1 public key.
-func (c *Client) PubKeyBytes() []byte {
-	return c.privKey.PubKey().SerializeCompressed()
+// NewSigner loads a hex-encoded 32-byte secp256k1 private key (with or without 0x).
+func NewSigner(node Node, privKeyHex string) (*Signer, error) {
+	if len(privKeyHex) > 2 && privKeyHex[:2] == "0x" {
+		privKeyHex = privKeyHex[2:]
+	}
+	b, err := hex.DecodeString(privKeyHex)
+	if err != nil || len(b) != 32 {
+		return nil, errors.New("neutron key: expected 32 bytes of hex") // never echo the key
+	}
+	priv, pub := btcec.PrivKeyFromBytes(b)
+	addr, err := cosmosAddress(pub.SerializeCompressed(), "neutron")
+	if err != nil {
+		return nil, err
+	}
+	return &Signer{node: node, privKey: priv, address: addr}, nil
 }
 
-// Execute broadcasts a CosmWasm ExecuteContract message to contractAddr with msgJSON as the payload.
-// It handles account sequence retrieval, signing, and broadcasting automatically.
-// Returns the transaction hash on success.
-func (c *Client) Execute(ctx context.Context, contractAddr string, msgJSON []byte, gasLimit uint64) (string, error) {
-	// 1. Query account info (sequence + account number).
-	acctNum, seq, err := c.accountInfo(ctx)
+// Address is the signer's bech32 account address.
+func (s *Signer) Address() string { return s.address }
+
+// Execute runs MsgExecuteContract(contract, msg) with no funds: it simulates to size the
+// gas (a contract error surfaces here, before anything is broadcast), signs, broadcasts
+// and waits for inclusion. It returns the included transaction.
+func (s *Signer) Execute(ctx context.Context, contract string, msg []byte) (cosmos.Tx, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	accNum, seq, err := s.account(ctx)
 	if err != nil {
-		return "", fmt.Errorf("cosmwasm execute: account info: %w", err)
+		return cosmos.Tx{}, err
 	}
-	slog.Debug("cosmwasm execute: account info retrieved",
-		"contract", contractAddr, "account_number", acctNum, "sequence", seq)
-
-	// 2. Encode MsgExecuteContract.
-	msgBytes := encodeMsgExecuteContract(c.address, contractAddr, msgJSON)
-
-	// 3. Encode TxBody (single message).
-	bodyBytes := encodeTxBody(msgBytes)
-
-	// 4. Encode AuthInfo (secp256k1 pubkey, fee).
-	pubKeyAny := encodeAny(
-		"/cosmos.crypto.secp256k1.PubKey",
-		encodeSecp256k1PubKey(c.privKey.PubKey().SerializeCompressed()),
-	)
-	authInfoBytes := encodeAuthInfo(pubKeyAny, seq, gasLimit)
-
-	// 5. Sign using SIGN_MODE_DIRECT (sha256(SignDoc)).
-	signDocBytes := encodeSignDoc(bodyBytes, authInfoBytes, c.chainID, acctNum, seq)
-	hash := sha256.Sum256(signDocBytes)
-	sig := btcecdsa.Sign(c.privKey, hash[:])
-	sigBytes := compactSig(sig)
-
-	// 6. Build TxRaw and broadcast.
-	txRaw := encodeTxRaw(bodyBytes, authInfoBytes, sigBytes)
-	return c.broadcast(ctx, txRaw)
+	body := encodeTxBody(encodeMsgExecuteContract(s.address, contract, msg))
+	used, err := s.simulate(ctx, body, accNum, seq)
+	if err != nil {
+		return cosmos.Tx{}, err
+	}
+	gas := used * gasAdjustNum / gasAdjustDen
+	if gas > maxGas {
+		return cosmos.Tx{}, fmt.Errorf("neutron execute needs %d gas, above the %d limit", gas, maxGas)
+	}
+	raw := s.sign(body, accNum, seq, gas)
+	hash, err := s.node.BroadcastTxSync(ctx, raw)
+	if err != nil {
+		return cosmos.Tx{}, err
+	}
+	slog.Debug("neutron tx broadcast", "hash", fmt.Sprintf("%X", hash), "contract", contract, "gas", gas)
+	return s.node.WaitTx(ctx, hash, inclusionTimeout)
 }
 
-// BankSend broadcasts a cosmos.bank.v1beta1.MsgSend from this client's address to toAddr.
-// amount is in uNTRN (or the specified denom).
-func (c *Client) BankSend(ctx context.Context, toAddr, denom string, amount uint64) (string, error) {
-	acctNum, seq, err := c.accountInfo(ctx)
-	if err != nil {
-		return "", fmt.Errorf("BankSend: account info: %w", err)
-	}
-
-	msgBytes := encodeMsgSend(c.address, toAddr, denom, amount)
-
-	var bodyBytes []byte
-	anyBytes := encodeAny("/cosmos.bank.v1beta1.MsgSend", msgBytes)
-	bodyBytes = appendField(bodyBytes, 1, anyBytes)
-
-	pubKeyAny := encodeAny(
-		"/cosmos.crypto.secp256k1.PubKey",
-		encodeSecp256k1PubKey(c.privKey.PubKey().SerializeCompressed()),
-	)
-	const gasLimit = 80_000
-	authInfoBytes := encodeAuthInfo(pubKeyAny, seq, gasLimit)
-
-	signDocBytes := encodeSignDoc(bodyBytes, authInfoBytes, c.chainID, acctNum, seq)
-	hash := sha256.Sum256(signDocBytes)
-	sig := btcecdsa.Sign(c.privKey, hash[:])
-	sigBytes := compactSig(sig)
-
-	txRaw := encodeTxRaw(bodyBytes, authInfoBytes, sigBytes)
-	txHash, err := c.broadcast(ctx, txRaw)
-	if err != nil {
-		return "", fmt.Errorf("BankSend: %w", err)
-	}
-	slog.Info("BankSend success", "to", toAddr, "amount", amount, "denom", denom, "txhash", txHash)
-	return txHash, nil
+func (s *Signer) sign(body []byte, accNum, seq, gas uint64) []byte {
+	pubAny := encodeAny("/cosmos.crypto.secp256k1.PubKey", encodeSecp256k1PubKey(s.privKey.PubKey().SerializeCompressed()))
+	authInfo := encodeAuthInfo(pubAny, seq, gas)
+	doc := encodeSignDoc(body, authInfo, s.node.ChainID(), accNum, seq)
+	h := sha256.Sum256(doc)
+	return encodeTxRaw(body, authInfo, compactSig(btcecdsa.Sign(s.privKey, h[:])))
 }
 
-// encodeMsgSend encodes a cosmos.bank.v1beta1.MsgSend.
-func encodeMsgSend(fromAddr, toAddr, denom string, amount uint64) []byte {
-	var coin []byte
-	coin = appendField(coin, 1, []byte(denom))
-	coin = appendField(coin, 2, []byte(fmt.Sprintf("%d", amount)))
-	var b []byte
-	b = appendField(b, 1, []byte(fromAddr))
-	b = appendField(b, 2, []byte(toAddr))
-	b = appendField(b, 3, coin)
-	return b
+// account reads the signer's account number and sequence (cosmos.auth.v1beta1.Query/Account).
+func (s *Signer) account(ctx context.Context) (accNum, seq uint64, err error) {
+	var req []byte
+	req = appendField(req, 1, []byte(s.address))
+	res, err := s.node.ABCIQuery(ctx, "/cosmos.auth.v1beta1.Query/Account", req, 0, false)
+	if err != nil {
+		return 0, 0, fmt.Errorf("neutron account %s: %w", s.address, err)
+	}
+	anyMsg, err := field(res.Value, 1)
+	if err != nil {
+		return 0, 0, fmt.Errorf("neutron account: %w", err)
+	}
+	base, err := field(anyMsg, 2)
+	if err != nil {
+		return 0, 0, fmt.Errorf("neutron account: %w", err)
+	}
+	return varint(base, 3), varint(base, 4), nil
+}
+
+// simulate returns the gas a transaction would use (cosmos.tx.v1beta1.Service/Simulate).
+// Simulation does not check the signature, but the sequence must be right.
+func (s *Signer) simulate(ctx context.Context, body []byte, accNum, seq uint64) (uint64, error) {
+	var req []byte
+	req = appendField(req, 2, s.sign(body, accNum, seq, maxGas))
+	res, err := s.node.ABCIQuery(ctx, "/cosmos.tx.v1beta1.Service/Simulate", req, 0, false)
+	if err != nil {
+		return 0, fmt.Errorf("neutron simulate: %w", err)
+	}
+	info, err := field(res.Value, 1)
+	if err != nil {
+		return 0, fmt.Errorf("neutron simulate: %w", err)
+	}
+	used := varint(info, 2)
+	if used == 0 {
+		return 0, errors.New("neutron simulate: no gas used reported")
+	}
+	return used, nil
+}
+
+// field returns the first length-delimited field num of a protobuf message.
+func field(b []byte, num protowire.Number) ([]byte, error) {
+	for len(b) > 0 {
+		n, typ, l := protowire.ConsumeTag(b)
+		if l < 0 {
+			return nil, protowire.ParseError(l)
+		}
+		b = b[l:]
+		l = protowire.ConsumeFieldValue(n, typ, b)
+		if l < 0 {
+			return nil, protowire.ParseError(l)
+		}
+		if n == num && typ == protowire.BytesType {
+			v, _ := protowire.ConsumeBytes(b)
+			return v, nil
+		}
+		b = b[l:]
+	}
+	return nil, fmt.Errorf("field %d not present", num)
+}
+
+// varint returns varint field num of a protobuf message, or 0 when absent (proto3 default).
+func varint(b []byte, num protowire.Number) uint64 {
+	for len(b) > 0 {
+		n, typ, l := protowire.ConsumeTag(b)
+		if l < 0 {
+			return 0
+		}
+		b = b[l:]
+		if n == num && typ == protowire.VarintType {
+			v, _ := protowire.ConsumeVarint(b)
+			return v
+		}
+		l = protowire.ConsumeFieldValue(n, typ, b)
+		if l < 0 {
+			return 0
+		}
+		b = b[l:]
+	}
+	return 0
 }
 
 // ─── Protobuf helpers ────────────────────────────────────────────────────────
@@ -214,17 +257,12 @@ func encodeSignerInfo(pubKeyAny []byte, seq uint64) []byte {
 	return b
 }
 
-// encodeFee encodes a Fee with untrn gas price and gas_limit.
+// encodeFee encodes a Fee of gas × gasPrice untrn (rounded up) and the gas limit.
 func encodeFee(gasLimit uint64) []byte {
-	// Gas price: typically 0.01 untrn/gas on Neutron pion-1.
-	gasPrice := gasLimit / 100
-	if gasPrice < 1 {
-		gasPrice = 1
-	}
-	// Coin{denom: "untrn", amount: "N"}
+	amount := (gasLimit*gasPriceNum + gasPriceDen - 1) / gasPriceDen
 	var coin []byte
 	coin = appendField(coin, 1, []byte("untrn"))
-	coin = appendField(coin, 2, []byte(fmt.Sprintf("%d", gasPrice)))
+	coin = appendField(coin, 2, []byte(strconv.FormatUint(amount, 10)))
 	var b []byte
 	b = appendField(b, 1, coin)
 	b = appendVarintField(b, 2, gasLimit)
@@ -286,117 +324,6 @@ func compactSig(sig *btcecdsa.Signature) []byte {
 	copy(out[:32], rBytes[:])
 	copy(out[32:], sBytes[:])
 	return out
-}
-
-// ─── REST helpers ────────────────────────────────────────────────────────────
-
-// accountInfo queries the Neutron REST endpoint for the signer's account number and sequence.
-//
-// Public Cosmos REST endpoints (Polkachu, Allnodes, etc.) periodically return
-// 5xx — Polkachu's pion-1 REST returned a solid 502 for ~30 minutes during
-// P-10.7g — so we retry with exponential backoff on transient gateway / DNS
-// failures. The relayer's submitter goroutine drops events on error, so a
-// single-shot failure here costs us a whole bridge.
-func (c *Client) accountInfo(ctx context.Context) (accountNumber, sequence uint64, err error) {
-	const maxAttempts = 5
-	url := fmt.Sprintf("%s/cosmos/auth/v1beta1/accounts/%s", c.restURL, c.address)
-
-	var lastErr error
-	for attempt := 1; attempt <= maxAttempts; attempt++ {
-		req, reqErr := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
-		if reqErr != nil {
-			return 0, 0, reqErr
-		}
-		resp, doErr := c.httpClient.Do(req)
-		if doErr != nil {
-			lastErr = fmt.Errorf("account info GET: %w", doErr)
-		} else {
-			body, readErr := io.ReadAll(resp.Body)
-			resp.Body.Close()
-			if readErr != nil {
-				lastErr = readErr
-			} else if resp.StatusCode == http.StatusOK {
-				var result struct {
-					Account struct {
-						AccountNumber string `json:"account_number"`
-						Sequence      string `json:"sequence"`
-					} `json:"account"`
-				}
-				if uErr := json.Unmarshal(body, &result); uErr != nil {
-					return 0, 0, fmt.Errorf("account info parse: %w", uErr)
-				}
-				fmt.Sscanf(result.Account.AccountNumber, "%d", &accountNumber)
-				fmt.Sscanf(result.Account.Sequence, "%d", &sequence)
-				return accountNumber, sequence, nil
-			} else if resp.StatusCode >= 500 || resp.StatusCode == http.StatusTooManyRequests {
-				// Retryable upstream failure.
-				lastErr = fmt.Errorf("account info: status %d: %s", resp.StatusCode, body)
-			} else {
-				// 4xx other than 429 — not retryable, return now.
-				return 0, 0, fmt.Errorf("account info: status %d: %s", resp.StatusCode, body)
-			}
-		}
-
-		if attempt < maxAttempts {
-			backoff := time.Duration(1<<uint(attempt-1)) * time.Second // 1s, 2s, 4s, 8s
-			slog.Warn("cosmwasm accountInfo: retrying after upstream error",
-				"attempt", attempt, "backoff_sec", backoff.Seconds(), "err", lastErr)
-			select {
-			case <-ctx.Done():
-				return 0, 0, ctx.Err()
-			case <-time.After(backoff):
-			}
-		}
-	}
-	return 0, 0, fmt.Errorf("account info: %d attempts exhausted: %w", maxAttempts, lastErr)
-}
-
-// broadcast sends TxRaw bytes to the Neutron broadcast endpoint.
-// Returns the transaction hash.
-func (c *Client) broadcast(ctx context.Context, txRawBytes []byte) (string, error) {
-	payload := map[string]any{
-		"tx_bytes": base64.StdEncoding.EncodeToString(txRawBytes),
-		"mode":     "BROADCAST_MODE_SYNC",
-	}
-	body, err := json.Marshal(payload)
-	if err != nil {
-		return "", err
-	}
-	url := c.restURL + "/cosmos/tx/v1beta1/txs"
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(body))
-	if err != nil {
-		return "", err
-	}
-	req.Header.Set("Content-Type", "application/json")
-	resp, err := c.httpClient.Do(req)
-	if err != nil {
-		return "", fmt.Errorf("broadcast: %w", err)
-	}
-	defer resp.Body.Close()
-	respBody, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return "", err
-	}
-	if resp.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("broadcast: status %d: %s", resp.StatusCode, respBody)
-	}
-
-	var result struct {
-		TxResponse struct {
-			TxHash string `json:"txhash"`
-			Code   uint32 `json:"code"`
-			RawLog string `json:"raw_log"`
-		} `json:"tx_response"`
-	}
-	if err := json.Unmarshal(respBody, &result); err != nil {
-		return "", fmt.Errorf("broadcast parse: %w", err)
-	}
-	if result.TxResponse.Code != 0 {
-		return "", fmt.Errorf("broadcast: chain error code=%d log=%s",
-			result.TxResponse.Code, result.TxResponse.RawLog)
-	}
-	slog.Info("cosmwasm broadcast success", "txhash", result.TxResponse.TxHash)
-	return result.TxResponse.TxHash, nil
 }
 
 // ─── Address derivation ────────────────────────────────────────────────────

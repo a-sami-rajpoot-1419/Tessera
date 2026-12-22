@@ -22,28 +22,7 @@ slug: "developer-guide"
 | Node.js + pnpm | ≥ 20 / ≥ 9 | Frontend |
 | `neutrond` CLI | v4.x | Neutron transactions |
 
-All runtime configuration is via environment variables. There is no YAML config file — `cp .env.example .env` and fill in the values; the relayer reads them directly.
-
-The canonical list is `.env.example` at the repo root. The variables the running relayer actually reads (per `relayer/internal/config/config.go`):
-
-| Variable | Required | Purpose |
-|----------|----------|---------|
-| `ETHEREUM_SEPOLIA_ENDPOINT` | yes | Sepolia JSON-RPC URL (Alchemy / Infura / self-hosted) |
-| `NEUTRON_RPC_URL` | yes | Neutron Tendermint RPC |
-| `NEUTRON_GRPC_URL` | yes | Neutron gRPC endpoint (used for some Cosmos queries) |
-| `NEUTRON_REST_URL` | yes | Neutron REST / LCD endpoint |
-| `NEUTRON_CHAIN_ID` | yes | `pion-1` for testnet |
-| `RELAYER_PRIVATE_KEY` | yes | The running relayer's hex secp256k1 key (no `0x` prefix). Same key signs both Sepolia and Neutron txs. |
-| `SUPABASE_PROJECT_URL` | yes | Supabase project URL |
-| `SUPABASE_SERVICE_ROLE_KEY` | yes | Service-role key (server-side only) |
-| `ETHERSCAN_API_KEY` | yes | Used by Foundry for source verification |
-| `ETHERSCAN_API_URL` | yes | e.g. `https://api-sepolia.etherscan.io/api` |
-| `SEPOLIA_DEPLOYER_PRIVATE_KEY` | deploy only | Hex key used by `forge script Deploy.s.sol` |
-| `NEUTRON_DEPLOYER_PRIVATE_KEY` | deploy only | Hex key used by Neutron deploy + `bond fund-neutron` |
-| `RELAYER_A_PRIVATE_KEY` / `RELAYER_B_PRIVATE_KEY` | scripts only | Read by `scripts/register-relayers.sh` to register both relayers in one shot. The running daemon ignores these. |
-| `SEPOLIA_*` / `NEUTRON_*` contract addresses | optional | Override `scripts/addresses.json`. Most operators leave unset. |
-
-To run a second relayer instance, set `RELAYER_PRIVATE_KEY` to the second key and rerun the binary in another terminal — there are no per-instance config files.
+All runtime configuration is via environment variables: `cp .env.example .env` and fill in the values. The relayer's variables are described under [Running the Relayer](#running-the-relayer); contract addresses come from the deployment manifest, not from the environment.
 
 ---
 
@@ -118,7 +97,7 @@ TESSERA_TEST_DATABASE_URL='postgres://postgres@127.0.0.1:55432/postgres?sslmode=
 TESSERA_DEVNET_NEUTRON_RPC=http://127.0.0.1:26657 go test -count=1 ./internal/chains/cosmos/
 ```
 
-The indexer's event decoders are tested against real devnet transactions (`internal/indexer/testdata/neutron_txs.json`), logs packed with the contracts' own ABIs, and the cross-language message vectors in `test-vectors/messages.json`. The ABIs the indexer embeds are generated with `make abi`; `make lint` fails if they differ from the contracts.
+The indexer's event decoders are tested against real devnet transactions (`internal/indexer/testdata/neutron_txs.json`), logs packed with the contracts' own ABIs, and the cross-language message vectors in `test-vectors/messages.json`. The contract ABIs the relayer embeds (`internal/contracts/abi`) are generated with `make abi`; `make lint` fails if they differ from the contracts. The Tendermint encoder and verifier (`internal/tendermint`) are tested against the contract test fixtures, so the relayer and `TendermintLightClient` agree on every sign-byte and signature; `tools/fixturegen` writes those fixtures with the same package.
 
 ---
 
@@ -130,6 +109,7 @@ The relayer is one binary, `tessera`, with two commands:
 |---|---|
 | `tessera migrate` | Applies the database schema with `TESSERA_DATABASE_ADMIN_URL`, then audits the privileges. `--check` reports pending migrations and audit results without changing anything. See [State & Database](./13-database.mdx). |
 | `tessera run --roles <list>` | Runs relayer roles until SIGINT or SIGTERM. |
+| `tessera bond status\|deposit\|request-withdrawal\|cancel-withdrawal\|withdraw` | Shows or manages the operator's bond in `BondManager`; amounts in wei (`--wei`). |
 
 `run` reads its configuration from the environment and validates all of it before starting. Every problem is reported at once, and no value that could hold a secret (RPC or database URLs) is echoed back. The keys are listed in `.env.example`:
 
@@ -142,6 +122,11 @@ The relayer is one binary, `tessera`, with two commands:
 | `TESSERA_POLL_INTERVAL` | Polling interval, 1s to 5m. |
 | `SEPOLIA_RPC_URL`, `NEUTRON_RPC_URL` | Chain endpoints. At startup each is checked to serve the chain ID in the manifest. |
 | `TESSERA_DATABASE_URL` | The least-privilege `tessera_relayer` connection. |
+| `RELAYER_EVM_PRIVATE_KEY` | Hex key that sends Sepolia transactions. Required by `header-relay`, `watcher` and `executor`. |
+| `RELAYER_NEUTRON_MNEMONIC` | BIP-39 phrase of the Neutron account (path `m/44'/118'/0'/0/0`). Required by `executor` and `eth-updater`. |
+| `SEPOLIA_BEACON_URL` | Beacon API serving the light-client endpoints. Required by `eth-updater`. |
+
+A role's keys are required only when that role is enabled, and are checked at startup. Keys are never logged; the startup log names the accounts they control.
 
 ```bash
 cd relayer
@@ -152,15 +137,65 @@ go run ./cmd/tessera run --roles indexer
 
 ### Roles
 
-| Role | Status | Responsibility |
-|---|---|---|
-| `indexer` | implemented | Copies the deployment's contract events from both chains into the database through the store API. |
-| `header-relay` | in progress | Submits Neutron headers to the Tendermint light client on Sepolia. |
-| `watcher` | in progress | Verifies every pending header's signatures off-chain and challenges a bad one. |
-| `eth-updater` | in progress | Applies sync-committee updates and proves execution headers on Neutron. |
-| `executor` | in progress | Delivers proven messages in both directions and earns their fee. |
+| Role | Responsibility |
+|---|---|
+| `indexer` | Copies the deployment's contract events from both chains into the database through the store API. |
+| `header-relay` | Keeps the Tendermint light client on Sepolia ahead of waiting Neutron → Sepolia messages and fresh within its trusting period; finalizes every pending header whose window has closed. |
+| `watcher` | Verifies every signature of every submitted header, from any submitter, and challenges an invalid one inside the window. |
+| `eth-updater` | Applies Sepolia sync-committee updates to the Neutron eth-light-client and proves the execution header waiting messages need. |
+| `executor` | Proves and executes waiting messages in both directions and earns their fees. |
 
-`run` refuses a role that is not implemented yet rather than silently skipping it.
+Each role is a loop of idempotent steps over chain state and the index. A failed step is logged, counted in `tessera_role_errors_total{role}` and retried on the next tick; `/readyz` fails when a role has not completed a step within `3 × poll interval + 1 minute`. Confirmed transactions are counted in `tessera_role_actions_total{role,action}`, and conditions that need an operator (frozen client, expired trust, bond too small, a missed challenge) in `tessera_role_alerts_total{role,alert}`.
+
+Every transaction is estimated before it is sent, so a revert costs nothing and comes back as the contract's named error. A role that loses a race (another executor executed the message, another watcher challenged first) treats the contract's answer as done.
+
+### header-relay
+
+- A Neutron → Sepolia message sent at block `S` is provable once a header above `S` is finalized: its proof is against the app hash in header `S+1`. The role submits the newest Neutron header when a waiting message needs one, or when the trusted state is older than half the trusting period.
+- Before submitting, it verifies the header exactly as a watcher would (2/3 of the new validator set, and more than 1/3 of the trusted set when it skips heights), bisecting towards the trusted height if too little of the trusted set signed. It never submits a header it has not verified, so its bond is never at risk.
+- Only its own pending headers count as covering a height: waiting for another submitter's header would let a forger delay delivery by a whole window.
+- It needs a free bond of at least `minBond` (`tessera bond deposit`). The withdrawal delay is `max(2W, 1h)`.
+
+### watcher
+
+- Reads `SubmissionPublished` logs, which carry each submission in full, from one window back and then block by block (re-reading the newest 8 blocks for reorgs). It needs no index and no other relayer.
+- Checks that the published bytes hash to the stored `submissionHash`, then verifies every commit signature with CometBFT's Ed25519 verifier (ZIP-215, as the contract) over sign-bytes rebuilt with CometBFT's own encoder.
+- Challenges the first invalid signature. Each submission is settled on its own, so one that cannot be checked yet does not delay the others.
+- A header whose signatures are all valid but which differs from Neutron's block at that height is logged as validator equivocation (`alert="equivocation"`): a challenge cannot prove that, Neutron's evidence handling can.
+
+Running a watcher under a second operator with its own key is what makes the challenge window safe: the protocol needs one honest, live watcher.
+
+### executor
+
+- **Neutron → Sepolia**: for each waiting message, queries the outbox commitment at height `h-1` with a proof (`/store/wasm/key`), where `h` is the light client's newest finalized height, verifies it locally against that height's app hash with the reference ICS23 code, and calls `TesseraInbox.execute`.
+- **Sepolia → Neutron**: proves the commitment slot with `eth_getProof` at the execution block the eth-light-client has proven, verifies both trie proofs against its state root, and calls the Neutron inbox.
+- A message that keeps failing is retried with exponential backoff (30 s to 1 h) so it never blocks the others.
+
+### eth-updater
+
+- While the next sync committee is unknown it applies the store period's best update (`/light_client/updates`); otherwise it applies the newest finality update, or follows the chain one period at a time when it is more than a period behind. Updates need no bond: the contract checks the committee's BLS signature, and simulation rejects an inapplicable update before it costs gas.
+- When a waiting Sepolia → Neutron message was sent at or before the client's finalized execution block, it proves that block's header (`ProveExecutionHeader`).
+
+### The adversary
+
+`cmd/tessera-adversary` is a separate binary for the attack demonstration (E3). It submits the newest Neutron header with one corrupted signature, bonded with its own key (`ADVERSARY_EVM_PRIVATE_KEY`), and with `-wait` reports whether a watcher had it rejected. The relayer binary contains no attack code.
+
+### Devnet deployment and end-to-end run
+
+```bash
+make devnet-up test-db wasm
+EVM_RPC=http://127.0.0.1:8545 EVM_DEPLOYER_KEY=… scripts/devnet/deploy.sh devnet   # writes deployments/devnet.json
+make e2e                                                                          # scripts/devnet/e2e.sh
+```
+
+`deploy.sh` deploys both sides in dependency order with `contracts-evm/script/Deploy.s.sol` (the light client trusts the newest committed devnet header) and writes the manifest. `make e2e` starts anvil, deploys, migrates a fresh database and runs two operators (A: every role; B: a second watcher). It then checks on-chain:
+
+- **E2:** a Neutron → Sepolia transfer is relayed, finalized after the window and executed; the recipient and the executor's fee are paid.
+- **E3:** a forged header is challenged and rejected; the adversary's bond is slashed 50/50.
+- **E8:** operator A is killed after relaying a header and restarted; the message is executed exactly once.
+- **eth-updater** (with `SEPOLIA_BEACON_URL` set): real Sepolia updates are applied on Neutron.
+
+Sepolia → Neutron delivery needs a real beacon chain (spike S5), so on the devnet `bridge-mint` takes the `user1` key as its inbox to mint test tokens; that direction runs end to end on the testnet.
 
 ### The indexer
 

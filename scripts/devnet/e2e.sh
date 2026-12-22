@@ -1,0 +1,182 @@
+#!/usr/bin/env bash
+# End-to-end run of the relayer against real chains: the Neutron devnet and anvil, with
+# the real contracts, real headers, real proofs and two independent operators.
+#
+#   E2  Neutron -> Sepolia transfer: header relayed and finalized after the window,
+#       burn proven and executed, recipient paid, executor paid the fee.
+#   E3  A forged header (one corrupted signature, the adversary's own bond) is
+#       challenged by a watcher inside the window: rejected, bond slashed 50/50.
+#   E8  The relayer is killed after relaying a header and restarted: the message is
+#       executed exactly once.
+#   eth-updater (when SEPOLIA_BEACON_URL is set): real Sepolia light-client updates are
+#       applied to the Neutron eth-light-client.
+#
+# Sepolia -> Neutron delivery needs a real beacon chain and runs on the testnet (S5).
+#
+# Needs: make devnet-up, make test-db, make wasm; anvil, forge, cast, jq, go, docker.
+set -euo pipefail
+
+ROOT=$(cd "$(dirname "$0")/../.." && pwd)
+WORK=$(mktemp -d)
+NODE=${NEUTRON_CONTAINER:-neutron-node0-1}
+ANVIL_PORT=${ANVIL_PORT:-18545}
+RPC=http://127.0.0.1:$ANVIL_PORT
+DB_CONTAINER=${TESSERA_TEST_DB_CONTAINER:-tessera-test-db}
+DB_HOST=${TESSERA_TEST_DB_HOST:-127.0.0.1:55432}
+DB_NAME=tessera_e2e_$$
+NETWORK=devnet-e2e
+PIDS=()
+
+cleanup() {
+  for p in "${PIDS[@]}"; do kill "$p" 2>/dev/null || true; done
+  wait 2>/dev/null || true
+  sql postgres "drop database if exists $DB_NAME" >/dev/null 2>&1 || true
+  rm -f "$ROOT/deployments/$NETWORK.json"
+  echo "logs kept in $WORK" >&2
+}
+trap cleanup EXIT
+fail() { echo "FAIL: $*" >&2; exit 1; }
+sql() { docker exec "$DB_CONTAINER" psql -U postgres -d "$1" -qAtc "$2"; }
+pass() { echo "PASS: $*" >&2; }
+wait_for() { # seconds description command...
+  local t=$1 what=$2; shift 2
+  for _ in $(seq "$t"); do "$@" && return 0; sleep 1; done
+  fail "$what within ${t}s"
+}
+
+# Chains, keys, contracts.
+anvil --port "$ANVIL_PORT" --block-time 1 >"$WORK/anvil.log" 2>&1 &
+PIDS+=($!)
+anvil_up() { cast chain-id --rpc-url "$RPC" >/dev/null 2>&1; }
+wait_for 20 "anvil up" anvil_up
+mapfile -t KEYS < <(awk '/Private Keys/{f=1;next} f&&/^\([0-9]\)/{print $2} /Wallet/{f=0}' "$WORK/anvil.log")
+[ "${#KEYS[@]}" -ge 5 ] || fail "anvil keys"
+DEPLOYER_KEY=${KEYS[0]} RELAYER_A_KEY=${KEYS[1]} RELAYER_B_KEY=${KEYS[2]} ADVERSARY_KEY=${KEYS[3]} USER_KEY=${KEYS[4]}
+EVM_RPC=$RPC EVM_DEPLOYER_KEY=$DEPLOYER_KEY "$ROOT/scripts/devnet/deploy.sh" "$NETWORK" >"$WORK/deploy.log" 2>&1 ||
+  { tail -20 "$WORK/deploy.log" >&2; fail "deploy"; }
+D="$ROOT/deployments/$NETWORK.json"
+c() { jq -r "$1" "$D"; }
+TUSDC=$(c .sepolia.contracts.tusdc) VAULT=$(c .sepolia.contracts.bridge_vault) LC=$(c .sepolia.contracts.tendermint_light_client)
+BONDS=$(c .sepolia.contracts.bond_manager) MINT=$(c .neutron.contracts.bridge_mint) ETHLC=$(c .neutron.contracts.eth_light_client)
+pass "deployed (manifest $D)"
+
+# Database: a fresh one, migrated, with a relayer login for this run only.
+sql postgres "create database $DB_NAME" >/dev/null
+DB_URL_ADMIN="postgres://postgres@$DB_HOST/$DB_NAME?sslmode=disable"
+(cd "$ROOT/relayer" && TESSERA_DATABASE_ADMIN_URL=$DB_URL_ADMIN go run ./cmd/tessera migrate) >"$WORK/migrate.log" 2>&1 || fail "migrate"
+DB_PASS=$(openssl rand -hex 16)
+sql "$DB_NAME" "alter role tessera_relayer login password '$DB_PASS'" >/dev/null
+(cd "$ROOT/relayer" && go build -o "$WORK/tessera" ./cmd/tessera && go build -o "$WORK/tessera-adversary" ./cmd/tessera-adversary)
+
+# Operators: A runs everything, B only watches, with its own key.
+for k in "$RELAYER_A_KEY" "$ADVERSARY_KEY"; do
+  cast send "$BONDS" "deposit()" --value 1ether --rpc-url "$RPC" --private-key "$k" >/dev/null
+done
+common() {
+  export TESSERA_ENV=devnet TESSERA_NETWORK=$NETWORK TESSERA_DEPLOYMENTS_DIR=$ROOT/deployments TESSERA_POLL_INTERVAL=2s
+  export SEPOLIA_RPC_URL=$RPC NEUTRON_RPC_URL=http://127.0.0.1:26657
+  export TESSERA_DATABASE_URL="postgres://tessera_relayer:$DB_PASS@$DB_HOST/$DB_NAME?sslmode=disable"
+}
+ROLES_A=indexer,header-relay,watcher,executor
+[ -n "${SEPOLIA_BEACON_URL:-}" ] && ROLES_A=$ROLES_A,eth-updater
+# Each operator runs in a subshell so its key stays in its own environment.
+# shellcheck disable=SC2030,SC2031
+start_a() {
+  (common; export TESSERA_OPERATOR=operator-a TESSERA_HTTP_ADDR=127.0.0.1:9201 RELAYER_EVM_PRIVATE_KEY=$RELAYER_A_KEY
+    RELAYER_NEUTRON_MNEMONIC=$(docker exec "$NODE" cat /devnet/node0/relayer1.key.json | jq -r .mnemonic)
+    export RELAYER_NEUTRON_MNEMONIC
+    exec "$WORK/tessera" run --roles "$ROLES_A") >>"$WORK/operator-a.log" 2>&1 &
+  PID_A=$!
+  PIDS+=("$PID_A")
+}
+start_a
+# shellcheck disable=SC2030,SC2031
+(common; export TESSERA_OPERATOR=operator-b TESSERA_HTTP_ADDR=127.0.0.1:9202 RELAYER_EVM_PRIVATE_KEY=$RELAYER_B_KEY
+  exec "$WORK/tessera" run --roles watcher) >"$WORK/operator-b.log" 2>&1 &
+PIDS+=($!)
+ready() { curl -sf 127.0.0.1:9201/readyz >/dev/null && curl -sf 127.0.0.1:9202/readyz >/dev/null; }
+wait_for 60 "operators ready" ready
+pass "operators ready ($ROLES_A | watcher)"
+
+# Neutron helpers. Devnet: bridge-mint's inbox is user1 (see deploy.sh), so it can mint.
+nd() { docker exec "$NODE" neutrond "$@"; }
+KR=(--home /devnet/node0 --keyring-backend test)
+TXF=(--chain-id tessera-local-1 --gas auto --gas-adjustment 1.4 --gas-prices 0.0055untrn -y -o json)
+ntx() {
+  local hash res=
+  hash=$(nd tx "$@" "${KR[@]}" "${TXF[@]}" 2>/dev/null | jq -r .txhash)
+  for _ in $(seq 30); do res=$(nd q tx "$hash" -o json 2>/dev/null) && break; sleep 1; done
+  [ "$(jq -r .code <<<"$res")" = 0 ] || fail "neutron tx: $(jq -r .raw_log <<<"$res")"
+}
+USER1=$(nd keys show user1 -a "${KR[@]}")
+USER1_HEX=$(nd keys parse "$USER1" --output json | jq -r .bytes | tr 'A-F' 'a-f')
+DENOM=factory/$MINT/tusdc
+bal() { cast call "$TUSDC" "balanceOf(address)(uint256)" "$1" --rpc-url "$RPC" | cut -d' ' -f1; }
+burn() { # recipient(hex, no 0x) amount fee
+  ntx wasm execute "$MINT" "$(jq -nc --arg r "$1" --arg f "$3" '{burn:{recipient:$r, fee:$f}}')" --amount "$2$DENOM" --from user1
+}
+
+# Backing on the vault (devnet stand-in for locks), wrapped tUSDC for user1.
+cast send "$TUSDC" "claim()" --rpc-url "$RPC" --private-key "$USER_KEY" >/dev/null
+cast send "$TUSDC" "transfer(address,uint256)" "$VAULT" 1000000000000000000000 --rpc-url "$RPC" --private-key "$USER_KEY" >/dev/null
+VAULT32=000000000000000000000000$(echo "${VAULT#0x}" | tr 'A-F' 'a-f')
+PAYLOAD=$(cast abi-encode "f(uint8,bytes32,uint256,uint256)" 20 "0x${USER1_HEX}000000000000000000000000" \
+  500000000000000000000 0)
+ntx wasm execute "$MINT" "$(jq -nc --arg sd "$(c .sepolia.domain | cut -c3-)" --arg sa "$VAULT32" --arg p "${PAYLOAD#0x}" \
+  --arg e "$USER1" '{on_message:{src_domain:$sd, src_app:$sa, payload:$p, executor:$e}}')" --from user1
+
+# E2.
+R1=$(printf 'e2e-recipient-1-%s' "$$" | sha256sum | cut -c1-40)
+A_ADDR=$(cast wallet address "$RELAYER_A_KEY")
+FEE_BEFORE=$(bal "$A_ADDR")
+T0=$(date +%s)
+burn "$R1" 200000000000000000000 2000000000000000000
+paid() { [ "$(bal "0x$1")" = "$2" ]; }
+wait_for 240 "E2 recipient paid" paid "$R1" 198000000000000000000
+T1=$(date +%s)
+[ "$(echo "$(bal "$A_ADDR") - $FEE_BEFORE" | bc)" = 2000000000000000000 ] || fail "E2 executor fee"
+[ "$(bal "$VAULT")" = 800000000000000000000 ] || fail "E2 vault balance"
+W=$(cast call "$LC" "challengeWindow()(uint64)" --rpc-url "$RPC")
+[ $((T1 - T0)) -ge "$W" ] || fail "E2 executed in $((T1 - T0))s, before the ${W}s window could close"
+pass "E2 Neutron -> Sepolia: recipient 198, executor fee 2, vault 800, ${T1}-${T0}=$((T1 - T0))s wall clock (W=${W}s)"
+
+# E3.
+ADV=$(cast wallet address "$ADVERSARY_KEY")
+(common; ADVERSARY_EVM_PRIVATE_KEY=$ADVERSARY_KEY "$WORK/tessera-adversary" -wait "$((W - 5))s") >"$WORK/adversary.log" 2>&1 ||
+  { cat "$WORK/adversary.log" >&2; fail "E3 forged header not rejected inside the window"; }
+ADV_BAL=$(cast call "$BONDS" "accountOf(address)((uint256,uint256,uint256,uint64))" "$ADV" --rpc-url "$RPC" | tr -d '()' | cut -d' ' -f1 | tr -d ,)
+[ "$ADV_BAL" = 900000000000000000 ] || fail "E3 adversary bond is $ADV_BAL, want 0.9 ETH"
+[ "$(cast call "$BONDS" "totalBurned()(uint256)" --rpc-url "$RPC" | cut -d' ' -f1)" = 50000000000000000 ] || fail "E3 burned"
+pass "E3 forged header rejected by a watcher; adversary bond 1.0 -> 0.9 ETH, 0.05 burned, 0.05 to the challenger"
+
+# E8: kill operator A once its header is submitted, before the window closes; restart.
+R2=$(printf 'e2e-recipient-2-%s' "$$" | sha256sum | cut -c1-40)
+SUBMITTED=$(grep -c '"header submitted"' "$WORK/operator-a.log" || true)
+burn "$R2" 100000000000000000000 1000000000000000000
+submitted() { [ "$(grep -c '"header submitted"' "$WORK/operator-a.log")" -gt "$SUBMITTED" ]; }
+wait_for 60 "E8 header submitted" submitted
+kill "$PID_A"
+wait "$PID_A" 2>/dev/null || true
+grep -q '"relayer stopped"' "$WORK/operator-a.log" || fail "E8 operator A did not stop cleanly"
+sleep 5
+start_a
+wait_for 240 "E8 recipient paid after restart" paid "$R2" 99000000000000000000
+sleep 10
+[ "$(bal "$VAULT")" = 700000000000000000000 ] || fail "E8 vault paid more than once"
+pass "E8 restart mid-flight: executed exactly once (vault 700)"
+
+# The index agrees with the chains.
+indexed() { [ "$(sql "$DB_NAME" "select count(*) from public.messages where stage = 'executed'")" = 2 ]; }
+wait_for 120 "index caught up" indexed
+sql "$DB_NAME" "select height, status from public.tm_headers order by height" | grep -q '|rejected' || fail "index: rejected header"
+pass "index: 2 messages executed, forged header rejected"
+
+if [ -n "${SEPOLIA_BEACON_URL:-}" ]; then
+  wait_for 120 "eth-updater applied an update" grep -q '"eth light client updated"' "$WORK/operator-a.log"
+  pass "eth-updater: $(nd q wasm contract-state smart "$ETHLC" '{"store":{}}' -o json | jq -c '.data | {finalized_slot: .finalized.slot, period}')"
+fi
+if grep -h '"level":"ERROR"' "$WORK"/operator-*.log | grep -v '"msg":"heartbeat failed"' | grep -q .; then
+  grep -h '"level":"ERROR"' "$WORK"/operator-*.log | head -5 >&2
+  fail "operators logged errors"
+fi
+pass "no operator errors"
