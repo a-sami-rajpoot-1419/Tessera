@@ -31,3 +31,27 @@ func TestCosmosAddressRejectsWrongLength(t *testing.T) {
 		}
 	}
 }
+
+// The BIP-39 test phrase "abandon … about" at m/44'/118'/0'/0/0 is the Cosmos ecosystem's
+// standard vector (cosmos-sdk crypto/hd tests, Keplr): cosmos19rl4cm2hmr8afy4kldpxz3fka4jguq0auqdal4.
+func TestKeyFromMnemonicMatchesTheCosmosVector(t *testing.T) {
+	words := "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about"
+	keyHex, err := KeyFromMnemonic(words)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err := NewSigner(nil, keyHex)
+	if err != nil {
+		t.Fatal(err)
+	}
+	addr, err := cosmosAddress(s.privKey.PubKey().SerializeCompressed(), "cosmos")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if addr != "cosmos19rl4cm2hmr8afy4kldpxz3fka4jguq0auqdal4" {
+		t.Fatalf("address %s", addr)
+	}
+	if _, err := KeyFromMnemonic("abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon"); err == nil {
+		t.Fatal("bad checksum accepted")
+	}
+}

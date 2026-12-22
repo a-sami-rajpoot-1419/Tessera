@@ -443,6 +443,16 @@ An honest header relayer MUST verify every signature off-chain (CometBFT `Verify
 - **Mainnet:** the value an attacker could move with one forged header is bounded by the rate limits of every app on the client, summed over the challenge window plus the execution delay. Safe sizing needs `minBond > that bound`; otherwise, forging pays if no watcher is live. This analysis is documented, but mainnet is out of scope.
 - **Testnet:** `minBond = 0.01 ETH`. Safety on testnet relies on the 1-honest-watcher assumption, not on the bond exceeding the attack value.
 
+### 9.4 Off-chain index
+
+Relayers keep an index of chain data in Postgres (Supabase in the deployment). It is never part of the trust path: contracts verify every proof, and the website reads safety-critical numbers (bonds, supply, light-client state) from the chains directly.
+
+- **Schema:** `relayer/internal/store/migrations/`, numbered `NNNN_lower_snake.sql` from `0001` with no gaps, embedded in the relayer and applied by `tessera migrate` in order, one transaction per file, under an advisory lock. Applied migrations are immutable: a changed file fails the run by checksum, and a database newer than the binary is refused. After applying, a catalog audit (`store.Audit`) must find no departure from the access model below; `tessera migrate --check` runs the same checks without changing anything.
+- **Layout:** tables in schema `tessera`, the write API in `tessera_api`, read-only views in `public`. Tables: `messages`, `message_executions` (separate, because the send and the execution are indexed from different chains in either order), `tm_headers`, `eth_updates`, `eth_execution_headers`, `bond_events`, `relayers` (heartbeat), `cursors` (indexer progress per chain and stream), `benchmark_runs`. The view `public.messages` derives each message's stage (`sent`, `provable`, `executed`) and latency from chain data only. There is no seed data.
+- **Writes:** only through `tessera_api` functions: `SECURITY DEFINER`, owned by the no-login role `tessera_writer`, with an empty `search_path` and no dynamic SQL. Every value is checked by a domain or table check. Recording is idempotent; the same key with different data is refused (`TS001`); header resolutions follow §6.6 (`TS002`); cursors only move forward (`TS003`).
+- **Times:** columns named `*_block_time` come from block headers and are the only times used for latency. `observed_at`, `updated_at` and `last_seen_at` are the database's clock.
+- **Access:** the migrations run with the admin connection. The relayer connects as `tessera_relayer`, which may only execute `tessera_api` functions and has no privilege on any table or view. The website's `anon` and `authenticated` roles may only select the public views, enforced by grants and row-level security; `cursors` and the migration records are not readable.
+
 ## 10. Governance, safety rails and upgrades
 
 - **Ownership:** every owned contract uses two-step transfer (`Ownable2Step`; on CosmWasm, `propose_owner` then `accept_owner`).

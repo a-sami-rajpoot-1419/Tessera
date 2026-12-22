@@ -1,95 +1,240 @@
-// Package config loads Tessera configuration from environment variables.
+// Package config loads the relayer's configuration from the environment and validates
+// all of it at startup. A missing or malformed value stops the process with every
+// problem listed; nothing falls back to a default that could point at the wrong place.
 package config
 
 import (
+	"errors"
 	"fmt"
+	"net"
+	"net/url"
 	"os"
+	"regexp"
+	"slices"
 	"strings"
+	"time"
 )
 
-// Addresses holds deployed contract addresses for both chains.
-type Addresses struct {
-	// Sepolia (EVM)
-	SepoliaTUSDC           string
-	SepoliaBond            string
-	SepoliaRelayerRegistry string
-	SepoliaVerifier        string
-	SepoliaBridgeVault     string
-	SepoliaBridgeMint      string
-	// Neutron (CosmWasm)
-	NeutronTUSDC           string
-	NeutronBond            string
-	NeutronRelayerRegistry string
-	NeutronVerifier        string
-	NeutronBridgeVault     string
-	NeutronBridgeMint      string
-}
+// Env is the deployment profile. Only devnet may use plaintext or loopback endpoints.
+type Env string
 
-// Config holds all runtime configuration for the Tessera relayer.
+const (
+	Devnet  Env = "devnet"
+	Testnet Env = "testnet"
+)
+
+// Role is one of the relayer's loops (SPEC §9.1).
+type Role string
+
+const (
+	RoleIndexer     Role = "indexer"
+	RoleHeaderRelay Role = "header-relay"
+	RoleWatcher     Role = "watcher"
+	RoleEthUpdater  Role = "eth-updater"
+	RoleExecutor    Role = "executor"
+)
+
+// AllRoles lists the roles in the order they start.
+var AllRoles = []Role{RoleIndexer, RoleHeaderRelay, RoleWatcher, RoleEthUpdater, RoleExecutor}
+
+// Which roles need which secrets and endpoints. A role is refused at startup when one of
+// its values is missing, rather than failing on its first transaction.
+var (
+	needsEVMKey     = []Role{RoleHeaderRelay, RoleWatcher, RoleExecutor}
+	needsNeutronKey = []Role{RoleEthUpdater, RoleExecutor}
+	needsBeacon     = []Role{RoleEthUpdater}
+)
+
+// Config is everything the relayer reads from its environment.
 type Config struct {
-	SepoliaRPCURL      string
-	SepoliaChainID     int64
-	NeutronRPCURL      string
-	NeutronGRPCURL     string
-	NeutronRESTURL     string
-	NeutronChainID     string
-	SupabaseURL        string
-	SupabaseServiceKey string
-	EtherscanAPIKey    string
-	EtherscanAPIURL    string
-	// RelayerPrivateKey is this instance's hex-encoded secp256k1 private key (no 0x prefix).
-	// Used for both EVM (Sepolia) and Cosmos (Neutron) signing.
-	RelayerPrivateKey string
-	Addrs             Addresses
+	Env            Env
+	Network        string // deployments/<Network>.json
+	DeploymentsDir string
+	Operator       string // this process's name in the relayers table
+	HTTPAddr       string // /healthz, /readyz, /metrics
+	SepoliaRPC     string
+	NeutronRPC     string // CometBFT RPC
+	DatabaseURL    string // the tessera_relayer login
+	Roles          []Role
+	PollInterval   time.Duration
+
+	// Role-specific; empty when no enabled role needs them. Never logged.
+	EVMKey          string // RELAYER_EVM_PRIVATE_KEY: hex secp256k1 key that sends Sepolia txs
+	NeutronMnemonic string // RELAYER_NEUTRON_MNEMONIC: BIP-39 phrase of the Neutron account
+	BeaconURL       string // SEPOLIA_BEACON_URL: beacon API with the light-client endpoints
 }
 
-// Load reads configuration from environment variables and returns an error
-// listing every missing variable (fail-fast, no silent defaults).
-func Load() (*Config, error) {
-	var missing []string
+// Has reports whether a role is enabled.
+func (c *Config) Has(r Role) bool { return slices.Contains(c.Roles, r) }
 
-	get := func(key string) string {
-		v := os.Getenv(key)
+func (c *Config) needs(rs []Role) bool {
+	return slices.ContainsFunc(rs, c.Has)
+}
+
+var evmKey = regexp.MustCompile(`^(0x)?[0-9a-fA-F]{64}$`)
+
+var (
+	operatorName = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,62}$`)
+	networkName  = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,31}$`)
+)
+
+// Bounds on the poll interval: below the floor hammers free RPC tiers, above the ceiling
+// the index lags further than a challenge window.
+const (
+	minPollInterval = time.Second
+	maxPollInterval = 5 * time.Minute
+)
+
+// Load reads the environment through getenv (os.Getenv in production) and validates it.
+// roles comes from the --roles flag.
+func Load(getenv func(string) string, roles string) (*Config, error) {
+	var errs []error
+	req := func(key string) string {
+		v := strings.TrimSpace(getenv(key))
 		if v == "" {
-			missing = append(missing, key)
+			errs = append(errs, fmt.Errorf("%s is not set", key))
 		}
 		return v
 	}
-
-	// getOpt reads an env var but does not fail if absent (optional at load time;
-	// required at runtime for operations that actually need the address).
-	getOpt := func(key string) string { return os.Getenv(key) }
-
-	cfg := &Config{
-		SepoliaRPCURL:      get("ETHEREUM_SEPOLIA_ENDPOINT"),
-		NeutronRPCURL:      get("NEUTRON_RPC_URL"),
-		NeutronGRPCURL:     get("NEUTRON_GRPC_URL"),
-		NeutronRESTURL:     get("NEUTRON_REST_URL"),
-		NeutronChainID:     get("NEUTRON_CHAIN_ID"),
-		SupabaseURL:        get("SUPABASE_PROJECT_URL"),
-		SupabaseServiceKey: get("SUPABASE_SERVICE_ROLE_KEY"),
-		EtherscanAPIKey:    get("ETHERSCAN_API_KEY"),
-		EtherscanAPIURL:    get("ETHERSCAN_API_URL"),
-		RelayerPrivateKey:  strings.TrimPrefix(get("RELAYER_PRIVATE_KEY"), "0x"),
-		Addrs: Addresses{
-			SepoliaTUSDC:           getOpt("SEPOLIA_TUSDC"),
-			SepoliaBond:            getOpt("SEPOLIA_BOND"),
-			SepoliaRelayerRegistry: getOpt("SEPOLIA_REGISTRY"),
-			SepoliaVerifier:        getOpt("SEPOLIA_VERIFIER"),
-			SepoliaBridgeVault:     getOpt("SEPOLIA_VAULT"),
-			SepoliaBridgeMint:      getOpt("SEPOLIA_MINT"),
-			NeutronTUSDC:           getOpt("NEUTRON_TUSDC"),
-			NeutronBond:            getOpt("NEUTRON_BOND"),
-			NeutronRelayerRegistry: getOpt("NEUTRON_REGISTRY"),
-			NeutronVerifier:        getOpt("NEUTRON_VERIFIER"),
-			NeutronBridgeVault:     getOpt("NEUTRON_VAULT"),
-			NeutronBridgeMint:      getOpt("NEUTRON_MINT"),
-		},
+	c := &Config{
+		Env:            Env(req("TESSERA_ENV")),
+		Network:        req("TESSERA_NETWORK"),
+		DeploymentsDir: req("TESSERA_DEPLOYMENTS_DIR"),
+		Operator:       req("TESSERA_OPERATOR"),
+		HTTPAddr:       req("TESSERA_HTTP_ADDR"),
+		SepoliaRPC:     req("SEPOLIA_RPC_URL"),
+		NeutronRPC:     req("NEUTRON_RPC_URL"),
+		DatabaseURL:    req("TESSERA_DATABASE_URL"),
 	}
-	cfg.SepoliaChainID = 11155111
-
-	if len(missing) > 0 {
-		return nil, fmt.Errorf("missing required env vars: %v", missing)
+	if p := req("TESSERA_POLL_INTERVAL"); p != "" {
+		d, err := time.ParseDuration(p)
+		switch {
+		case err != nil:
+			errs = append(errs, fmt.Errorf("TESSERA_POLL_INTERVAL: %w", err))
+		case d < minPollInterval || d > maxPollInterval:
+			errs = append(errs, fmt.Errorf("TESSERA_POLL_INTERVAL must be between %s and %s", minPollInterval, maxPollInterval))
+		default:
+			c.PollInterval = d
+		}
 	}
-	return cfg, nil
+
+	if c.Env != "" && c.Env != Devnet && c.Env != Testnet {
+		errs = append(errs, fmt.Errorf("TESSERA_ENV must be %q or %q", Devnet, Testnet))
+	}
+	if c.Network != "" && !networkName.MatchString(c.Network) {
+		errs = append(errs, fmt.Errorf("TESSERA_NETWORK must match %s", networkName))
+	}
+	if c.Operator != "" && !operatorName.MatchString(c.Operator) {
+		errs = append(errs, fmt.Errorf("TESSERA_OPERATOR must match %s", operatorName))
+	}
+	if c.HTTPAddr != "" {
+		if _, port, err := net.SplitHostPort(c.HTTPAddr); err != nil || port == "" {
+			errs = append(errs, errors.New("TESSERA_HTTP_ADDR must be host:port"))
+		}
+	}
+	for key, raw := range map[string]string{"SEPOLIA_RPC_URL": c.SepoliaRPC, "NEUTRON_RPC_URL": c.NeutronRPC} {
+		if raw != "" {
+			if err := checkEndpoint(c.Env, raw, "http", "https"); err != nil {
+				errs = append(errs, fmt.Errorf("%s: %w", key, err))
+			}
+		}
+	}
+	if c.DatabaseURL != "" {
+		if err := checkEndpoint(c.Env, c.DatabaseURL, "postgres", "postgresql"); err != nil {
+			errs = append(errs, fmt.Errorf("TESSERA_DATABASE_URL: %w", err))
+		}
+	}
+
+	parsed, err := ParseRoles(roles)
+	if err != nil {
+		errs = append(errs, err)
+	}
+	c.Roles = parsed
+	if c.needs(needsEVMKey) {
+		c.EVMKey = req("RELAYER_EVM_PRIVATE_KEY")
+		if c.EVMKey != "" && !evmKey.MatchString(c.EVMKey) {
+			errs = append(errs, errors.New("RELAYER_EVM_PRIVATE_KEY must be 32 bytes of hex"))
+		}
+	}
+	if c.needs(needsNeutronKey) {
+		c.NeutronMnemonic = req("RELAYER_NEUTRON_MNEMONIC")
+		if n := len(strings.Fields(c.NeutronMnemonic)); c.NeutronMnemonic != "" && n != 12 && n != 24 {
+			errs = append(errs, errors.New("RELAYER_NEUTRON_MNEMONIC must have 12 or 24 words"))
+		}
+	}
+	if c.needs(needsBeacon) {
+		c.BeaconURL = req("SEPOLIA_BEACON_URL")
+		if c.BeaconURL != "" {
+			if err := checkEndpoint(c.Env, c.BeaconURL, "http", "https"); err != nil {
+				errs = append(errs, fmt.Errorf("SEPOLIA_BEACON_URL: %w", err))
+			}
+		}
+	}
+	if err := errors.Join(errs...); err != nil {
+		return nil, err
+	}
+	return c, nil
 }
+
+// ParseRoles parses a comma-separated --roles value.
+func ParseRoles(s string) ([]Role, error) {
+	var out []Role
+	for _, part := range strings.Split(s, ",") {
+		r := Role(strings.TrimSpace(part))
+		switch {
+		case r == "":
+			continue
+		case !slices.Contains(AllRoles, r):
+			return nil, fmt.Errorf("unknown role %q (roles: %s)", r, joinRoles(AllRoles))
+		case slices.Contains(out, r):
+			return nil, fmt.Errorf("role %q is listed twice", r)
+		}
+		out = append(out, r)
+	}
+	if len(out) == 0 {
+		return nil, fmt.Errorf("--roles is empty (roles: %s)", joinRoles(AllRoles))
+	}
+	return out, nil
+}
+
+func joinRoles(rs []Role) string {
+	s := make([]string, len(rs))
+	for i, r := range rs {
+		s[i] = string(r)
+	}
+	return strings.Join(s, ", ")
+}
+
+// checkEndpoint validates a URL without ever putting it, or its credentials, in an error.
+// Outside devnet it must use TLS and must not point at this machine.
+func checkEndpoint(env Env, raw string, schemes ...string) error {
+	u, err := url.Parse(raw)
+	if err != nil || u.Host == "" {
+		return errors.New("not a valid URL")
+	}
+	if !slices.Contains(schemes, u.Scheme) {
+		return fmt.Errorf("scheme must be one of %s", strings.Join(schemes, ", "))
+	}
+	if env == Devnet {
+		return nil
+	}
+	host := u.Hostname()
+	if host == "localhost" || strings.HasSuffix(host, ".localhost") {
+		return fmt.Errorf("a %s deployment must not use a local endpoint", env)
+	}
+	if ip := net.ParseIP(host); ip != nil && (ip.IsLoopback() || ip.IsUnspecified()) {
+		return fmt.Errorf("a %s deployment must not use a local endpoint", env)
+	}
+	switch u.Scheme {
+	case "http":
+		return fmt.Errorf("a %s deployment must use https", env)
+	case "postgres", "postgresql":
+		if mode := u.Query().Get("sslmode"); mode != "require" && mode != "verify-ca" && mode != "verify-full" {
+			return fmt.Errorf("a %s deployment must set sslmode=require or stricter", env)
+		}
+	}
+	return nil
+}
+
+// FromEnv is Load with the process environment.
+func FromEnv(roles string) (*Config, error) { return Load(os.Getenv, roles) }

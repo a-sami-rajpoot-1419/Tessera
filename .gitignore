@@ -57,3 +57,6 @@ Thumbs.db
 .idea/
 *.swp
 *~
+
+# Per-run devnet manifests (deploy tooling writes them; testnet manifests are committed)
+deployments/devnet*.json
