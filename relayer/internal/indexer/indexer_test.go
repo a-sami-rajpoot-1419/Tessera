@@ -44,6 +44,9 @@ type fakeNeutron struct {
 	head  uint64
 	txs   []cosmos.Tx
 	times map[int64]time.Time
+	// indexLag hides the newest heights from ContractTxs, as a node whose tx indexer has
+	// not caught up with its block store does.
+	indexLag uint64
 }
 
 func (f *fakeNeutron) LatestHeight(context.Context) (uint64, error) { return f.head, nil }
@@ -53,6 +56,9 @@ func (f *fakeNeutron) BlockTime(_ context.Context, h int64) (time.Time, error) {
 func (f *fakeNeutron) ContractTxs(_ context.Context, from, to uint64, _ []string) ([]cosmos.Tx, error) {
 	var out []cosmos.Tx
 	for _, tx := range f.txs {
+		if uint64(tx.Height)+f.indexLag > f.head {
+			continue
+		}
 		if uint64(tx.Height) >= from && uint64(tx.Height) <= to {
 			out = append(out, tx)
 		}
@@ -130,7 +136,7 @@ func TestSyncNeutronAndReadiness(t *testing.T) {
 	ctx := context.Background()
 	txs, times := neutronFixtures(t)
 	neu := &fakeNeutron{times: times, txs: []cosmos.Tx{txs["sent_and_burned"], txs["update"], txs["prove_execution_header"]}}
-	neu.head = uint64(txs["prove_execution_header"].Height)
+	neu.head = uint64(txs["prove_execution_header"].Height) + neutronConfirmations
 	dep := devnetDeployment(t)
 	sep := &fakeSepolia{head: 0}
 	ix, err := New(s, dep, sep, neu, NewMetrics(prometheus.NewRegistry()))
@@ -142,7 +148,7 @@ func TestSyncNeutronAndReadiness(t *testing.T) {
 	go func() { errc <- ix.Run(runCtx, 10*time.Millisecond) }()
 	require.Eventually(t, func() bool {
 		c, _, err := s.Cursor(ctx, store.Neutron, Stream)
-		return err == nil && c == neu.head
+		return err == nil && c == neu.head-neutronConfirmations
 	}, 10*time.Second, 10*time.Millisecond)
 	require.NoError(t, ix.Ready(time.Minute))
 	cancel()
@@ -155,5 +161,31 @@ func TestSyncNeutronAndReadiness(t *testing.T) {
 	cur, ok, err := s.Cursor(ctx, store.Neutron, Stream)
 	require.NoError(t, err)
 	require.True(t, ok)
-	require.Equal(t, neu.head, cur)
+	require.Equal(t, neu.head-neutronConfirmations, cur)
+}
+
+// A transaction in the newest block is not yet in the node's tx index: the indexer must
+// not move its cursor past it, or the message is never indexed.
+func TestSyncNeutronWaitsForTheNodesTxIndex(t *testing.T) {
+	_, s := testStore(t)
+	ctx := context.Background()
+	txs, times := neutronFixtures(t)
+	sent := txs["sent_and_burned"]
+	neu := &fakeNeutron{times: times, txs: []cosmos.Tx{sent}, head: uint64(sent.Height), indexLag: 1}
+	ix, err := New(s, devnetDeployment(t), &fakeSepolia{}, neu, NewMetrics(prometheus.NewRegistry()))
+	require.NoError(t, err)
+
+	for range 5 { // the chain advances while the node's index trails it by one block
+		for done := false; !done; {
+			done, err = ix.SyncNeutron(ctx)
+			require.NoError(t, err)
+		}
+		neu.head++
+	}
+	var pending []store.PendingMessage
+	require.NoError(t, s.InTx(ctx, func(w store.Writer) error {
+		pending, err = w.PendingMessages(ctx, store.Neutron, store.MaxPage)
+		return err
+	}))
+	require.Len(t, pending, 1, "the burn in the block that was the head at the first sync is indexed")
 }

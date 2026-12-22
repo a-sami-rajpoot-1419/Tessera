@@ -30,6 +30,14 @@ const (
 	neutronBatch = 1000 // heights
 )
 
+// neutronConfirmations is how far behind the reported head the indexer reads Neutron.
+// CometBFT reports a height once the block is stored, before it is executed, and indexes
+// its transactions afterwards in a separate goroutine (cometbft v0.38 rpc/core/status.go,
+// consensus/state.go, state/txindex/indexer_service.go). tx_search up to the head can
+// therefore miss the newest block's transactions, and the cursor would move past them for
+// good. Two blocks give the node's indexer a full block interval to finish.
+const neutronConfirmations = 2
+
 // Sepolia is what the indexer needs from an EVM client.
 type Sepolia interface {
 	FinalizedBlock(ctx context.Context) (uint64, error)
@@ -192,10 +200,11 @@ func (ix *Indexer) SyncNeutron(ctx context.Context) (bool, error) {
 		return false, err
 	}
 	ix.metrics.Head.WithLabelValues(string(store.Neutron)).Set(float64(head))
-	if from > head {
+	if head < neutronConfirmations || from > head-neutronConfirmations {
 		return true, nil
 	}
-	to := min(head, from+neutronBatch-1)
+	safe := head - neutronConfirmations
+	to := min(safe, from+neutronBatch-1)
 	txs, err := ix.neutron.ContractTxs(ctx, from, to, ix.nd.contracts())
 	if err != nil {
 		return false, err
@@ -215,7 +224,7 @@ func (ix *Indexer) SyncNeutron(ctx context.Context) (bool, error) {
 	if err := ix.commit(ctx, store.Neutron, ops, to); err != nil {
 		return false, err
 	}
-	return to == head, nil
+	return to == safe, nil
 }
 
 // next is the first block not yet indexed.
