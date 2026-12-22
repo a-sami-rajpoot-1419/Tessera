@@ -32,7 +32,7 @@ Commands assume the repository root, with a running local devnet (`make devnet-u
 | S6 | Per-transaction gas limit on Sepolia | Execution gas capped at 16,777,216 minus intrinsic gas (EIP-7825 / EIP-8037); block gas limit 199,609,569 | Cap inferred; block limit verified |
 | S7 | Cost of verifying a sync-committee signature on Neutron | 559,375 gas for a real 485-signer aggregate | Verified |
 | S8 | pion-1 validator set | RPC endpoints unreachable | Blocked |
-| S9 | Solidity Ed25519 implementation | No audited ZIP-215 implementation exists; one verification costs about 0.75M gas | See S9 |
+| S9 | Solidity Ed25519 implementation | No audited ZIP-215 implementation exists; one verification costs about 0.75M gas with the reviewed library, 0.5M with the Phase 4 implementation | See S9 |
 
 ---
 
@@ -150,7 +150,7 @@ Sepolia → Neutron tests therefore use recorded real data, plus live read-only 
 - **Per-transaction cap, inferred:** Sepolia headers carry `blockAccessListHash`, so Amsterdam is active.
   - go-ethereum v1.17.11 then caps a transaction's **execution** gas at `MaxTxGas − intrinsic = 2^24 − intrinsic` (16,777,216 − intrinsic). Gas above that goes to the EIP-8037 state-gas reservoir (`core/state_transition.go:528-538`, `params/protocol_params.go:31`).
   - `eth_call` and `eth_estimateGas` on a public RPC skip this cap, so a live transaction is needed to observe it. That check is scheduled for Phase 4, when testnet ETH is available.
-- **Consequence:** verifying many Ed25519 signatures in one transaction is bounded by about 16.7M execution gas. At about 0.75M per signature (S9), that is roughly 20 signatures, while CometBFT commits commonly carry 100 or more. This is the measured motivation for optimistic single-signature fraud proofs.
+- **Consequence:** verifying many Ed25519 signatures in one transaction is bounded by about 16.7M execution gas. At about 0.75M per signature (S9), that is roughly 20 signatures, while CometBFT commits commonly carry 100 or more. The Phase 4 implementation costs about 0.55M per signature inside a full commit check, so the cap is crossed at about 30 signatures (`contracts-evm/snapshots/full-verification.json`). This is the measured motivation for optimistic single-signature fraud proofs.
 
 ## S7: BLS sync-committee verification on Neutron (verified)
 
@@ -198,3 +198,5 @@ Both RPC endpoints listed in `cosmos/chain-registry` (`testnets/neutrontestnet/c
   - RFC 8032 and Wycheproof vectors;
   - differential fuzzing against `curve25519-voi`, the library CometBFT uses;
   - the full contract audit gate.
+
+**Outcome (Phase 4).** The library was written from the specifications instead of ported, so no upstream code or `NOTICE` entry is needed: `contracts-evm/src/libraries/Ed25519.sol` and `Sha512.sol`. Equivalence is shown by the 1264-case vector file `test-vectors/ed25519.json`, whose expected results come from CometBFT's `crypto/ed25519` (curve25519-voi, ZIP-215 options), and the audit gate. One verification of a 128-byte message costs 500,286 gas (solc 0.8.24, cancun, optimizer 200 runs).

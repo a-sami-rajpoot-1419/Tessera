@@ -52,7 +52,7 @@ jobs:
       - name: Symbolic properties (halmos)
         run: |
           pipx install halmos==0.3.3
-          halmos --match-contract SymbolicProperties --solver-timeout-assertion 0
+          FOUNDRY_DYNAMIC_TEST_LINKING=false halmos --match-contract SymbolicProperties --solver-timeout-assertion 0
 
   contracts-cosmwasm:
     name: CosmWasm
@@ -130,7 +130,8 @@ jobs:
         if: matrix.module == 'tools'
         run: |
           go run ./fixturegen vectors -out ../test-vectors
-          git diff --exit-code -- ../test-vectors
+          go run ./fixturegen lc-synthetic -out ../contracts-evm/test/fixtures/comet
+          git diff --exit-code -- ../test-vectors ../contracts-evm/test/fixtures/comet
 
   frontend:
     name: Frontend

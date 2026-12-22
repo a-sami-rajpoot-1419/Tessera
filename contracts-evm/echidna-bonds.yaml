@@ -1,0 +1,10 @@
+# Stateful fuzzing of test/fuzz/BondFuzz.sol (funded so actors can bond). Fixed seed.
+testMode: property
+prefix: "echidna_"
+seed: 1337
+testLimit: 50000
+seqLen: 50
+shrinkLimit: 2000
+coverage: true
+cryticArgs: ["--foundry-compile-all"]
+balanceContract: 100000000000000000000

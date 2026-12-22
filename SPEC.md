@@ -174,7 +174,7 @@ iavlKey(id) = 0x03 ‖ outboxAddress (32 bytes) ‖ 0x01 ‖ messageId
 
 ### 6.1 TendermintLightClient state
 
-A **consensus state** is `{ appHash: bytes32, validatorsHash: bytes32, nextValidatorsHash: bytes32, timestamp: uint64 (Unix seconds) }`, keyed by height.
+A **consensus state** is `{ appHash: bytes32, validatorsHash: bytes32, nextValidatorsHash: bytes32, timestampNs: uint64 (Unix nanoseconds) }`, keyed by height. Nanoseconds keep header times exactly as CometBFT orders them; `timestampNs == 0` means no state is stored at that height.
 
 **Immutable parameters:**
 
@@ -202,12 +202,12 @@ The caller MUST have at least `minBond` unlocked in `BondManager`. That amount i
 - `commit`: `round`, `blockId` (hash, partSetHeader total and hash), and `signatures[]`, each `{flag, timestamp seconds and nanos, signature (64 bytes)}`.
 - `validators[]`: the validator set at `height`, each `{pubKey (32 bytes Ed25519), votingPower}`, in the set's canonical order.
 - `trustedValidators[]`: required only when `height > trustedHeight + 1`; same format, the trusted state's *next* validator set.
-- `trustedIndex[]`: for each commit signature, the index of the same public key in `trustedValidators`, or `type(uint256).max` for none.
+- `trustedIndex[]`: required only when `height > trustedHeight + 1`, with one entry per commit signature: the index of the same public key in `trustedValidators`, or `type(uint256).max` for none.
 
 **Checks performed at submission (all MUST pass, or the call reverts):**
 
-1. The client is not frozen. A consensus state exists and is finalized at `trustedHeight`, and `trusted.timestamp + trustingPeriod > block.timestamp`.
-2. `header.chainId == chainId`, `header.height > trustedHeight`, `header.time > trusted.timestamp`, `header.time < block.timestamp + maxClockDrift`.
+1. The client is not frozen. A consensus state exists and is finalized at `trustedHeight`, and `trusted.timestampNs / 1e9 + trustingPeriod > block.timestamp`.
+2. `header.chainId == chainId`, `header.height > trustedHeight`, `header.timeNanos < 1e9`, `header.time > trusted.timestampNs` (in nanoseconds), `header.timeSeconds < block.timestamp + maxClockDrift`.
 3. No consensus state is finalized at `header.height`.
 4. **Header hash.** The CometBFT header hash ([§6.3](#63-cometbft-encodings)) of `header` equals `commit.blockId.hash`.
 5. **Validator set.** `merkleRoot(validators) == header.validatorsHash`, and `signatures.length == validators.length`.
@@ -218,7 +218,7 @@ The caller MUST have at least `minBond` unlocked in `BondManager`. That amount i
 
 The client stores `pending[id] = {submissionHash = keccak256(abi.encode(trustedHeight, sub)), submitter, height, deadline = block.timestamp + W, consensusState}`, where `id = keccak256(abi.encode(height, header hash, submitter, block.number))`.
 
-**What is not checked at submission:** the Ed25519 signatures. This is the optimistic step. Checking them all would cost about 0.75M gas per signature (S9) under a 16.7M per-transaction execution cap (S6).
+**What is not checked at submission:** the Ed25519 signatures. This is the optimistic step. Checking one costs about 0.5M gas (measured: 500,286 gas for one verification over a 128-byte message, `contracts-evm/snapshots/ed25519.json`), so checking every signature of a commit crosses the 16.7M per-transaction cap (S6) at about 30 signatures (measured per N in `contracts-evm/snapshots/full-verification.json`).
 
 ### 6.3 CometBFT encodings
 
@@ -262,7 +262,7 @@ These encodings follow CometBFT v0.38.21 (S3) and are pinned by fixtures generat
 - `timestamp`, field 5: the signature's own timestamp;
 - `chain_id`, field 6.
 
-Zero-valued scalar fields are omitted, as in protobuf (S3). Vote extensions are not part of these bytes.
+Zero-valued scalar fields (`round` 0) are omitted, as in protobuf (S3). `timestamp` and `part_set_header` are non-nullable gogoproto fields, so they are always emitted, even when zero. Vote extensions are not part of these bytes.
 
 ### 6.4 Signature challenge
 
@@ -288,6 +288,7 @@ A verifier that is stricter would let a challenger slash an honest relayer. One 
 ### 6.6 Finalization and misbehaviour
 
 `finalize(bytes32 pendingId)`: anyone may call it once `block.timestamp ≥ deadline`.
+- If the client is frozen: the pending header is discarded, the submitter's bond is unlocked, and `HeaderDiscarded(pendingId)` is emitted. Nothing is stored.
 - If no consensus state is finalized at `height`: store it, unlock the submitter's bond, and emit `HeaderFinalized(height, appHash)`.
 - If a **different** consensus state is already finalized at `height`: set `frozen = true` and emit `Misbehaviour(height)`. A frozen client accepts no submissions or executions until the owner recovers it ([§10](#10-governance-safety-rails-and-upgrades)).
 - If an **identical** one exists: just unlock the bond.
@@ -436,7 +437,7 @@ An honest header relayer MUST verify every signature off-chain (CometBFT `Verify
 - **Ownership:** every owned contract uses two-step transfer (`Ownable2Step`; on CosmWasm, `propose_owner` then `accept_owner`).
 - **Pause:** a guardian address, separate from the owner, can pause apps (no sends, no executions). Only the owner unpauses.
 - **No proxies.** An upgrade means deploying new contracts and re-registering. Message IDs include `srcApp` and `dstApp`, so old messages cannot be replayed into new apps.
-- **Light-client recovery:** if the Tendermint client is frozen or expired, the owner may install a new trusted consensus state with `recover(height, consensusState)`. This is a trusted action, documented as such in the threat model. On mainnet it would sit behind a timelock and multisig.
+- **Light-client recovery:** if the Tendermint client is frozen, or its latest consensus state is past the trusting period, the owner may install a new trusted consensus state with `recover(height, consensusState)` (non-zero height and timestamp). It clears `frozen`. Otherwise it reverts `RecoveryNotNeeded`. This is a trusted action, documented as such in the threat model. On mainnet it would sit behind a timelock and multisig.
 - **Ethereum fork schedule:** the owner may add an entry for a future epoch only. An SSZ layout change requires a contract migration.
 
 ## 11. Conformance and test vectors
@@ -450,7 +451,9 @@ Shared vectors are generated by `tools/fixturegen` and committed; CI regenerates
 | `contracts-evm/test/fixtures/e2e/neutron-burn.json` | A real `bridge-mint` burn on the devnet, its outbox commitment and ICS23 proof (`scripts/fixtures/neutron-burn-proof.sh`) | Solidity end-to-end and invariant tests |
 | `contracts-cosmwasm/packages/mpt/tests/fixtures/*.json` | A go-ethereum synthetic trie (embedded nodes, extension siblings, absent key) and a live Sepolia `eth_getProof` | Rust |
 | `contracts-cosmwasm/contracts/bridge-mint/tests/fixtures/anvil-lock.json` | A real `BridgeVault.lock` on anvil and the `eth_getProof` of its commitment (`scripts/fixtures/anvil-lock-proof.sh`) | Rust end-to-end tests |
-| `comet/*.json`, `ed25519/*.json` | Headers, commits, validator sets and ZIP-215 / RFC 8032 / Wycheproof vectors | Added with the Tendermint light client |
+| `test-vectors/ed25519.json` | 1264 Ed25519 cases: the ZIP-215 set (196), C2SP `ed25519vectors` (768), Wycheproof (145), speccheck (12) and 143 generated edge cases (bit flips, `S + ℓ`, small-order components on `R` and `A`). Each case's expected result is CometBFT's own `VerifySignature`; 653 are valid under ZIP-215 but not under cofactorless RFC 8032. Also 18 SHA-512 cases. | Go (generator), Solidity |
+| `contracts-evm/test/fixtures/comet/devnet-*.json` | A real devnet header and commit at the height that commits to the end-to-end burn, as an adjacent and a skipping submission, checked with CometBFT's `VerifyCommitLight` / `VerifyCommitLightTrusting` before being written (`scripts/fixtures/neutron-burn-proof.sh`) | Solidity unit and end-to-end tests |
+| `contracts-evm/test/fixtures/comet/synthetic-*.json` | Synthetic commits generated with CometBFT types: N ∈ {4, 10, 25, 50, 100, 150}, a validator-set change, absent and nil votes in round 1, a forged signature, and a ZIP-215-only valid signature (`fixturegen lc-synthetic`) | Solidity |
 | `beacon/*.json` | Sepolia bootstrap and updates | Added with the Ethereum light client |
 
 ## 12. Requirements index

@@ -134,6 +134,69 @@ This record covers the v2 message layer and the tUSDC application: what was revi
 
 ## 5. Residual risk and open items
 
-- **Light clients:** the light-client trust is not yet implemented, which is phases 4 and 5. Until then the inboxes' security rests on the interface contract: they accept only finalized roots, and a frozen client reverts.
+- **Light clients:** the Tendermint light client is reviewed in [§6](#6-tendermint-light-client-phase-4). The Ethereum light client is phase 5; until then the Neutron inbox's security rests on the `StateRoot` interface: it accepts only finalized roots.
 - **medusa** 1.5.1 has no seed setting. Its runs are bounded by call count, not fixed by seed; echidna's run is seeded.
 - **Governance:** owner powers (rate limit, pause, app registration) are trusted. See the threat model.
+
+## 6. Tendermint light client (phase 4)
+
+### Scope
+
+`TendermintLightClient`, `BondManager`, and the libraries `CometEncoding`, `Ed25519`, `Sha512` (`contracts-evm/src`), against SPEC §6.1–§6.6 and ADRs 0003 and 0006. The message layer from §1 was rerun with them.
+
+### Tools and results
+
+| Tool | Command | Result |
+|---|---|---|
+| forge test | `forge test` | 132 passed, 0 failed, including the real-chain end-to-end test: a real devnet burn released only through a real devnet header submitted, challenged on every signature, and finalized |
+| forge coverage | `forge coverage --no-match-coverage 'test\|script'` | `src/`: 100% lines (609/609), statements (812/812), branches (120/120), functions (88/88) |
+| slither 0.11.6 | `slither . --config-file slither.config.json` | 15 results: 5 fixed, 10 accepted inline (L-1 to L-4); 0 open |
+| aderyn 0.6.8 | `aderyn . --src src` | on phase 4 code: 4 High and 4 Low categories; 1 fixed, the rest false positive or accepted (L-5 to L-9) |
+| semgrep `p/smart-contracts` | `semgrep scan --config p/smart-contracts src` | 0 security findings; gas-style suggestions only, not applied (as S-9) |
+| halmos 0.3.3 | `FOUNDRY_DYNAMIC_TEST_LINKING=false halmos --match-contract SymbolicProperties` | 2 new bond properties proved for all inputs: exact 50/50 slash split and conservation; `lock` never exceeds the available bond |
+| echidna 2.3.3 | `echidna . --contract BondFuzz --config echidna-bonds.yaml` (seed 1337, 50,000 calls) | 4 bond properties hold |
+| medusa 1.5.1 | `medusa fuzz --config medusa.json` (100,000 calls, both harnesses) | 7 properties hold |
+| forge invariant | `BondManagerInvariantTest` (64 runs × 40 calls) | 4 properties hold |
+
+`FOUNDRY_DYNAMIC_TEST_LINKING=false` is needed because halmos 0.3.3 cannot execute the `vm.deployCode` calls that forge's dynamic test linking turns `new` into.
+
+**The checks were shown to bite:**
+- Removing the cofactor doublings from `Ed25519`, or rejecting `y ≥ p`, makes the vector tests fail.
+- Changing `slash` to under-count the burn by one wei fails the halmos split property and three forge invariants.
+
+### Ed25519 conformance
+
+`Ed25519.verify` agrees with CometBFT's `PubKey.VerifySignature` (curve25519-voi, ZIP-215 options) on all 1264 cases of `test-vectors/ed25519.json`: the ZIP-215 set, C2SP `ed25519vectors`, Wycheproof, speccheck, and generated edge cases. 653 of the cases are valid under ZIP-215 but not under cofactorless RFC 8032, so a stricter verifier fails the suite. `Sha512` matches 18 FIPS 180-4 cases, including every padding boundary. Running out of gas at any point up to the first `modexp` call either reverts or returns the correct verdict, never a wrong one.
+
+### Findings
+
+| ID | Source | Finding | Status |
+|---|---|---|---|
+| L-1 | slither `uninitialized-local` (×6) | counters in `_checkTrust`/`_checkQuorum`, `_le64`'s accumulator, the SHA-512 message schedule | **Fixed** (5): initialised explicitly. **Accepted** (schedule): every word is written before it is read. |
+| L-2 | slither `incorrect-equality`, `timestamp` (×4) | `timestampNs == 0` sentinel; trusting period, clock drift and window checks | **Accepted**: zero is the "no state" sentinel, and header times are never zero. Time checks are the protocol (SPEC §6). Validator skew of seconds is small against a 20-minute trusting period and a 60-second window. |
+| L-3 | slither `divide-before-multiply` | `Sha512._pad` rounds the length up to 128 bytes | **Accepted**: the truncating division is the rounding. |
+| L-4 | slither `too-many-digits` (×3) | curve constants and byte-reversal masks | **Accepted**: exact constants from RFC 8032. |
+| L-5 | aderyn H-1 `abi.encodePacked` hash collision | `CometEncoding` hashes concatenations | **False positive**: the bytes are CometBFT's protobuf and RFC 6962 formats, and fields are length-prefixed or fixed-size; the encodings are checked byte for byte against CometBFT on every fixture. |
+| L-6 | aderyn H-2 "locks Ether without a withdraw function" | `BondManager` | **False positive**: `withdraw` sends the bond back after the delay; slashed ETH goes to the burn address. The invariants check that the contract holds exactly the accounted balance. |
+| L-7 | aderyn H-4 unsafe cast | `uint64(word)` in `Sha512` | **False positive**: `word` is `shr(192, …)`, so it has 64 bits. |
+| L-8 | aderyn H-5 weak randomness | `keccak256(…, block.number)` for `pendingId` | **False positive**: an identifier, not randomness. Duplicates revert `DuplicatePending`. |
+| L-9 | aderyn L-4 `nonReentrant` is not the first modifier | `BondManager.slash` | **Fixed**: `nonReentrant` now comes first. Other new aderyn lows (centralization of `recover`, literals, internal functions used once) are accepted as S-7 and S-8. |
+| L-10 | design review | An unchallenged forged header finalizes | **Accepted**: assumption A-3 (one honest watcher live within W). The test `test_unchallengedForgeryFinalizes` documents it. A conflicting honest header at the same height then freezes the client. |
+| L-11 | design review | A submitter can challenge its own forged header | **Accepted**: it gets back `minBond / 2` and loses the other half to the burn address, so self-challenge never pays. Tested. |
+
+No High or Medium finding is open.
+
+### Manual review checklist
+
+- **Header binding:** the contract computes the header leaves it relies on (chain ID, height, time, both validator-set hashes, app hash), so a submitter cannot change them without changing the block hash the signatures cover. The other eight leaves are submitter-supplied 32-byte hashes, as SPEC §6.2 states.
+- **Validator sets:** both sets are hashed on-chain. Trusted-set overlap is matched by public key, through an index with a seen bitmap, so no validator counts twice.
+- **Power:** a `uint64` power sum over a calldata array cannot overflow `uint256`. Quorum is `3 × signed > 2 × total`, trust is `3 × signed > total`.
+- **Challenge:** the full submission is rebound by hash; only `Commit` signatures can be challenged; a valid signature reverts, so an honest relayer cannot be slashed.
+- **Bonds:** a header locks `minBond` of available bond, so a slash cannot fail for lack of funds. Withdrawals wait `max(2W, 1 h)` and cannot touch locked bond. The challenger's reward is credited, not sent, so a challenger contract cannot block a slash.
+- **Freeze:** two different finalized states at one height freeze the client. A frozen client blocks execution, discards pending headers (unlocking their bonds) and accepts no submissions until owner recovery.
+
+### Residual risk
+
+- The Ed25519 and SHA-512 libraries are new code. They are tested against vectors and the audit gate, not externally audited.
+- Randomized differential fuzzing against curve25519-voi in a live loop is not run; the generated vector set is the differential test.
+- Calldata cost per header is not yet measured. It is part of the benchmark phase.

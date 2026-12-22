@@ -8,7 +8,8 @@
 #      the inbox's own proof path is covered by the multi-test suite);
 #   3. burns it through bridge-mint, which sends a message via the outbox;
 #   4. checks balances, wrapped supply and the outbox commitment;
-#   5. records the ICS23 proof of the commitment with fixturegen.
+#   5. records the ICS23 proof of the commitment with fixturegen;
+#   6. records light-client submissions of the header that commits to it.
 #
 # The destination app is the BridgeVault address the Solidity e2e test deploys
 # (contracts-evm/test/e2e/NeutronToSepolia.t.sol); the test checks it matches.
@@ -111,3 +112,10 @@ EXTRA=$(jq -nc --arg id "0x$ID" --arg sd "$NEUTRON_DOMAIN" --arg sa "0x$SRC_APP"
   '{id:$id, recipient:$r, outbox:$ob, bridge_mint:$bm, denom:$dn,
     message:{version:1, src_domain:$sd, src_app:$sa, nonce:$n, dst_domain:$dd, dst_app:$da, payload:$p}}')
 (cd "$ROOT/tools" && go run ./fixturegen wasmproof -rpc "$RPC" -contract "$OUTBOX" -key "01$ID" -extra "$EXTRA" -out "$OUT")
+
+# 6. Light-client submissions of the header that commits to the proof (H+1): adjacent to H,
+# and skipping from H-14, for the end-to-end test through the real TendermintLightClient.
+H1=$(jq -r .app_hash_height "$OUT")
+COMET_DIR="$(dirname "$(dirname "$OUT")")/comet"
+(cd "$ROOT/tools" && go run ./fixturegen lc -rpc "$RPC" -trusted "$((H1 - 1))" -height "$H1" -out "$COMET_DIR/devnet-adjacent.json")
+(cd "$ROOT/tools" && go run ./fixturegen lc -rpc "$RPC" -trusted "$((H1 - 15))" -height "$H1" -out "$COMET_DIR/devnet-skipping.json")

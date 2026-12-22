@@ -253,5 +253,12 @@ func cmdVectors(argv []string) error {
 	if err != nil {
 		return fmt.Errorf("vectors: %w", err)
 	}
-	return writeJSON(filepath.Join(*out, "messages.json"), vf)
+	if err := writeJSON(filepath.Join(*out, "messages.json"), vf); err != nil {
+		return err
+	}
+	ev, err := buildEd25519Vectors()
+	if err != nil {
+		return fmt.Errorf("vectors: ed25519: %w", err)
+	}
+	return writeJSON(filepath.Join(*out, "ed25519.json"), ev)
 }

@@ -64,8 +64,10 @@ audit-contracts: wasm
 	cd contracts-evm && aderyn . --src src -o cache/aderyn.md
 	cd contracts-evm && semgrep scan --config p/smart-contracts --metrics=off --quiet src
 	cd contracts-evm && forge coverage --no-match-coverage 'test/|lib/' --report summary
-	cd contracts-evm && halmos --match-contract SymbolicProperties --solver-timeout-assertion 0
+	# halmos cannot run forge's dynamically linked test builds (`new` becomes vm.deployCode).
+	cd contracts-evm && FOUNDRY_DYNAMIC_TEST_LINKING=false halmos --match-contract SymbolicProperties --solver-timeout-assertion 0
 	cd contracts-evm && echidna . --contract VaultFuzz --config echidna.yaml
+	cd contracts-evm && echidna . --contract BondFuzz --config echidna-bonds.yaml
 	cd contracts-evm && medusa fuzz --config medusa.json
 	cosmwasm-check --available-capabilities $(WASM_CAPABILITIES) contracts-cosmwasm/artifacts/*.wasm
 
@@ -79,6 +81,7 @@ wasm:
 # Regenerate the cross-language vectors; CI fails if they drift.
 vectors:
 	cd tools && go run ./fixturegen vectors -out ../test-vectors
+	cd tools && go run ./fixturegen lc-synthetic -out ../contracts-evm/test/fixtures/comet
 
 # Re-record the real-chain end-to-end fixtures (devnet up; anvil and cast on PATH).
 fixtures-e2e: wasm
