@@ -1,8 +1,12 @@
 package roles
 
 import (
+	"math/big"
 	"testing"
 	"time"
+
+	"github.com/ethereum/go-ethereum/common"
+	"github.com/ethereum/go-ethereum/core/types"
 
 	"github.com/tessera-bridge/tessera/internal/ethereum"
 	"github.com/tessera-bridge/tessera/internal/store"
@@ -108,5 +112,34 @@ func TestPublishedSubmissionUnpacksTheEventData(t *testing.T) {
 	}
 	if _, err := publishedSubmission(data[:40]); err == nil {
 		t.Fatal("truncated data accepted")
+	}
+}
+
+// The header relay finalizes its own headers from the submit receipt, without waiting for
+// the index: the pending ID, height and deadline come from the HeaderSubmitted event.
+func TestSubmittedHeaderReadsTheReceipt(t *testing.T) {
+	lc := common.HexToAddress("0x00000000000000000000000000000000000000c1")
+	id := common.HexToHash("0xabc0000000000000000000000000000000000000000000000000000000000001")
+	data, err := headerSubmitted.Inputs.NonIndexed().Pack(uint64(99), [32]byte{1}, [32]byte{2}, uint64(1_700_000_060))
+	if err != nil {
+		t.Fatal(err)
+	}
+	event := &types.Log{
+		Address: lc,
+		Topics: []common.Hash{headerSubmitted.ID, id, common.BigToHash(big.NewInt(100)),
+			common.BytesToHash(common.HexToAddress("0x00000000000000000000000000000000000000a1").Bytes())},
+		Data: data,
+	}
+	other := &types.Log{Address: common.HexToAddress("0x00000000000000000000000000000000000000b0"), Topics: event.Topics, Data: data}
+
+	gotID, h, err := submittedHeader(lc, []*types.Log{other, event})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if gotID != [32]byte(id) || h.height != 100 || !h.deadline.Equal(time.Unix(1_700_000_060, 0)) {
+		t.Fatalf("got %x %+v", gotID, h)
+	}
+	if _, _, err := submittedHeader(lc, []*types.Log{other}); err == nil {
+		t.Fatal("an event from another contract was accepted")
 	}
 }
