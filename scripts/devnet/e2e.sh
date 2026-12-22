@@ -320,8 +320,14 @@ grep -qi "^content-security-policy: default-src 'none'" "$H" || fail "API CSP he
 PAGE=$(curl -sS -D - -o /dev/null -H 'x-forwarded-for: 198.51.100.2' "$WEB/")
 grep -qi "^content-security-policy:.*script-src 'self' 'nonce-" <<<"$PAGE" || fail "page CSP nonce"
 grep -qi '^x-frame-options: DENY' <<<"$PAGE" || fail "page frame options"
-CODES=$(for _ in $(seq 125); do curl -sS -o /dev/null -w '%{http_code}\n' -H 'x-forwarded-for: 198.51.100.3' "$WEB/api/v1/protocol/deployment"; done | sort | uniq -c)
-grep -q ' 429$' <<<"$CODES" || fail "rate limit never applied: $CODES"
+# The limit is a fixed window of a calendar minute (120 reads). A burst of a few seconds
+# crosses at most one window boundary, so the 429 must come within 2 x 120 + 1 requests.
+SENT=0
+while [ "$SENT" -le 241 ]; do
+  SENT=$((SENT + 1))
+  [ "$(curl -sS -o /dev/null -w '%{http_code}' -H 'x-forwarded-for: 198.51.100.3' "$WEB/api/v1/protocol/deployment")" = 429 ] && break
+done
+[ "$SENT" -le 241 ] || fail "rate limit never applied in 241 requests"
 eq "$(api protocol/deployment >/dev/null; curl -sS -o /dev/null -w '%{http_code}' -H 'x-forwarded-for: 198.51.100.4' "$WEB/api/v1/protocol/deployment")" 200 "other clients unaffected"
 pass "API errors are typed with a request ref; CSP with nonce; rate limit 429 after 120/min per client"
 # E7: a visitor delivers their own transfer, with no executor running. Operator A restarts
