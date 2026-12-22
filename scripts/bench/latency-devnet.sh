@@ -19,10 +19,11 @@ scripts/bench/require-clean.sh
 mkdir -p "$OUT"
 BASE="$OUT/latency-n2s-w$W"
 STARTED=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+COMMIT=$(git rev-parse HEAD) # read now: HEAD may move during a run of an hour or more
 
 TM_CHALLENGE_WINDOW=$W E2E_BENCH_TRANSFERS=$N E2E_BENCH_OUT="$BASE.jsonl" scripts/devnet/e2e.sh
 
-jq -n --arg commit "$(git rev-parse HEAD)" --arg started "$STARTED" --arg finished "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+jq -n --arg commit "$COMMIT" --arg started "$STARTED" --arg finished "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
   --argjson w "$W" --argjson n "$N" \
   --arg anvil "$(anvil --version | head -1)" --arg neutrond "$(docker exec "$NODE" neutrond version 2>&1 | head -1)" \
   --arg go "$(go version)" --arg node "$(cd frontend && node --version)" --arg postgres "$(docker exec "${TESSERA_TEST_DB_CONTAINER:-tessera-test-db}" postgres --version)" \

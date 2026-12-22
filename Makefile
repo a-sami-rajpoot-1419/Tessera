@@ -77,6 +77,7 @@ lint: abi-check
 	cd frontend && pnpm lint
 	cd frontend && pnpm typecheck
 	cd frontend && pnpm check:diagrams
+	python3 benchmarks/report.py --check
 
 # Dependency, secret and contract audit. Findings and their triage are in
 # docs/security-review.md.
