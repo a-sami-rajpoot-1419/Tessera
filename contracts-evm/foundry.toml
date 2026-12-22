@@ -9,7 +9,10 @@ optimizer        = true
 optimizer_runs   = 200
 via_ir           = false
 solc             = "0.8.24"
-evm_version      = "cancun"
+# The gas rules tests and gas snapshots run under: Osaka, which Sepolia has run since Fusaka
+# (EIP-7623 calldata floor, EIP-7825 2^24 transaction gas cap, EIP-7883 MODEXP pricing).
+# solc 0.8.24 has no Osaka target and compiles for cancun; the bytecode is identical.
+evm_version      = "osaka"
 fs_permissions   = [
     { access = "read", path = "../test-vectors" },
     { access = "read", path = "./test/fixtures" },

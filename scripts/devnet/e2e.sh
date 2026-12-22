@@ -85,6 +85,9 @@ c() { jq -r "$1" "$D"; }
 TUSDC=$(c .sepolia.contracts.tusdc) VAULT=$(c .sepolia.contracts.bridge_vault) LC=$(c .sepolia.contracts.tendermint_light_client)
 BONDS=$(c .sepolia.contracts.bond_manager) MINT=$(c .neutron.contracts.bridge_mint) ETHLC=$(c .neutron.contracts.eth_light_client)
 pass "deployed (manifest $D)"
+# The challenge window (deploy.sh reads TM_CHALLENGE_WINDOW); waits for delivery allow it plus 3 min.
+W=$(cast call "$LC" "challengeWindow()(uint64)" --rpc-url "$RPC")
+DELIVERY_WAIT=$((W + 180))
 
 # Database: a fresh one, migrated, with a relayer login for this run only.
 sql postgres "create database $DB_NAME" >/dev/null
@@ -179,11 +182,10 @@ FEE_BEFORE=$(bal "$A_ADDR")
 T0=$(date +%s)
 burn "$R1" 200000000000000000000 2000000000000000000
 paid() { [ "$(bal "0x$1")" = "$2" ]; }
-wait_for 240 "E2 recipient paid" paid "$R1" 198000000000000000000
+wait_for "$DELIVERY_WAIT" "E2 recipient paid" paid "$R1" 198000000000000000000
 T1=$(date +%s)
 [ "$(echo "$(bal "$A_ADDR") - $FEE_BEFORE" | bc)" = 2000000000000000000 ] || fail "E2 executor fee"
 [ "$(bal "$VAULT")" = 800000000000000000000 ] || fail "E2 vault balance"
-W=$(cast call "$LC" "challengeWindow()(uint64)" --rpc-url "$RPC")
 [ $((T1 - T0)) -ge "$W" ] || fail "E2 executed in $((T1 - T0))s, before the ${W}s window could close"
 pass "E2 Neutron -> Sepolia: recipient 198, executor fee 2, vault 800, ${T1}-${T0}=$((T1 - T0))s wall clock (W=${W}s)"
 
@@ -207,7 +209,7 @@ wait "$PID_A" 2>/dev/null || true
 grep -q '"relayer stopped"' "$WORK/operator-a.log" || fail "E8 operator A did not stop cleanly"
 sleep 5
 start_a
-wait_for 240 "E8 recipient paid after restart" paid "$R2" 99000000000000000000
+wait_for "$DELIVERY_WAIT" "E8 recipient paid after restart" paid "$R2" 99000000000000000000
 sleep 10
 [ "$(bal "$VAULT")" = 700000000000000000000 ] || fail "E8 vault paid more than once"
 pass "E8 restart mid-flight: executed exactly once (vault 700)"
@@ -334,7 +336,7 @@ api7() { curl -sS -H 'x-forwarded-for: 198.51.100.8' "$WEB/api/v1/$1"; }
 e7_indexed() { api7 "tusdc/transfers/$ID3" | jq -e '.direction == "neutron-to-sepolia"' >/dev/null; }
 wait_for 60 "E7 burn indexed" e7_indexed
 e7_provable() { [ "$(api7 "tusdc/transfers/$ID3" | jq -r .stage)" = provable ]; }
-wait_for 240 "E7 header finalized" e7_provable
+wait_for "$DELIVERY_WAIT" "E7 header finalized" e7_provable
 DEL=$(api7 "tusdc/transfers/$ID3/delivery")
 eq "$(jq -r .status <<<"$DEL")" ready "E7 delivery status"
 eq "$(lc "$(jq -r .to <<<"$DEL")")" "$(lc "$(c .sepolia.contracts.inbox)")" "E7 delivery target"
@@ -390,6 +392,61 @@ ENV
   [ "$(docker inspect -f '{{.Config.User}}' "$C_NAME")" = 10001:10001 ] || fail "relayer container runs as root"
   docker logs "$C_NAME" 2>&1 | grep -q '"level":"ERROR"' && { docker logs "$C_NAME" 2>&1 | tail -5 >&2; fail "relayer container logged errors"; }
   pass "relayer image: healthy, ready, non-root, signed report accepted as operator-c"
+fi
+
+# E2E_BENCH_TRANSFERS=N (make bench-latency-devnet): N more Neutron -> Sepolia transfers with
+# every role running, one at a time, each paid before the next is sent, so no header serves two.
+# One JSON line per transfer goes to E2E_BENCH_OUT: the website's record of it (stages with
+# their block times), the receipts' gas of every transaction, and the wall clock from the
+# burn's broadcast to the recipient's balance changing on Sepolia (polled every 0.25 s).
+if [ "${E2E_BENCH_TRANSFERS:-0}" -gt 0 ]; then
+  : "${E2E_BENCH_OUT:?set E2E_BENCH_OUT to the output file}"
+  kill "$PID_A"
+  wait "$PID_A" 2>/dev/null || true
+  ROLES_A=$ROLES_A,executor
+  start_a
+  wait_for 60 "operator A ready with its executor" curl -sf 127.0.0.1:9201/readyz -o /dev/null
+  AMOUNT=1000000000000000000 FEE=10000000000000000 # 1 tUSDC, 1% fee
+  apib() { curl -sS -H 'x-forwarded-for: 198.51.100.9' "$WEB/api/v1/$1"; }
+  : >"$E2E_BENCH_OUT.part"
+  for i in $(seq "$E2E_BENCH_TRANSFERS"); do
+    R=$(printf 'bench-%s-%s' "$$" "$i" | sha256sum | cut -c1-40)
+    START=$EPOCHREALTIME DEADLINE=$((EPOCHSECONDS + DELIVERY_WAIT))
+    HASH=$(nd tx wasm execute "$MINT" "$(jq -nc --arg r "$R" --arg f "$FEE" '{burn:{recipient:$r, fee:$f}}')" \
+      --amount "$AMOUNT$DENOM" --from user1 "${KR[@]}" "${TXF[@]}" 2>/dev/null | jq -r .txhash)
+    committed() { BURN=$(apib "tusdc/neutron/txs/$HASH") && [ "$(jq -r .status <<<"$BURN")" = committed ]; }
+    wait_for 30 "bench $i burn committed" committed
+    until [ "$(bal "0x$R")" = $((AMOUNT - FEE)) ]; do
+      [ "$EPOCHSECONDS" -le "$DEADLINE" ] || fail "bench $i recipient not paid within ${DELIVERY_WAIT}s"
+      sleep 0.25
+    done
+    PAID=$EPOCHREALTIME
+    jq -nc --argjson i "$i" --arg id "$(jq -r .messageId <<<"$BURN")" --arg h "$HASH" --arg s "$START" --arg p "$PAID" \
+      '{i:$i, id:$id, burn_tx:$h, wall:{broadcast:($s|tonumber), paid:($p|tonumber)}}' >>"$E2E_BENCH_OUT.part"
+    echo "bench $i/$E2E_BENCH_TRANSFERS paid" >&2
+  done
+  LAST=$(tail -1 "$E2E_BENCH_OUT.part" | jq -r .id)
+  last_indexed() { [ "$(apib "tusdc/transfers/$LAST" | jq -r .stage)" = executed ]; }
+  wait_for "$INDEX_WAIT" "bench transfers indexed" last_indexed
+  # cast prints receipt quantities as 0x-hex.
+  receipt() {
+    cast receipt "$1" --rpc-url "$RPC" --json | jq -c 'def num: ltrimstr("0x") | explode
+      | reduce .[] as $c (0; . * 16 + (if $c >= 97 then $c - 87 else $c - 48 end));
+      {gas_used:(.gasUsed|num), effective_gas_price:(.effectiveGasPrice|num), block:(.blockNumber|num)}'
+  }
+  : >"$E2E_BENCH_OUT"
+  while read -r line; do
+    T=$(apib "tusdc/transfers/$(jq -r .id <<<"$line")")
+    [ "$(jq -r .stage <<<"$T")" = executed ] || fail "bench transfer not executed in the index: $T"
+    BTX=$(nd q tx "$(jq -r .burn_tx <<<"$line")" -o json)
+    jq -nc --argjson l "$line" --argjson t "$T" --argjson burn "$(jq -c '{gas_used:(.gas_used|tonumber), gas_wanted:(.gas_wanted|tonumber), height:(.height|tonumber)}' <<<"$BTX")" \
+      --argjson submit "$(receipt "$(jq -r .proof.submitted.tx <<<"$T")")" \
+      --argjson finalize "$(receipt "$(jq -r .proof.finalized.tx <<<"$T")")" \
+      --argjson execute "$(receipt "$(jq -r .executed.tx <<<"$T")")" \
+      '$l + {transfer:$t, receipts:{burn:$burn, submitHeader:$submit, finalize:$finalize, execute:$execute}}' >>"$E2E_BENCH_OUT"
+  done <"$E2E_BENCH_OUT.part"
+  rm -f "$E2E_BENCH_OUT.part"
+  pass "bench: $E2E_BENCH_TRANSFERS transfers recorded in $E2E_BENCH_OUT (W=${W}s)"
 fi
 
 # E2E_HOLD_SECONDS keeps the chains, operators and website running after the checks, to

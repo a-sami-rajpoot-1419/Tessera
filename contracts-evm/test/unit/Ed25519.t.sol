@@ -105,9 +105,11 @@ contract Ed25519Test is Test {
                 keccak256(bytes(cs[i].comment)) == keccak256("len128 valid")
                     && keccak256(bytes(cs[i].source)) == keccak256("generated")
             ) {
-                bool ok = h.verify(cs[i].pk, cs[i].sig, cs[i].msg);
+                // A CALL, so the figure is the whole transaction's (see FullVerify.t.sol).
+                (bool ok, bytes memory ret) =
+                    address(h).call(abi.encodeCall(h.verify, (cs[i].pk, cs[i].sig, cs[i].msg)));
                 vm.snapshotGasLastCall("ed25519", "verify_128_byte_message");
-                assertTrue(ok);
+                assertTrue(ok && abi.decode(ret, (bool)));
                 return;
             }
         }

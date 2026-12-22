@@ -22,7 +22,7 @@ import { Fixtures } from "../helpers/Fixtures.sol";
 /// header that commits to it passes the optimistic light client: a bonded relayer submits it,
 /// a watcher's challenge of every signature fails because each is a real validator signature,
 /// the window passes, and the Inbox verifies the ICS23 proof against the finalized app hash.
-contract NeutronToSepoliaLightClientTest is Test {
+abstract contract NeutronToSepoliaLightClientSetup is Test {
     string internal constant BURN = "test/fixtures/e2e/neutron-burn.json";
     bytes32 internal constant LOCAL = keccak256("eip155:31337");
     uint64 internal constant W = 60;
@@ -103,7 +103,9 @@ contract NeutronToSepoliaLightClientTest is Test {
         bonds.deposit{ value: 1 ether }();
         vm.warp(header.timeNs / 1e9 + 1);
     }
+}
 
+contract NeutronToSepoliaLightClientTest is NeutronToSepoliaLightClientSetup {
     function test_realBurnReleasedThroughRealLightClient() public {
         Ics23.WasmProof memory proof = Fixtures.wasmProof(BURN).proof;
         T.HeaderSubmission memory sub = CometFixture.sub(CometFixture.load("devnet-adjacent"));

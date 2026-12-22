@@ -12,6 +12,7 @@
 set -euo pipefail
 
 OUT=$(realpath -m "${1:?usage: $0 OUT_FILE}")
+mkdir -p "$(dirname "$OUT")"
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 NODE=${NEUTRON_CONTAINER:-neutron-node0-1}
 CHAIN_ID=tessera-local-1

@@ -40,6 +40,9 @@ jobs:
       - name: Build
         run: forge build --sizes
       - name: Test
+        # Also fails when a vm.snapshotGas* figure differs from snapshots/*.json.
+        env:
+          FORGE_SNAPSHOT_CHECK: "true"
         run: forge test -vvv
       - name: Gas snapshot
         run: forge snapshot --check

@@ -564,21 +564,32 @@ contract TendermintLightClientTest is Test {
     // ───────────────────
 
     function test_gasByValidatorCount() public {
-        string[6] memory ns = [
+        string[8] memory ns = [
             "synthetic-adjacent-4",
             "synthetic-adjacent-10",
             "synthetic-adjacent-25",
+            "synthetic-adjacent-31",
+            "synthetic-adjacent-32",
             "synthetic-adjacent-50",
             "synthetic-adjacent-100",
             "synthetic-adjacent-150"
         ];
         for (uint256 k = 0; k < ns.length; ++k) {
             (CometFixture.Fx memory f, T.HeaderSubmission memory s) = _setup(ns[k]);
-            // snapshotGasLastCall records the callee's execution gas only, not the test's own
-            // encoding of the arguments. Calldata and intrinsic gas are measured in Phase 8.
+            // snapshotGasLastCall records the call as a transaction: base, calldata and
+            // execution gas (checked against anvil receipts, test/bench/GasMethod.t.sol).
             vm.prank(relayer);
             bytes32 id = lc.submitHeader(f.trustedHeight, s);
             vm.snapshotGasLastCall("tendermint-light-client", string.concat("submitHeader_", ns[k]));
+            // The worst case a watcher pays: disputing a signature that turns out valid. The
+            // challenge must fit in one transaction at every N for the fraud proof to work.
+            vm.prank(watcher);
+            (bool ok,) =
+                address(lc).call(abi.encodeCall(lc.challengeSignature, (id, f.trustedHeight, s, 0)));
+            assertFalse(ok, "valid signature challenged");
+            vm.snapshotGasLastCall(
+                "tendermint-light-client", string.concat("challengeSignature_valid_", ns[k])
+            );
             vm.warp(block.timestamp + W);
             lc.finalize(id);
             vm.snapshotGasLastCall("tendermint-light-client", string.concat("finalize_", ns[k]));
