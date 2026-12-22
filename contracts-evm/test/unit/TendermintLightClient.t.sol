@@ -1,0 +1,596 @@
+// SPDX-License-Identifier: Apache-2.0
+pragma solidity 0.8.24;
+
+import { Test } from "forge-std/Test.sol";
+import { Ownable } from "@openzeppelin/contracts/access/Ownable.sol";
+import { TendermintLightClient } from "../../src/TendermintLightClient.sol";
+import { BondManager } from "../../src/BondManager.sol";
+import { ITendermintLightClient as T } from "../../src/interfaces/ITendermintLightClient.sol";
+import { CometHarness } from "../helpers/CometHarness.sol";
+import { CometFixture } from "../helpers/CometFixture.sol";
+
+/// @notice SPEC §6.2–§6.6 against real devnet headers and synthetic commits built with
+/// CometBFT's own Go types (tools/fixturegen).
+contract TendermintLightClientTest is Test {
+    using CometFixture for CometFixture.Fx;
+
+    uint64 internal constant TRUSTING = 20 minutes;
+    uint64 internal constant DRIFT = 10;
+    uint64 internal constant W = 60;
+    uint256 internal constant MIN_BOND = 0.01 ether;
+    address internal constant BURN = 0x000000000000000000000000000000000000dEaD;
+
+    CometHarness internal harness = new CometHarness();
+    address internal relayer = makeAddr("relayer");
+    address internal relayer2 = makeAddr("relayer2");
+    address internal watcher = makeAddr("watcher");
+
+    TendermintLightClient internal lc;
+    BondManager internal bonds;
+
+    string[12] internal all = [
+        "devnet-adjacent",
+        "devnet-skipping",
+        "synthetic-adjacent-4",
+        "synthetic-adjacent-10",
+        "synthetic-adjacent-25",
+        "synthetic-adjacent-50",
+        "synthetic-adjacent-100",
+        "synthetic-adjacent-150",
+        "synthetic-skipping-valset-change",
+        "synthetic-absent-nil-round1",
+        "synthetic-forged-signature",
+        "synthetic-zip215-only-signature"
+    ];
+
+    function _deploy(CometFixture.Fx memory f) internal {
+        lc = new TendermintLightClient(
+            f.chainId, TRUSTING, DRIFT, W, MIN_BOND, f.trustedHeight, f.trusted, address(this)
+        );
+        bonds = lc.bonds();
+        vm.warp(f.timeNs / 1e9 + 1);
+        _fund(relayer);
+        _fund(relayer2);
+    }
+
+    function _fund(address who) internal {
+        vm.deal(who, 1 ether);
+        vm.prank(who);
+        bonds.deposit{ value: 1 ether }();
+    }
+
+    function _setup(string memory name)
+        internal
+        returns (CometFixture.Fx memory f, T.HeaderSubmission memory s)
+    {
+        f = CometFixture.load(name);
+        s = f.sub();
+        _deploy(f);
+    }
+
+    function _submit(CometFixture.Fx memory f, T.HeaderSubmission memory s, address who)
+        internal
+        returns (bytes32 id)
+    {
+        vm.prank(who);
+        id = lc.submitHeader(f.trustedHeight, s);
+    }
+
+    // ── Encodings match CometBFT byte for byte
+    // ─────────────────────────────
+
+    function test_encodingsMatchCometBFT() public view {
+        for (uint256 n = 0; n < all.length; ++n) {
+            CometFixture.Fx memory f = CometFixture.load(all[n]);
+            T.HeaderSubmission memory s = f.sub();
+            assertEq(harness.headerHash(s.header), f.headerHash, all[n]);
+            assertEq(harness.validatorSetHash(s.validators), s.header.validatorsHash, all[n]);
+            for (uint256 i = 0; i < f.votes.length; ++i) {
+                if (f.votes[i].flag != 2) continue;
+                assertEq(harness.voteSignBytes(s, i), f.votes[i].sign_bytes, all[n]);
+            }
+        }
+    }
+
+    function test_merkleRootEdgeCases() public view {
+        assertEq(harness.merkleRoot(new bytes32[](0)), sha256(""));
+        bytes32[] memory one = new bytes32[](1);
+        one[0] = keccak256("x");
+        assertEq(harness.merkleRoot(one), one[0]);
+        assertEq(harness.varint(300), hex"ac02");
+        assertEq(harness.varint(0), hex"00");
+    }
+
+    // ── Honest headers: every signature survives a challenge, then finalizes ──
+
+    function test_devnetAdjacentFinalizes() public {
+        _honestFlow("devnet-adjacent");
+    }
+
+    function test_devnetSkippingFinalizes() public {
+        _honestFlow("devnet-skipping");
+    }
+
+    function test_skippingWithValidatorSetChangeFinalizes() public {
+        _honestFlow("synthetic-skipping-valset-change");
+    }
+
+    function test_absentNilAndRoundOneFinalizes() public {
+        _honestFlow("synthetic-absent-nil-round1");
+    }
+
+    /// @dev A signature only ZIP-215 accepts must not let anyone slash an honest relayer.
+    function test_zip215OnlySignatureCannotBeSlashed() public {
+        _honestFlow("synthetic-zip215-only-signature");
+    }
+
+    function test_syntheticSetsFinalize() public {
+        _honestFlow("synthetic-adjacent-4");
+        _honestFlow("synthetic-adjacent-25");
+        _honestFlow("synthetic-adjacent-150");
+    }
+
+    function _honestFlow(string memory name) internal {
+        (CometFixture.Fx memory f, T.HeaderSubmission memory s) = _setup(name);
+        vm.expectRevert(abi.encodeWithSelector(T.NotFinalized.selector, f.height));
+        lc.finalizedAppHash(f.height);
+
+        bytes32 id = _submit(f, s, relayer);
+        assertEq(bonds.accountOf(relayer).locked, MIN_BOND);
+
+        for (uint256 i = 0; i < f.votes.length; ++i) {
+            vm.prank(watcher);
+            if (f.votes[i].flag == 2) {
+                assertTrue(f.votes[i].valid, "honest fixture has an invalid signature");
+                vm.expectRevert(abi.encodeWithSelector(T.SignatureValid.selector, i));
+            } else {
+                vm.expectRevert(abi.encodeWithSelector(T.NotCommitSignature.selector, i));
+            }
+            lc.challengeSignature(id, f.trustedHeight, s, i);
+        }
+
+        vm.expectRevert(T.ChallengeWindowOpen.selector);
+        lc.finalize(id);
+        vm.warp(block.timestamp + W);
+        vm.expectEmit(address(lc));
+        emit T.HeaderFinalized(id, f.height, f.appHash);
+        lc.finalize(id);
+
+        assertEq(lc.finalizedAppHash(f.height), f.appHash);
+        assertEq(lc.latestHeight(), f.height);
+        assertEq(lc.consensusState(f.height).timestampNs, f.timeNs);
+        assertEq(bonds.accountOf(relayer).locked, 0);
+        assertEq(lc.pendingHeader(id).submitter, address(0));
+    }
+
+    // ── Forged header: one invalid signature, caught by a challenge
+    // ──────────
+
+    function test_forgedSignatureIsSlashed() public {
+        (CometFixture.Fx memory f, T.HeaderSubmission memory s) =
+            _setup("synthetic-forged-signature");
+        bytes32 id = _submit(f, s, relayer);
+        uint256 forged = type(uint256).max;
+        for (uint256 i = 0; i < f.votes.length; ++i) {
+            if (!f.votes[i].valid) forged = i;
+        }
+        assertEq(forged, 2);
+
+        uint256 burnBefore = BURN.balance;
+        vm.expectEmit(address(lc));
+        emit T.HeaderRejected(id, forged, watcher);
+        vm.prank(watcher);
+        lc.challengeSignature(id, f.trustedHeight, s, forged);
+
+        assertEq(bonds.accountOf(relayer).balance, 1 ether - MIN_BOND);
+        assertEq(bonds.accountOf(relayer).locked, 0);
+        assertEq(bonds.accountOf(watcher).balance, MIN_BOND / 2);
+        assertEq(BURN.balance - burnBefore, MIN_BOND - MIN_BOND / 2);
+        assertEq(bonds.totalBurned(), MIN_BOND - MIN_BOND / 2);
+        assertEq(address(bonds).balance, bonds.totalBalance());
+
+        vm.warp(block.timestamp + W);
+        vm.expectRevert(abi.encodeWithSelector(T.UnknownPending.selector, id));
+        lc.finalize(id);
+        vm.expectRevert(abi.encodeWithSelector(T.NotFinalized.selector, f.height));
+        lc.finalizedAppHash(f.height);
+    }
+
+    function test_selfChallengeStillCostsHalfTheBond() public {
+        (CometFixture.Fx memory f, T.HeaderSubmission memory s) =
+            _setup("synthetic-forged-signature");
+        bytes32 id = _submit(f, s, relayer);
+        vm.prank(relayer);
+        lc.challengeSignature(id, f.trustedHeight, s, 2);
+        assertEq(bonds.accountOf(relayer).balance, 1 ether - MIN_BOND + MIN_BOND / 2);
+    }
+
+    function test_unchallengedForgeryFinalizes() public {
+        // Documents the 1-honest-watcher assumption (A-3): with no challenge, it finalizes.
+        (CometFixture.Fx memory f, T.HeaderSubmission memory s) =
+            _setup("synthetic-forged-signature");
+        bytes32 id = _submit(f, s, relayer);
+        vm.warp(block.timestamp + W);
+        lc.finalize(id);
+        assertEq(lc.finalizedAppHash(f.height), f.appHash);
+    }
+
+    // ── Challenge rejections
+    // ──────────────────────────────────────────────
+
+    function test_challengeRejections() public {
+        (CometFixture.Fx memory f, T.HeaderSubmission memory s) =
+            _setup("synthetic-forged-signature");
+        bytes32 id = _submit(f, s, relayer);
+
+        vm.expectRevert(abi.encodeWithSelector(T.UnknownPending.selector, bytes32(0)));
+        lc.challengeSignature(bytes32(0), f.trustedHeight, s, 2);
+
+        vm.expectRevert(T.SubmissionMismatch.selector);
+        lc.challengeSignature(id, f.trustedHeight + 1, s, 2);
+
+        T.HeaderSubmission memory other = f.sub();
+        other.commit.signatures[2].signature[0] ^= 0x01;
+        vm.expectRevert(T.SubmissionMismatch.selector);
+        lc.challengeSignature(id, f.trustedHeight, other, 2);
+
+        vm.expectRevert(abi.encodeWithSelector(T.NotCommitSignature.selector, 9));
+        lc.challengeSignature(id, f.trustedHeight, s, 9);
+
+        vm.warp(block.timestamp + W);
+        vm.expectRevert(T.ChallengeWindowClosed.selector);
+        lc.challengeSignature(id, f.trustedHeight, s, 2);
+    }
+
+    // ── Submission rejections (SPEC §6.2 checks 1–9)
+    // ──────────────────────
+
+    function test_rejectsUnknownOrExpiredTrustedState() public {
+        (CometFixture.Fx memory f, T.HeaderSubmission memory s) = _setup("devnet-adjacent");
+        vm.expectRevert(abi.encodeWithSelector(T.NotFinalized.selector, f.trustedHeight - 1));
+        vm.prank(relayer);
+        lc.submitHeader(f.trustedHeight - 1, s);
+
+        vm.warp(f.trusted.timestampNs / 1e9 + TRUSTING);
+        vm.expectRevert(abi.encodeWithSelector(T.TrustedStateExpired.selector, f.trustedHeight));
+        _submit(f, s, relayer);
+    }
+
+    function test_rejectsBadHeaderBasics() public {
+        (CometFixture.Fx memory f, T.HeaderSubmission memory s) = _setup("devnet-adjacent");
+
+        T.HeaderSubmission memory bad = f.sub();
+        bad.header.chainId = "other-chain";
+        vm.expectRevert(T.ChainIdMismatch.selector);
+        _submit(f, bad, relayer);
+
+        bad = f.sub();
+        bad.header.timeNanos = 1e9;
+        vm.expectRevert(T.InvalidParameter.selector);
+        _submit(f, bad, relayer);
+
+        bad = f.sub();
+        bad.header.timeSeconds = uint64(f.trusted.timestampNs / 1e9) - 1;
+        vm.expectRevert(T.TimeNotIncreasing.selector);
+        _submit(f, bad, relayer);
+
+        vm.warp(f.timeNs / 1e9 - DRIFT);
+        vm.expectRevert(T.HeaderFromFuture.selector);
+        _submit(f, s, relayer);
+    }
+
+    function test_rejectsHeightNotAboveTrusted() public {
+        CometFixture.Fx memory f = CometFixture.load("devnet-adjacent");
+        T.HeaderSubmission memory s = f.sub();
+        f.trustedHeight = f.height;
+        _deploy(f);
+        vm.expectRevert(T.HeightNotIncreasing.selector);
+        _submit(f, s, relayer);
+    }
+
+    function test_rejectsAlreadyFinalizedHeight() public {
+        (CometFixture.Fx memory f, T.HeaderSubmission memory s) = _setup("devnet-adjacent");
+        bytes32 id = _submit(f, s, relayer);
+        vm.warp(block.timestamp + W);
+        lc.finalize(id);
+        vm.expectRevert(abi.encodeWithSelector(T.AlreadyFinalized.selector, f.height));
+        _submit(f, s, relayer);
+    }
+
+    function test_rejectsHashAndValidatorMismatches() public {
+        (CometFixture.Fx memory f,) = _setup("devnet-adjacent");
+
+        T.HeaderSubmission memory bad = f.sub();
+        bad.header.appHash = keccak256("forged state");
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                T.HeaderHashMismatch.selector, harness.headerHash(bad.header), f.headerHash
+            )
+        );
+        _submit(f, bad, relayer);
+
+        bad = f.sub();
+        bad.validators[0].power += 1;
+        vm.expectRevert(T.ValidatorSetMismatch.selector);
+        _submit(f, bad, relayer);
+
+        bad = f.sub();
+        T.CommitSig[] memory fewer = new T.CommitSig[](bad.commit.signatures.length - 1);
+        for (uint256 i = 0; i < fewer.length; ++i) {
+            fewer[i] = bad.commit.signatures[i];
+        }
+        bad.commit.signatures = fewer;
+        vm.expectRevert(T.SignatureCountMismatch.selector);
+        _submit(f, bad, relayer);
+    }
+
+    function test_rejectsAdjacentHeaderWithUnexpectedValidators() public {
+        CometFixture.Fx memory f = CometFixture.load("devnet-adjacent");
+        T.HeaderSubmission memory s = f.sub();
+        f.trusted.nextValidatorsHash = keccak256("other set");
+        _deploy(f);
+        vm.expectRevert(T.ValidatorSetMismatch.selector);
+        _submit(f, s, relayer);
+    }
+
+    function test_rejectsBadTrustEvidence() public {
+        (CometFixture.Fx memory f,) = _setup("synthetic-skipping-valset-change");
+
+        T.HeaderSubmission memory bad = f.sub();
+        bad.trustedValidators[0].power += 1;
+        vm.expectRevert(T.TrustedValidatorSetMismatch.selector);
+        _submit(f, bad, relayer);
+
+        bad = f.sub();
+        bad.trustedIndex = new uint256[](1);
+        vm.expectRevert(abi.encodeWithSelector(T.TrustedIndexInvalid.selector, 10));
+        _submit(f, bad, relayer);
+
+        // Counting one trusted validator twice.
+        bad = f.sub();
+        (uint256 a, uint256 b) = _twoMatched(bad);
+        bad.trustedIndex[b] = bad.trustedIndex[a];
+        vm.expectRevert(abi.encodeWithSelector(T.TrustedIndexInvalid.selector, b));
+        _submit(f, bad, relayer);
+
+        // An index whose key differs from the signer's.
+        bad = f.sub();
+        (a, b) = _twoMatched(bad);
+        (bad.trustedIndex[a], bad.trustedIndex[b]) = (bad.trustedIndex[b], bad.trustedIndex[a]);
+        vm.expectRevert(abi.encodeWithSelector(T.TrustedIndexInvalid.selector, a));
+        _submit(f, bad, relayer);
+
+        bad = f.sub();
+        bad.trustedIndex[a] = bad.trustedValidators.length;
+        vm.expectRevert(abi.encodeWithSelector(T.TrustedIndexInvalid.selector, a));
+        _submit(f, bad, relayer);
+
+        // No overlap claimed: 0 ≤ 1/3 of the trusted set.
+        bad = f.sub();
+        for (uint256 i = 0; i < bad.trustedIndex.length; ++i) {
+            bad.trustedIndex[i] = type(uint256).max;
+        }
+        vm.expectRevert(T.InsufficientTrust.selector);
+        _submit(f, bad, relayer);
+    }
+
+    function _twoMatched(T.HeaderSubmission memory s) internal pure returns (uint256 a, uint256 b) {
+        a = type(uint256).max;
+        for (uint256 i = 0; i < s.trustedIndex.length; ++i) {
+            if (s.trustedIndex[i] == type(uint256).max) continue;
+            if (a == type(uint256).max) a = i;
+            else return (a, i);
+        }
+        revert("fixture has fewer than two trusted signers");
+    }
+
+    function test_rejectsBadFlagsAndQuorum() public {
+        (CometFixture.Fx memory f,) = _setup("devnet-adjacent");
+
+        T.HeaderSubmission memory bad = f.sub();
+        bad.commit.signatures[1].flag = 4;
+        vm.expectRevert(abi.encodeWithSelector(T.InvalidFlag.selector, 1));
+        _submit(f, bad, relayer);
+
+        bad = f.sub();
+        bad.commit.signatures[1].flag = 1;
+        vm.expectRevert(abi.encodeWithSelector(T.InvalidSignatureLength.selector, 1));
+        _submit(f, bad, relayer);
+
+        bad = f.sub();
+        bad.commit.signatures[1].signature = new bytes(63);
+        vm.expectRevert(abi.encodeWithSelector(T.InvalidSignatureLength.selector, 1));
+        _submit(f, bad, relayer);
+
+        // Two of four equal-power validators absent: 2/4 ≤ 2/3.
+        bad = f.sub();
+        for (uint256 i = 0; i < 2; ++i) {
+            bad.commit.signatures[i].flag = 1;
+            bad.commit.signatures[i].signature = "";
+        }
+        vm.expectRevert(T.InsufficientQuorum.selector);
+        _submit(f, bad, relayer);
+
+        // Nil votes do not count toward the quorum either.
+        bad = f.sub();
+        bad.commit.signatures[0].flag = 3;
+        bad.commit.signatures[1].flag = 3;
+        vm.expectRevert(T.InsufficientQuorum.selector);
+        _submit(f, bad, relayer);
+    }
+
+    function test_rejectsWithoutBond() public {
+        (CometFixture.Fx memory f, T.HeaderSubmission memory s) = _setup("devnet-adjacent");
+        address nobody = makeAddr("nobody");
+        vm.expectRevert(
+            abi.encodeWithSelector(BondManager.InsufficientAvailable.selector, 0, MIN_BOND)
+        );
+        _submit(f, s, nobody);
+    }
+
+    function test_rejectsDuplicatePendingInOneBlock() public {
+        (CometFixture.Fx memory f, T.HeaderSubmission memory s) = _setup("devnet-adjacent");
+        bytes32 id = _submit(f, s, relayer);
+        vm.expectRevert(abi.encodeWithSelector(T.DuplicatePending.selector, id));
+        _submit(f, s, relayer);
+        vm.roll(block.number + 1);
+        _submit(f, s, relayer);
+        assertEq(bonds.accountOf(relayer).locked, 2 * MIN_BOND);
+    }
+
+    // ── Finalization, misbehaviour and recovery
+    // ───────────────────────────
+
+    function test_identicalHeadersFromTwoRelayersBothFinalize() public {
+        (CometFixture.Fx memory f, T.HeaderSubmission memory s) = _setup("devnet-adjacent");
+        bytes32 id1 = _submit(f, s, relayer);
+        bytes32 id2 = _submit(f, s, relayer2);
+        vm.warp(block.timestamp + W);
+        lc.finalize(id1);
+        vm.expectEmit(address(lc));
+        emit T.HeaderFinalized(id2, f.height, f.appHash);
+        lc.finalize(id2);
+        assertFalse(lc.frozen());
+        assertEq(bonds.accountOf(relayer2).locked, 0);
+    }
+
+    function test_conflictingHeadersFreezeAndOwnerRecovers() public {
+        (CometFixture.Fx memory f, T.HeaderSubmission memory s) = _setup("devnet-adjacent");
+        T.HeaderSubmission memory fork = f.sub();
+        fork.header.appHash = keccak256("conflicting state");
+        fork.commit.blockHash = harness.headerHash(fork.header);
+
+        bytes32 honest = _submit(f, s, relayer);
+        bytes32 conflicting = _submit(f, fork, relayer2);
+        vm.warp(block.timestamp + W);
+        lc.finalize(honest);
+        vm.expectEmit(address(lc));
+        emit T.Misbehaviour(conflicting, f.height);
+        lc.finalize(conflicting);
+
+        assertTrue(lc.frozen());
+        assertEq(bonds.accountOf(relayer2).locked, 0);
+        vm.expectRevert(T.ClientFrozen.selector);
+        lc.finalizedAppHash(f.height);
+        vm.expectRevert(T.ClientFrozen.selector);
+        _submit(f, s, relayer);
+
+        T.ConsensusState memory cs = lc.consensusState(f.height);
+        vm.prank(relayer);
+        vm.expectRevert(
+            abi.encodeWithSelector(Ownable.OwnableUnauthorizedAccount.selector, relayer)
+        );
+        lc.recover(f.height, cs);
+        vm.expectRevert(T.InvalidParameter.selector);
+        lc.recover(0, cs);
+        lc.recover(f.height, cs);
+        assertFalse(lc.frozen());
+        assertEq(lc.finalizedAppHash(f.height), f.appHash);
+    }
+
+    function test_pendingHeaderIsDiscardedWhileFrozen() public {
+        (CometFixture.Fx memory f, T.HeaderSubmission memory s) = _setup("devnet-adjacent");
+        T.HeaderSubmission memory fork = f.sub();
+        fork.header.appHash = keccak256("conflicting state");
+        fork.commit.blockHash = harness.headerHash(fork.header);
+        bytes32 a = _submit(f, s, relayer);
+        bytes32 b = _submit(f, fork, relayer2);
+        vm.roll(block.number + 1);
+        bytes32 c = _submit(f, s, relayer);
+        vm.warp(block.timestamp + W);
+        lc.finalize(a);
+        lc.finalize(b);
+        vm.expectEmit(address(lc));
+        emit T.HeaderDiscarded(c);
+        lc.finalize(c);
+        assertEq(bonds.accountOf(relayer).locked, 0);
+    }
+
+    function test_recoverOnlyWhenFrozenOrExpired() public {
+        (CometFixture.Fx memory f,) = _setup("devnet-adjacent");
+        vm.expectRevert(T.RecoveryNotNeeded.selector);
+        lc.recover(f.height, f.trusted);
+        T.ConsensusState memory zero;
+        vm.expectRevert(T.InvalidParameter.selector);
+        lc.recover(f.height, zero);
+
+        vm.warp(f.trusted.timestampNs / 1e9 + TRUSTING);
+        vm.expectEmit(address(lc));
+        emit T.Recovered(f.height + 1000, f.trusted.appHash);
+        lc.recover(f.height + 1000, f.trusted);
+        assertEq(lc.latestHeight(), f.height + 1000);
+    }
+
+    function test_finalizeUnknown() public {
+        _setup("devnet-adjacent");
+        vm.expectRevert(abi.encodeWithSelector(T.UnknownPending.selector, bytes32(uint256(1))));
+        lc.finalize(bytes32(uint256(1)));
+    }
+
+    function test_constructorRejectsBadParameters() public {
+        CometFixture.Fx memory f = CometFixture.load("devnet-adjacent");
+        vm.expectRevert(T.InvalidParameter.selector);
+        new TendermintLightClient("", TRUSTING, DRIFT, W, MIN_BOND, 1, f.trusted, address(this));
+        vm.expectRevert(T.InvalidParameter.selector);
+        new TendermintLightClient(f.chainId, W, DRIFT, W, MIN_BOND, 1, f.trusted, address(this));
+        vm.expectRevert(T.InvalidParameter.selector);
+        new TendermintLightClient(
+            f.chainId, TRUSTING, DRIFT, 0, MIN_BOND, 1, f.trusted, address(this)
+        );
+        vm.expectRevert(T.InvalidParameter.selector);
+        new TendermintLightClient(
+            f.chainId, TRUSTING, DRIFT, W, MIN_BOND, 0, f.trusted, address(this)
+        );
+        T.ConsensusState memory zero;
+        vm.expectRevert(T.InvalidParameter.selector);
+        new TendermintLightClient(f.chainId, TRUSTING, DRIFT, W, MIN_BOND, 1, zero, address(this));
+        vm.expectRevert(BondManager.InvalidParameter.selector);
+        new TendermintLightClient(f.chainId, TRUSTING, DRIFT, W, 1, 1, f.trusted, address(this));
+    }
+
+    function test_withdrawalDelayIsMaxOfTwoWindowsAndOneHour() public {
+        CometFixture.Fx memory f = CometFixture.load("devnet-adjacent");
+        TendermintLightClient a = new TendermintLightClient(
+            f.chainId, 3 hours, DRIFT, W, MIN_BOND, 1, f.trusted, address(this)
+        );
+        assertEq(a.bonds().withdrawalDelay(), 1 hours);
+        TendermintLightClient b = new TendermintLightClient(
+            f.chainId, 3 hours, DRIFT, 1 hours, MIN_BOND, 1, f.trusted, address(this)
+        );
+        assertEq(b.bonds().withdrawalDelay(), 2 hours);
+    }
+
+    // ── Gas (reported in BENCHMARKS via forge snapshots)
+    // ───────────────────
+
+    function test_gasByValidatorCount() public {
+        string[6] memory ns = [
+            "synthetic-adjacent-4",
+            "synthetic-adjacent-10",
+            "synthetic-adjacent-25",
+            "synthetic-adjacent-50",
+            "synthetic-adjacent-100",
+            "synthetic-adjacent-150"
+        ];
+        for (uint256 k = 0; k < ns.length; ++k) {
+            (CometFixture.Fx memory f, T.HeaderSubmission memory s) = _setup(ns[k]);
+            // snapshotGasLastCall records the callee's execution gas only, not the test's own
+            // encoding of the arguments. Calldata and intrinsic gas are measured in Phase 8.
+            vm.prank(relayer);
+            bytes32 id = lc.submitHeader(f.trustedHeight, s);
+            vm.snapshotGasLastCall("tendermint-light-client", string.concat("submitHeader_", ns[k]));
+            vm.warp(block.timestamp + W);
+            lc.finalize(id);
+            vm.snapshotGasLastCall("tendermint-light-client", string.concat("finalize_", ns[k]));
+        }
+    }
+
+    function test_gasSuccessfulChallenge() public {
+        (CometFixture.Fx memory f, T.HeaderSubmission memory s) =
+            _setup("synthetic-forged-signature");
+        bytes32 id = _submit(f, s, relayer);
+        vm.prank(watcher);
+        lc.challengeSignature(id, f.trustedHeight, s, 2);
+        vm.snapshotGasLastCall("tendermint-light-client", "challengeSignature_success_4");
+    }
+}
