@@ -1,3 +1,13 @@
-ignoredBuiltDependencies:
-  - sharp
-  - unrs-resolver
+# Supply chain: a version must have been public for seven days before it is installed, and no
+# dependency runs install scripts. Those listed ship prebuilt binaries as optional
+# dependencies, so their scripts are not needed.
+minimumReleaseAge: 10080
+allowBuilds:
+  sharp: false
+  unrs-resolver: false
+
+# ESLint 9 is end of life. eslint-config-next's react, import and jsx-a11y plugins declare
+# eslint peer ranges ending at 9 but run on 10: lib/lint.test.ts checks each plugin still
+# reports its rules.
+overrides:
+  "eslint:peer": "^9.0.0 || ^10.0.0"
