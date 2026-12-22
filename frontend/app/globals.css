@@ -1,11 +1,11 @@
-@import url('https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&display=swap');
 @import "tailwindcss";
 
 /* ─── Tessera design tokens ─── */
 @theme inline {
   --font-sans: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --font-mono: 'SF Mono', 'Fira Code', 'Fira Mono', 'Roboto Mono', Consolas, monospace;
-  --font-display: 'Instrument Serif', 'Cormorant Garamond', Georgia, serif;
+  /* Self-hosted by next/font in app/layout.tsx: the CSP allows no third-party fonts. */
+  --font-display: var(--font-instrument-serif), Georgia, serif;
 }
 
 /* ─── Animations ─── */
@@ -165,3 +165,19 @@ body::before {
 
 /* ─── Page transitions ─── */
 .page-enter { animation: fade-up 0.4s ease-out both; }
+
+/* ─── Reduced motion: animations end in their final state ─── */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ─── Data tables (design: .t) ─── */
+.data-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 14px; }
+.data-table th { font-family: var(--font-mono); font-size: 11px; letter-spacing: .12em; font-weight: 500; color: #a8a29e; text-align: left; padding: 14px 18px; border-bottom: 1px solid #292524; }
+.data-table td, .data-table tbody th { padding: 16px 18px; border-bottom: 1px solid #292524; color: #e7e5e4; vertical-align: top; font-family: inherit; font-size: 14px; letter-spacing: normal; }
+.data-table tbody tr:last-child td, .data-table tbody tr:last-child th { border-bottom: 0; }

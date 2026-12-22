@@ -1,0 +1,73 @@
+'use client';
+
+import { useState } from 'react';
+import { Freshness, LiveError } from '@/components/ui/LiveNote';
+import { Eyebrow, SectionRule } from '@/components/ui/Section';
+import { duration } from '@/lib/client/format';
+import { useLive } from '@/lib/client/live';
+import type { HeadersResponse, NetworkOverview } from '@/lib/client/types';
+import { cn } from '@/lib/utils';
+import { HeadersTable } from './HeadersTable';
+import { useRelayers } from './operators';
+
+const FILTERS = [
+  { value: null, label: 'All' },
+  { value: 'pending', label: 'Challengeable' },
+  { value: 'finalized', label: 'Finalized' },
+  { value: 'rejected', label: 'Rejected' },
+  { value: 'discarded', label: 'Discarded' },
+  { value: 'misbehaviour', label: 'Misbehaviour' },
+] as const;
+
+export function HeadersPage() {
+  const [status, setStatus] = useState<(typeof FILTERS)[number]['value']>(null);
+  const live = useLive<HeadersResponse>(`/api/v1/network/headers?limit=100${status ? `&status=${status}` : ''}`, 5_000);
+  const ov = useLive<NetworkOverview>('/api/v1/network/overview', 30_000);
+  const { byAddress } = useRelayers(30_000);
+  const w = ov.data?.params.lightClient.challengeWindowSeconds;
+  return (
+    <>
+      <Eyebrow>NEUTRON HEADERS ON SEPOLIA</Eyebrow>
+      <h1 className="mt-2.5 font-display text-5xl text-stone-100">Every header, and what became of it.</h1>
+      <p className="mt-4 max-w-3xl leading-relaxed text-stone-300">
+        A bonded relayer submits a Neutron header with its validator signatures. Sepolia checks everything except the
+        signatures at once; for the next {w === undefined ? 'challenge window' : duration(w)} any watcher can prove one
+        signature invalid on-chain, which rejects the header and slashes the submitter. Unchallenged, it is finalized and
+        messages can be proven against it.
+      </p>
+      <div role="group" aria-label="Filter by status" className="mt-8 flex flex-wrap gap-2">
+        {FILTERS.map((f) => (
+          <button
+            key={f.label}
+            type="button"
+            aria-pressed={status === f.value}
+            onClick={() => setStatus(f.value)}
+            className={cn(
+              'min-h-11 rounded-full border px-4 text-sm',
+              status === f.value ? 'border-orange-400 text-stone-100' : 'border-stone-700 text-stone-400 hover:text-stone-100',
+            )}
+          >
+            {f.label}
+          </button>
+        ))}
+      </div>
+      <div className="mt-8">
+        <SectionRule label="HEADERS · NEWEST FIRST">
+          <Freshness live={live} source="index" />
+        </SectionRule>
+        <div className="mt-4 space-y-3">
+          <LiveError live={live} what="the headers" />
+          {live.loading && <div aria-hidden="true" className="skeleton h-40 rounded-[10px]" />}
+          {live.data && live.data.headers.length === 0 && (
+            <p className="rounded-[10px] border border-stone-800 bg-stone-900 p-6 text-stone-400">
+              {status ? 'No header has this status.' : 'No Neutron header has been submitted to Sepolia yet.'}
+            </p>
+          )}
+          {live.data && live.data.headers.length > 0 && (
+            <HeadersTable headers={live.data.headers} windowSeconds={w ?? null} relayers={byAddress} />
+          )}
+        </div>
+      </div>
+    </>
+  );
+}

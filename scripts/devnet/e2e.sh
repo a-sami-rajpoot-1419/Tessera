@@ -13,7 +13,9 @@
 #   API  The website's server (frontend, production build) on the same chains and index:
 #       every figure checked against a direct chain or index read, signed relayer reports
 #       accepted from a bonded operator and refused from an unbonded one, typed errors,
-#       security headers and the rate limit.
+#       security headers and the rate limit; the landing and console pages render.
+#
+# E2E_HOLD_SECONDS=N keeps everything running for N seconds after the checks.
 #
 # Sepolia -> Neutron delivery needs a real beacon chain and runs on the testnet (S5).
 #
@@ -53,6 +55,11 @@ wait_for() { # seconds description command...
 WEB_PORT=${WEB_PORT:-13000}
 WEB=http://127.0.0.1:$WEB_PORT
 (cd "$ROOT/frontend" && pnpm build) >"$WORK/web-build.log" 2>&1 || { tail -20 "$WORK/web-build.log" >&2; fail "website build"; }
+# The standalone server serves its static assets from beside it, as the Dockerfile lays out.
+STANDALONE=$ROOT/frontend/.next/standalone
+rm -rf "$STANDALONE/.next/static" "$STANDALONE/public"
+cp -r "$ROOT/frontend/.next/static" "$STANDALONE/.next/static"
+cp -r "$ROOT/frontend/public" "$STANDALONE/public"
 
 # Chains, keys, contracts.
 anvil --port "$ANVIL_PORT" --block-time 1 >"$WORK/anvil.log" 2>&1 &
@@ -245,7 +252,36 @@ eq "$(jq -r '.transfers[0].stage' <<<"$TR")" executed "transfer stage"
 eq "$(jq -r '.transfers[0].amount' <<<"$TR")" 200000000000000000000 "transfer amount"
 ID=$(jq -r '.transfers[0].id' <<<"$TR")
 eq "$(api "tusdc/transfers/$ID" | jq -r .id)" "$ID" "transfer by id"
+eq "$(jq -r .ethLightClient.finalizedSlot <<<"$O")" "$(nd q wasm contract-state smart "$ETHLC" '{"store":{}}' -o json | jq -r .data.finalized.slot)" "eth-light-client slot"
+eq "$(jq -r .slashing.burnedWei <<<"$O")" "$(cast call "$BONDS" "totalBurned()(uint256)" --rpc-url "$RPC" | cut -d' ' -f1)" "slash burned"
+eq "$(jq -r .slashing.toChallengersWei <<<"$O")" "$(sql "$DB_NAME" "select sum(amount::numeric)::text from public.bond_events where kind = 'slashed'")" "slash rewards"
+SL=$(api network/slashes)
+eq "$(jq -r '.slashes | length' <<<"$SL")" 1 "slash list"
+eq "$(jq -r '.slashes[0].relayer' <<<"$SL")" "$(lc "$ADV")" "slashed relayer"
+eq "$(jq -r '.slashes[0].headerHeight' <<<"$SL")" "$(sql "$DB_NAME" "select height from public.tm_headers where status = 'rejected'")" "slashed header"
+eq "$(api "network/relayers/$ADV" | jq -r .slashing.slashed.count)" 1 "adversary slash count"
+B_ADDR=$(cast wallet address "$RELAYER_B_KEY")
+WON=$(( $(api "network/relayers/$A_ADDR" | jq -r .slashing.asChallenger.count) + $(api "network/relayers/$B_ADDR" | jq -r .slashing.asChallenger.count) ))
+eq "$WON" 1 "challenges won by the two watchers"
 pass "API figures match the chains and the index; signed report from operator A accepted, unbonded operator B refused"
+
+# Pages: the landing page and every console page render (their figures load from the API
+# checked above), and an invalid relayer address is a 404.
+page() { curl -sS -w '\n%{http_code}' -H 'x-forwarded-for: 198.51.100.5' "$WEB$1"; }
+for p in "/|Each chain checks the other." "/network|Who is keeping the bridge honest." \
+  "/network/relayers|Every relayer that reports" "/network/relayers/$A_ADDR|All relayers" \
+  "/network/headers|Every header, and what became of it." "/network/bonds|What a forged header costs." \
+  "/network/onboard|Run a relayer in five steps." "/tusdc|tUSDC bridge"; do
+  OUT=$(page "${p%%|*}")
+  eq "$(tail -1 <<<"$OUT")" 200 "page ${p%%|*}"
+  grep -qF "${p#*|}" <<<"$OUT" || fail "page ${p%%|*} lacks '${p#*|}'"
+done
+eq "$(page /network/relayers/0x12 | tail -1)" 404 "invalid relayer page"
+# The browser must get the page's own scripts and styles, or nothing on it runs.
+ASSETS=$(page /network | grep -oE '/_next/static/[^"]+\.(js|css)' | sort -u)
+[ -n "$ASSETS" ] || fail "console page references no assets"
+for a in $ASSETS; do eq "$(curl -sS -o /dev/null -w '%{http_code}' "$WEB$a")" 200 "asset $a"; done
+pass "landing page and console pages render with their scripts and styles; invalid relayer address is a 404"
 
 # API: typed errors, headers and the rate limit.
 H=$(mktemp -p "$WORK")
@@ -267,3 +303,10 @@ if grep -q '"level":"error"' "$WORK/web.log"; then
   fail "website logged errors"
 fi
 pass "no website errors"
+
+# E2E_HOLD_SECONDS keeps the chains, operators and website running after the checks, to
+# look at the website against real data; cleanup runs when it ends or on Ctrl-C.
+if [ "${E2E_HOLD_SECONDS:-0}" -gt 0 ]; then
+  echo "holding for ${E2E_HOLD_SECONDS}s: website $WEB" >&2
+  sleep "$E2E_HOLD_SECONDS"
+fi

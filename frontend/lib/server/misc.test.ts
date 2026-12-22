@@ -113,3 +113,16 @@ describe('accountHex', () => {
     expect(() => accountHex("x' or 1=1")).toThrow(ApiError);
   });
 });
+
+describe('linkPrefixes', () => {
+  it('links each app on its own host when it has one, else by path', async () => {
+    const { linkPrefixes } = await import('./public-config');
+    const hosts = { network: 'network.example.org', tusdc: 'tusdc.example.org' };
+    expect(linkPrefixes('example.org', hosts, 'https')).toEqual({
+      network: 'https://network.example.org',
+      tusdc: 'https://tusdc.example.org',
+    });
+    expect(linkPrefixes('network.example.org', hosts, 'https')).toEqual({ network: '', tusdc: 'https://tusdc.example.org' });
+    expect(linkPrefixes('127.0.0.1:3000', {}, 'http')).toEqual({ network: '/network', tusdc: '/tusdc' });
+  });
+});

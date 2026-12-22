@@ -1,0 +1,60 @@
+'use client';
+
+import { createContext, useContext } from 'react';
+
+// Deployment facts the browser needs, read by the server from the manifest and its
+// environment at request time (lib/server/public-config.ts), never baked into the build.
+// No RPC endpoint is here: wallet transactions go through the visitor's own wallet.
+
+export type PublicConfig = {
+  env: 'devnet' | 'testnet';
+  network: string;
+  sepolia: {
+    chainId: number;
+    explorer: string | null;
+    contracts: { bondManager: `0x${string}`; tendermintLightClient: `0x${string}`; bridgeVault: `0x${string}`; tusdc: `0x${string}` };
+  };
+  neutron: { chainId: string; explorer: string | null };
+  /**
+   * Prefix of each app's links as seen from the host serving this request: '' on the app's
+   * own host, its origin from another host when it has one, else its path ('/network').
+   */
+  links: { network: string; tusdc: string };
+  source: string;
+};
+
+const Ctx = createContext<PublicConfig | null>(null);
+
+export function PublicConfigProvider({ value, children }: { value: PublicConfig; children: React.ReactNode }) {
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
+
+export function usePublicConfig(): PublicConfig {
+  const v = useContext(Ctx);
+  if (!v) throw new Error('usePublicConfig outside PublicConfigProvider');
+  return v;
+}
+
+/** A link into an app, right for the host serving this page. */
+export function appHref(cfg: PublicConfig, app: 'network' | 'tusdc', path = ''): string {
+  const prefix = cfg.links[app];
+  return `${prefix}${path}` || '/';
+}
+
+export function sepoliaTxUrl(cfg: PublicConfig, tx: string): string | null {
+  return cfg.sepolia.explorer ? `${cfg.sepolia.explorer}/tx/${tx}` : null;
+}
+
+export function sepoliaAddressUrl(cfg: PublicConfig, addr: string): string | null {
+  return cfg.sepolia.explorer ? `${cfg.sepolia.explorer}/address/${addr}` : null;
+}
+
+export function neutronTxUrl(cfg: PublicConfig, tx: string): string | null {
+  return cfg.neutron.explorer ? `${cfg.neutron.explorer}/txs/${tx.replace(/^0x/, '')}` : null;
+}
+
+/** The console path of a URL path, whether served at /network/… or on its own host. */
+export function consolePath(pathname: string): string {
+  const p = pathname.replace(/^\/network(?=\/|$)/, '');
+  return p === '/' ? '' : p.replace(/\/$/, '');
+}

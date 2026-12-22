@@ -196,7 +196,7 @@ make e2e                                                                        
 - **E3:** a forged header is challenged and rejected; the adversary's bond is slashed 50/50.
 - **E8:** operator A is killed after relaying a header and restarted; the message is executed exactly once.
 - **eth-updater** (with `SEPOLIA_BEACON_URL` set): real Sepolia updates are applied on Neutron.
-- **API:** the website server's production build runs on the same chains and index. Every figure it serves is compared with a direct chain or index read. Operator A's signed reports must be accepted and operator B's refused, since B holds no bond. The script also checks typed errors with request references, the security headers with the CSP nonce, and the rate limit.
+- **API:** the website server's production build runs on the same chains and index. Every figure it serves is compared with a direct chain or index read. Operator A's signed reports must be accepted and operator B's refused, since B holds no bond. The script also checks typed errors with request references, the security headers with the CSP nonce, the rate limit, and that the landing and console pages render. `E2E_HOLD_SECONDS=N make e2e` keeps everything running for N seconds afterwards, to look at the website against real data.
 
 Sepolia → Neutron delivery needs a real beacon chain (spike S5), so on the devnet `bridge-mint` takes the `user1` key as its inbox to mint test tokens; that direction runs end to end on the testnet.
 
@@ -264,10 +264,11 @@ The website's server code lives in `frontend/lib/server` and `frontend/app/api/v
 
 | Route | Serves |
 |---|---|
-| `GET /api/v1/network/overview` | Light-client and bond parameters, header counts, relayers online, slashing totals, indexer sync against chain heads |
+| `GET /api/v1/network/overview` | Light-client and bond parameters, the eth-light-client's finalized slot, header counts, relayers online, slashing totals, indexer sync against final chain heads (Sepolia's finalized block) |
 | `GET /api/v1/network/relayers` | Relayers that sent a signed report, with their on-chain bond |
-| `GET /api/v1/network/relayers/{address}` | One relayer's report, bond and activity |
+| `GET /api/v1/network/relayers/{address}` | One relayer's report, bond, slashing record and activity |
 | `GET /api/v1/network/headers?status=` | Tendermint headers submitted to Sepolia |
+| `GET /api/v1/network/slashes` | Every slash, with the rejected header it settled |
 | `POST /api/v1/network/reports` | Signed relayer reports (see the database doc) |
 | `GET /api/v1/tusdc/overview` | Locked vs wrapped supply, limits, latency from block times |
 | `GET /api/v1/tusdc/transfers?account=` | A wallet's transfers, by EVM or `neutron1` address |
@@ -275,8 +276,17 @@ The website's server code lives in `frontend/lib/server` and `frontend/app/api/v
 | `GET /api/v1/protocol/deployment` | The deployment manifest |
 | `GET /api/v1/health` | Whether the manifest, the index and both chains answer |
 
+### The pages
+
+The landing page (`app/(site)`) separates the two apps. The network console (`app/network`) has an overview, the relayer list and one page per relayer, the headers, bonds and slashing, and the onboarding guide. Its pages are client components that read only `/api/v1`:
+
+- **Live reads** (`lib/client/live.ts`): each figure polls while the tab is visible. A transient failure is retried at most twice, honouring `Retry-After`, else with full-jitter backoff. While it keeps failing the poll interval doubles up to a minute, and after ten minutes it stops and offers *Try again*. The last good figures stay on screen with their age; a figure never read shows a dash, never a stand-in number.
+- **Deployment facts** (chain IDs, contract addresses, explorers, each app's host) are read by the server from the manifest and its environment per request (`lib/server/public-config.ts`), not built into the bundle. No RPC endpoint reaches the browser.
+- **Wallet transactions** (bond deposit and withdrawal) go through the visitor's own wallet, found by EIP-6963. Each is simulated through the wallet before it is signed, so a revert is explained by name without costing gas. They are never retried.
+- **Onboarding** writes a relayer's `relayer.env` for the chosen roles, without secrets. A unit test checks its role and key rules against `relayer/internal/config`.
+
 ```bash
-cd frontend && pnpm test   # unit tests: retry, config, manifest, report signatures, rate limit
+cd frontend && pnpm test   # unit tests: retry and polling policy, config, manifest, report signatures, rate limit, onboarding
 ```
 
 ---
