@@ -41,7 +41,7 @@ make wasm    # reproducible CosmWasm build with the pinned optimizer (checksums 
 make vectors # regenerate the cross-language test vectors (CI fails on drift)
 ```
 
-`make audit-contracts` runs slither, aderyn, semgrep, forge coverage, halmos, echidna, medusa and cosmwasm-check. The findings and how each was resolved are in [docs/security-review.md](docs/security-review.md). `make fixtures-e2e` re-records the real-chain fixtures: a burn on the devnet proven to Sepolia, and a lock on anvil proven to Neutron.
+`make audit-contracts` runs slither, aderyn, semgrep, forge coverage, halmos, echidna, medusa and cosmwasm-check. The findings and how each was resolved are in [docs/security-review.md](docs/security-review.md). `make fixtures-e2e` re-records the real-chain fixtures: a burn on the devnet proven to Sepolia, and a lock on anvil proven to Neutron. `make fixtures-sepolia` re-records the real Sepolia light-client data (bootstrap, a committee rotation, a finality update, execution headers and a storage proof), and `make bench-eth-light-client` measures the Neutron light client's gas on the devnet.
 
 Requirements: Foundry, Rust 1.100 with the `wasm32-unknown-unknown` target, Go 1.26 or later, Node 24 with pnpm 10, and Docker for the devnet and the optimizer. Copy `.env.example` to `.env` for anything that talks to a network; never commit `.env`.
 

@@ -79,6 +79,7 @@ Everything outside the two chains' consensus is untrusted for **safety**. Relaye
 | eth-light-client | **S**poofing: a forged sync aggregate | BLS verification through host functions, with ≥ 342 participants (SPEC §7.1) | A-2 |
 | eth-light-client | **T**ampering: a wrong execution header | `keccak(rlp) == execution_block_hash` proven via `execution_branch` | — |
 | eth-light-client | **D**oS: a fork with an unknown version | Owner adds future fork versions; updates stop, they are not misverified | Liveness only, until the owner acts |
+| eth-light-client | **D**oS: no updates for more than one sync-committee period | Anyone can catch up period by period with the beacon API's per-period updates; the client keeps no owner override | Liveness only; past the beacon nodes' update retention a new deployment and checkpoint are needed |
 | BridgeVault / bridge-mint | **T**ampering: fee above the cap | Checked at source and again at destination | — |
 | BridgeVault / bridge-mint | **E**levation: draining through a forged message | Rate limit bounds the loss per hour; guardian pause | Up to C per hour plus W if A-3 fails |
 | Relayer | **S**poofing: an RPC provider lies | The relayer verifies headers locally with CometBFT `light` and BLS before acting; on-chain verification is authoritative | Liveness only |

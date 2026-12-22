@@ -13,6 +13,7 @@
 //	ethproof  -rpc URL -address A -slot S -out FILE         eth_getProof for one storage slot
 //	lc        -rpc URL -trusted H -height H2 -out FILE      light-client submission of a real header
 //	lc-synthetic -out DIR                                   synthetic light-client submissions
+//	ethlc     -beacon URL -rpc URL -address A -slot S -out FILE  Sepolia light-client updates and proofs
 package main
 
 import (
@@ -57,7 +58,7 @@ type provenance struct {
 
 func main() {
 	if len(os.Args) < 2 {
-		fmt.Fprintln(os.Stderr, "usage: fixturegen comet|wasmproof|beacon|synthetic|vectors|mpt-synthetic|ethproof|lc|lc-synthetic [flags]")
+		fmt.Fprintln(os.Stderr, "usage: fixturegen comet|wasmproof|beacon|synthetic|vectors|mpt-synthetic|ethproof|lc|lc-synthetic|ethlc [flags]")
 		os.Exit(2)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
@@ -83,6 +84,8 @@ func main() {
 		err = cmdLightClient(ctx, os.Args[2:])
 	case "lc-synthetic":
 		err = cmdLightClientSynthetic(os.Args[2:])
+	case "ethlc":
+		err = cmdEthLightClient(ctx, os.Args[2:])
 	default:
 		err = fmt.Errorf("unknown subcommand %q", os.Args[1])
 	}

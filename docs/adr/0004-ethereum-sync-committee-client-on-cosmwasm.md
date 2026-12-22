@@ -17,3 +17,5 @@ Implement the consensus-specs light-client sync protocol (Gloas layout, finalize
 ## Consequences
 
 No optimistic step is needed in this direction. Fork upgrades that change SSZ generalized indices need a contract migration; the owner can add future fork versions.
+
+Measured with the implementation (Neutron v11.1.0 devnet, real Sepolia data, `benchmarks/data/devnet/eth-light-client-gas.json`): a finality update costs 355,900 gas, because committee keys are stored once and read from storage instead of being sent with each update. Learning or rotating a committee costs 1.63M to 2.46M gas, mostly the storage write of 24.6 KB of keys, once per 27-hour period.

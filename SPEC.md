@@ -322,34 +322,43 @@ The relayer and any user can build the proof. The proof binds to state at `heigh
 
 This contract follows consensus-specs `sync-protocol.md` for the Gloas fork (S4), finalized-update path only.
 
-**Instantiation** takes:
-- `genesis_validators_root`;
-- the fork schedule (`[{epoch, version}]`), owner-extendable for future epochs only;
-- a bootstrap `{header, current_sync_committee, current_sync_committee_branch}`, checked at instantiation against a trusted block root recorded in `deployments/<network>.json`.
+Light-client objects use the beacon API field names (`/eth/v1/beacon/light_client/*`), with `0x` prefixes removed and slots as decimal strings, so a relayer passes them through unchanged. Constants are Sepolia's (mainnet preset): 32 slots per epoch, 256 epochs per sync-committee period, 12 s per slot, 512 committee members.
 
-**`Update(LightClientUpdate)`** checks:
+**Instantiation** takes:
+- `owner`, `genesis_validators_root` and `genesis_time` (to know the current slot);
+- the fork schedule (`[{epoch, version}]`, epochs strictly increasing). The bootstrap MUST be in the last fork listed, whose SSZ layout (Gloas) the contract implements;
+- `trusted_block_root` (weak-subjectivity checkpoint, recorded in `deployments/<network>.json`) and a bootstrap `{header, current_sync_committee, current_sync_committee_branch}`. `hash_tree_root(header.beacon)` MUST equal `trusted_block_root`; the header's `execution_branch` and the committee's branch (generalized index 2945, against the header's state root) MUST verify.
+
+**`Update { update }`** (anyone) follows `validate_light_client_update` and `apply_light_client_update`, finalized updates only. It checks:
 - `sum(sync_committee_bits) ≥ 342`, i.e. ⌈2/3 × 512⌉ (`MIN_SYNC_COMMITTEE_PARTICIPANTS` is 1 in the spec; this contract is deliberately stricter);
-- the signature slot is greater than the attested slot, which is ≥ the finalized slot;
-- the update is for the current or next sync-committee period;
+- `current_slot ≥ signature_slot > attested slot ≥ finalized slot`, where `current_slot = (block time − genesis_time) / 12`;
+- the signature period is the store's period, or the next one when the next committee is known;
+- the update advances the finalized slot, or it teaches the next committee (`update_has_next_sync_committee` in the spec); a replay does neither and is rejected;
+- the `execution_branch` of both headers at generalized index 2856 against their body roots;
 - the `finality_branch` at generalized index 735 against the attested state root;
-- the `next_sync_committee_branch` at generalized index 2946, when present;
-- the `execution_branch` at generalized index 2856 against the finalized body root;
-- the BLS aggregate signature, computed as follows:
+- when present, the `next_sync_committee_branch` at generalized index 2946, and equality with the already known next committee when the attested period is the store's;
+- the BLS aggregate signature, by the committee of the signature period:
   - aggregate the participating public keys (`bls12_381_aggregate_g1`);
   - hash the signing root to G2 (`bls12_381_hash_to_g2`, DST `BLS_SIG_BLS12381G2_XMD:SHA-256_SSWU_RO_POP_`);
   - check `bls12_381_pairing_equality(G1, sig, aggPk, H(m))`;
   - the domain is `DOMAIN_SYNC_COMMITTEE` with the fork version at `signature_slot − 1`.
 
-It then stores `finalized[slot] = {beacon_root, execution_block_hash}` and rotates sync committees as the spec does.
+It then applies the update as the spec does: it learns the next committee, or rotates committees when the finalized header enters the next period, and stores `finalized[slot] = {beacon_root, execution_block_hash}` for a newer finalized header. Committee public keys are stored once (24.6 KB each, current and next), not sent with every update.
 
-**`ProveExecutionHeader { slot, rlp_header }`**:
+A client that falls behind by more than one period catches up period by period with the beacon API's per-period updates (`/light_client/updates`). There is no owner override of the trusted state.
+
+**`ProveExecutionHeader { slot, rlp_header }`** (anyone):
 - requires `keccak256(rlp_header) == finalized[slot].execution_block_hash`;
-- decodes the RLP list and reads field 0 (`parentHash`, unused), field 3 (`stateRoot`), field 8 (`number`) and field 11 (`timestamp`);
-- stores `execution[number] = {state_root, timestamp}`.
+- decodes the RLP list (strict, canonical) and reads field 3 (`stateRoot`), field 8 (`number`) and field 11 (`timestamp`), each a canonical RLP integer of at most 8 bytes;
+- stores `execution[number] = {block_hash, state_root, timestamp, slot}`. Proving the same block again is a no-op; a different block at a proven number is rejected.
 
-The contract does not depend on the total field count, which changes with forks (S4).
+The contract does not depend on the total field count, which changes with forks (S4). In Gloas the finalized execution hash is the parent of the beacon block's payload bid (the last delivered payload), so a message becomes provable once its block is finalized, about two epochs after inclusion.
 
-**Queries:** `StateRoot { block_number }`, `LatestFinalized {}`, `Config {}`.
+**`AddFork { fork }`** (owner): appends a fork version for a future epoch, with the same SSZ layout. A layout change needs a new contract. Ownership transfers in two steps (`ProposeOwner`, `AcceptOwner`).
+
+**Queries:** `StateRoot { block_number }` (the inbox's query), `ExecutionBlock { block_number }`, `Finalized { slot }`, `Store {}`, `Config {}`.
+
+**Measured gas** on the Neutron v11.1.0 devnet with the recorded Sepolia data (`benchmarks/data/devnet/eth-light-client-gas.json`): a finality update 355,900; an update that learns the next committee 1,631,827; one that rotates committees 2,457,561; `ProveExecutionHeader` about 186,000; instantiation 3,136,241.
 
 ### 7.2 MPT message proof (verified on Neutron)
 
@@ -454,7 +463,7 @@ Shared vectors are generated by `tools/fixturegen` and committed; CI regenerates
 | `test-vectors/ed25519.json` | 1264 Ed25519 cases: the ZIP-215 set (196), C2SP `ed25519vectors` (768), Wycheproof (145), speccheck (12) and 143 generated edge cases (bit flips, `S + ℓ`, small-order components on `R` and `A`). Each case's expected result is CometBFT's own `VerifySignature`; 653 are valid under ZIP-215 but not under cofactorless RFC 8032. Also 18 SHA-512 cases. | Go (generator), Solidity |
 | `contracts-evm/test/fixtures/comet/devnet-*.json` | A real devnet header and commit at the height that commits to the end-to-end burn, as an adjacent and a skipping submission, checked with CometBFT's `VerifyCommitLight` / `VerifyCommitLightTrusting` before being written (`scripts/fixtures/neutron-burn-proof.sh`) | Solidity unit and end-to-end tests |
 | `contracts-evm/test/fixtures/comet/synthetic-*.json` | Synthetic commits generated with CometBFT types: N ∈ {4, 10, 25, 50, 100, 150}, a validator-set change, absent and nil votes in round 1, a forged signature, and a ZIP-215-only valid signature (`fixturegen lc-synthetic`) | Solidity |
-| `beacon/*.json` | Sepolia bootstrap and updates | Added with the Ethereum light client |
+| `contracts-cosmwasm/contracts/eth-light-client/tests/fixtures/sepolia.json` | Real Sepolia data (`fixturegen ethlc`): genesis and fork schedule, a bootstrap at the period-P checkpoint, the best updates of periods P and P+1 (a committee rotation), the latest finality update, two execution headers re-encoded to RLP and checked against their finalized hashes, and an `eth_getProof` at the latest one checked with go-ethereum's trie | Rust tests and the devnet gas run |
 
 ## 12. Requirements index
 

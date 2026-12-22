@@ -5,6 +5,7 @@ members = [
     "contracts/outbox",
     "contracts/inbox",
     "contracts/bridge-mint",
+    "contracts/eth-light-client",
 ]
 # rust-version 1.86 matches the rustc in the pinned cosmwasm/optimizer image;
 # resolver 3 picks dependency versions that support it.
@@ -22,6 +23,7 @@ cosmwasm-std    = { version = "3.0.12", features = ["cosmwasm_2_2"] }
 cosmwasm-schema = "3.0.12"
 cw-storage-plus = "3.0.1"
 cw-multi-test   = { version = "3.0.1", features = ["cosmwasm_2_2"] }
+sha2            = { version = "0.10.9", default-features = false }
 sha3            = { version = "0.10.8", default-features = false }
 thiserror       = "2.0"
 serde_json      = "1.0"
