@@ -43,6 +43,9 @@ jobs:
         run: forge test -vvv
       - name: Gas snapshot
         run: forge snapshot --check
+      - name: Indexer event ABIs (no drift)
+        working-directory: .
+        run: make abi-check
       - name: Coverage
         run: forge coverage --no-match-coverage 'test/|lib/' --report summary
       - name: Static analysis (slither)

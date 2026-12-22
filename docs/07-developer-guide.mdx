@@ -106,91 +106,105 @@ Expected: full workspace passes, clippy clean.
 
 ### Go Relayer
 
+The database tests run against a disposable local Postgres 17 (`make test-db` starts it in Docker on `127.0.0.1:55432`). Each test creates its own database and drops it afterwards. Without `TESSERA_TEST_DATABASE_URL` they are skipped locally; in CI they must run.
+
+```bash
+make test-db
+cd relayer
+TESSERA_TEST_DATABASE_URL='postgres://postgres@127.0.0.1:55432/postgres?sslmode=disable' \
+  go test -race -count=1 ./...
+
+# Optional: also check the CometBFT client against the running devnet
+TESSERA_DEVNET_NEUTRON_RPC=http://127.0.0.1:26657 go test -count=1 ./internal/chains/cosmos/
+```
+
+The indexer's event decoders are tested against real devnet transactions (`internal/indexer/testdata/neutron_txs.json`), logs packed with the contracts' own ABIs, and the cross-language message vectors in `test-vectors/messages.json`. The ABIs the indexer embeds are generated with `make abi`; `make lint` fails if they differ from the contracts.
+
+---
+
+## Running the Relayer
+
+The relayer is one binary, `tessera`, with two commands:
+
+| Command | What it does |
+|---|---|
+| `tessera migrate` | Applies the database schema with `TESSERA_DATABASE_ADMIN_URL`, then audits the privileges. `--check` reports pending migrations and audit results without changing anything. See [State & Database](./13-database.mdx). |
+| `tessera run --roles <list>` | Runs relayer roles until SIGINT or SIGTERM. |
+
+`run` reads its configuration from the environment and validates all of it before starting. Every problem is reported at once, and no value that could hold a secret (RPC or database URLs) is echoed back. The keys are listed in `.env.example`:
+
+| Variable | Meaning |
+|---|---|
+| `TESSERA_ENV` | `devnet` or `testnet`. Outside `devnet`, endpoints must use TLS (`https`, `sslmode=require`) and may not point at localhost. |
+| `TESSERA_NETWORK`, `TESSERA_DEPLOYMENTS_DIR` | Select the deployment manifest `<dir>/<network>.json` (below). |
+| `TESSERA_OPERATOR` | The operator name published in the `relayers` view. |
+| `TESSERA_HTTP_ADDR` | Listener for `/healthz`, `/readyz` and `/metrics`. Bind it to a private address. |
+| `TESSERA_POLL_INTERVAL` | Polling interval, 1s to 5m. |
+| `SEPOLIA_RPC_URL`, `NEUTRON_RPC_URL` | Chain endpoints. At startup each is checked to serve the chain ID in the manifest. |
+| `TESSERA_DATABASE_URL` | The least-privilege `tessera_relayer` connection. |
+
 ```bash
 cd relayer
-
-# All tests including race detector
-go test -race ./...
-
-# Transform layer specifically (determinism tests run 100x)
-go test -race -run TestPatriciaToIAVL ./internal/transform/...
-go test -race -run TestIAVLToPatricia ./internal/transform/...
+set -a; . ../.env; set +a
+go run ./cmd/tessera migrate            # once per schema change
+go run ./cmd/tessera run --roles indexer
 ```
 
-Expected: transform tests pass both directions, 100x determinism confirmed.
+### Roles
 
----
+| Role | Status | Responsibility |
+|---|---|---|
+| `indexer` | implemented | Copies the deployment's contract events from both chains into the database through the store API. |
+| `header-relay` | in progress | Submits Neutron headers to the Tendermint light client on Sepolia. |
+| `watcher` | in progress | Verifies every pending header's signatures off-chain and challenges a bad one. |
+| `eth-updater` | in progress | Applies sync-committee updates and proves execution headers on Neutron. |
+| `executor` | in progress | Delivers proven messages in both directions and earns their fee. |
 
-## Running the Relayer (Against Testnets)
+`run` refuses a role that is not implemented yet rather than silently skipping it.
 
-Requires `.env` populated and contracts deployed (addresses in `scripts/addresses.json`).
+### The indexer
 
-```bash
-cd relayer
+- **Sepolia** is read up to the `finalized` block, so indexed data is never reorged away. Logs are fetched in batches of 2,000 blocks. If a provider refuses the range, the batch is split.
+- **Neutron** is read up to the latest committed height (CometBFT blocks are final), with `tx_search` filtered by the deployment's contract addresses.
+- Only events whose emitting contract is in the manifest are accepted. An event of the same type from any other contract is ignored.
+- Every message's ID is recomputed from its fields, and its route is checked against the deployment's domains. A mismatch stops the batch with an error instead of storing it.
+- Each batch is written in one transaction together with the chain's cursor. A crash or restart resumes after the last committed batch, and a repeated write is a no-op.
+- `/readyz` returns 503 until both chains have synced within `3 × poll interval + 1 minute`.
+- `/metrics` exposes `tessera_indexer_height`, `tessera_indexer_head` and `tessera_indexer_errors_total` per chain.
 
-# Run Relayer A
-RELAYER_PRIVATE_KEY=<A_KEY> go run ./cmd/tessera relayer
+### Deployment manifest
 
-# Run Relayer B (separate terminal — reuses the same .env, but RELAYER_PRIVATE_KEY is overridden)
-RELAYER_PRIVATE_KEY=<B_KEY> go run ./cmd/tessera relayer
+Contract addresses are not environment variables. They come from `deployments/<network>.json`, which the deploy tooling writes:
 
-# Check bond status (currently prints a hint; use the block explorer for now)
-go run ./cmd/tessera bond status
-
-# Inspect a chain at a given block (debugging)
-go run ./cmd/tessera fetch --chain sepolia --block 0
-go run ./cmd/tessera fetch --chain neutron --block 0 --transform
+```json
+{
+  "network": "devnet",
+  "version": 2,
+  "sepolia": {
+    "chain_id": 31337,
+    "domain": "0x318e51c3…",
+    "start_block": 0,
+    "contracts": { "outbox": "0x…", "inbox": "0x…", "tendermint_light_client": "0x…",
+                   "bond_manager": "0x…", "bridge_vault": "0x…", "tusdc": "0x…" }
+  },
+  "neutron": {
+    "chain_id": "tessera-local-1",
+    "domain": "0x680d87c9…",
+    "start_height": 1,
+    "contracts": { "outbox": "neutron1…", "inbox": "neutron1…",
+                   "eth_light_client": "neutron1…", "bridge_mint": "neutron1…" }
+  }
+}
 ```
 
-To run a second relayer instance, set `RELAYER_PRIVATE_KEY` to the second key (inline as above, or via a second `.env`) and rerun.
+The relayer rejects a manifest that has:
+- unknown fields;
+- a format version other than 2;
+- a domain that is not `keccak256` of the chain's CAIP-2 ID (`eip155:<id>`, `cosmos:<id>`);
+- a zero EVM address;
+- a Neutron address that is not a 32-byte `neutron1…` contract.
 
----
-
-## Running Demo Scenarios
-
-These run as in-process simulations. For testnet runs, see `scripts/scenarios/0N-*.sh`.
-
-```bash
-# In-process simulations — no funds required
-go run ./cmd/tessera test-scenario mock   # pipeline dry run, no scenario logic
-go run ./cmd/tessera test-scenario 1      # S-1 Honest
-go run ./cmd/tessera test-scenario 2      # S-2 Lying
-go run ./cmd/tessera test-scenario 3      # S-3 Silent
-go run ./cmd/tessera test-scenario 4      # S-4 Frivolous
-```
-
-The matching shell scripts at `scripts/scenarios/01-honest.sh`, `02-lying.sh`, `03-silent.sh`, and `04-frivolous.sh` exercise the same scenarios against live Sepolia + Neutron testnets.
-
----
-
-## Adding a New Chain Plugin
-
-1. Create `relayer/plugins/<chain-name>/plugin.go`.
-2. Implement the `chain.Plugin` interface — every method is required. The single source of truth is [`relayer/internal/chain/plugin.go`](https://github.com/a-sami-rajpoot-1419/Tessera/blob/main/relayer/internal/chain/plugin.go); read it before writing any plugin code. The 13 methods are:
-
-   ```go
-   type Plugin interface {
-       ChainID() string
-       LatestBlock(ctx context.Context) (uint64, error)
-       FetchBlockFingerprint(ctx context.Context, height uint64) (Fingerprint, error)
-       FetchProof(ctx context.Context, event Event, height uint64) (Proof, error)
-       VerifyConsensus(ctx context.Context, height uint64) error
-       SubscribeEvents(ctx context.Context, fromBlock uint64) (<-chan Event, error)
-       TranslateProofTo(proof Proof, destChainID string) (Proof, error)
-       SubmitMessage(ctx context.Context, env MessageEnvelope, proof Proof) (txHash string, submissionID [32]byte, err error)
-       ExecuteMessage(ctx context.Context, submissionID [32]byte, proof Proof) (string, error)
-       SubmitChallenge(ctx context.Context, submissionID [32]byte, counterProof Proof) (string, error)
-       ClaimAbsenceSlash(ctx context.Context, submissionID [32]byte) (string, error)
-       Register(ctx context.Context, pubKeyBytes []byte) (string, error)
-       DepositBond(ctx context.Context, amount string) (string, error)
-   }
-   ```
-
-3. Wire it up in `internal/cli/root.go` (the `relayer`, `bond`, and `fetch` subcommands construct the existing `ethereum` and `tendermint` plugins from env-var config — add your plugin alongside them).
-4. Add the env-vars your plugin needs to `internal/config/config.go` and `.env.example`. There is no YAML config; everything is env-var driven.
-5. Run `go test -race ./plugins/<chain-name>/...`.
-
-The proof transformation layer (`internal/transform/`) handles both directions automatically. The plugin only needs to know how to fetch and submit in its chain's native format.
+`start_block` and `start_height` are where indexing begins: the deployment's first block.
 
 ---
 

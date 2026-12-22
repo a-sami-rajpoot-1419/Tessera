@@ -237,7 +237,7 @@ func TestCursorsMoveForwardAtomically(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, uint64(10), b)
 	var n int
-	require.NoError(t, env.super.QueryRow(ctx, "select count(*) from tessera.messages").Scan(&n))
+	require.NoError(t, env.Super.QueryRow(ctx, "select count(*) from tessera.messages").Scan(&n))
 	require.Zero(t, n)
 }
 
@@ -250,7 +250,7 @@ func TestHeartbeatUsesTheDatabaseClock(t *testing.T) {
 	require.NoError(t, s.Heartbeat(ctx, hb))
 	var roles []string
 	var seen time.Time
-	require.NoError(t, env.super.QueryRow(ctx, "select roles, last_seen_at from public.relayers where operator = 'operator-a'").Scan(&roles, &seen))
+	require.NoError(t, env.Super.QueryRow(ctx, "select roles, last_seen_at from public.relayers where operator = 'operator-a'").Scan(&roles, &seen))
 	require.Equal(t, hb.Roles, roles)
 	require.WithinDuration(t, time.Now(), seen, time.Minute)
 }
@@ -415,12 +415,12 @@ func TestNewRefusesAnOlderSchema(t *testing.T) {
 	ctx := context.Background()
 	latest, err := LatestVersion()
 	require.NoError(t, err)
-	_, err = env.super.Exec(ctx, "delete from tessera_admin.migrations where version = $1", latest)
+	_, err = env.Super.Exec(ctx, "delete from tessera_admin.migrations where version = $1", latest)
 	require.NoError(t, err)
 	_, err = New(ctx, env.open(t, "tessera_relayer"))
 	require.ErrorIs(t, err, ErrSchemaBehind)
 
-	_, err = env.super.Exec(ctx, "insert into tessera_admin.migrations (version, checksum) values ('9999_future', 'x')")
+	_, err = env.Super.Exec(ctx, "insert into tessera_admin.migrations (version, checksum) values ('9999_future', 'x')")
 	require.NoError(t, err)
 	_, err = New(ctx, env.open(t, "tessera_relayer"))
 	require.NoError(t, err, "a newer schema is accepted during a rolling deploy")

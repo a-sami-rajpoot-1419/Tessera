@@ -1,4 +1,4 @@
-.PHONY: setup build test test-db test-db-down lint audit audit-contracts wasm vectors fixtures-e2e fixtures-sepolia bench-eth-light-client devnet-image devnet-up devnet-down devnet-status
+.PHONY: abi abi-check setup build test test-db test-db-down lint audit audit-contracts wasm vectors fixtures-e2e fixtures-sepolia bench-eth-light-client devnet-image devnet-up devnet-down devnet-status
 
 # Pinned CosmWasm optimizer (rustc 1.86); see docs/research/spikes.md.
 OPTIMIZER := cosmwasm/optimizer@sha256:7e0b9229c1a4118d0c9a2af2e7f5d95a91f264c26a2ce5681c779926e74d7f85
@@ -48,8 +48,22 @@ test: test-db
 	cd relayer && TESSERA_TEST_DATABASE_URL=$(TEST_DATABASE_URL) go test -race -count=1 ./...
 	cd tools && go test -race -count=1 ./...
 
+# Event ABIs the indexer decodes, generated from the contracts so the two cannot drift.
+INDEXER_ABI_DIR := relayer/internal/indexer/abi
+INDEXER_ABI_CONTRACTS := TesseraOutbox TesseraInbox TendermintLightClient BondManager BridgeVault
+
+abi:
+	@mkdir -p $(INDEXER_ABI_DIR)
+	@for c in $(INDEXER_ABI_CONTRACTS); do \
+	  (cd contracts-evm && forge inspect $$c abi --json) | python3 scripts/events-abi.py > $(INDEXER_ABI_DIR)/$$c.json || exit 1; \
+	done
+
+abi-check: abi
+	git diff --exit-code -- $(INDEXER_ABI_DIR)
+	test -z "$$(git ls-files --others --exclude-standard -- $(INDEXER_ABI_DIR))"
+
 # Same gates as CI: any warning fails.
-lint:
+lint: abi-check
 	cd contracts-evm && forge fmt --check
 	cd contracts-evm && forge snapshot --check
 	cd contracts-cosmwasm && cargo fmt --all -- --check
