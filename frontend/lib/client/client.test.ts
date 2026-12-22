@@ -144,6 +144,19 @@ describe('relayer.env', () => {
     expect(operator?.[1]).toBe(OPERATOR_NAME.source);
   });
 
+  it('sets every variable the relayer requires, and none it does not read', () => {
+    const read = new Set([...goConfig.matchAll(/(?:req|getenv)\("([A-Z_]+)"\)/g)].map((m) => m[1]));
+    const all = relayerEnv({ roles: [...ROLES], operator: 'op', env: 'testnet', network: 'testnet', reportUrl: 'https://x' });
+    const written = new Set(
+      all
+        .split('\n')
+        .filter((l) => l !== '' && !l.startsWith('#'))
+        .map((l) => l.slice(0, l.indexOf('='))),
+    );
+    expect(read.size).toBeGreaterThan(5);
+    expect([...written].sort()).toEqual([...read].sort());
+  });
+
   it('asks for exactly the keys the chosen roles need, and fills in no secret', () => {
     const base = { operator: 'op', env: 'testnet' as const, network: 'testnet', reportUrl: 'https://network.example' };
     const watcher = relayerEnv({ ...base, roles: ['watcher'] });

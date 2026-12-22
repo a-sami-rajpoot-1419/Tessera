@@ -16,6 +16,7 @@
 #       security headers and the rate limit; the landing and console pages render.
 #
 # E2E_HOLD_SECONDS=N keeps everything running for N seconds after the checks.
+# E2E_RELAYER_IMAGE=<tag> also runs that relayer image as a third watcher and checks it.
 #
 # Sepolia -> Neutron delivery needs a real beacon chain and runs on the testnet (S5).
 #
@@ -34,6 +35,7 @@ NETWORK=devnet-e2e
 PIDS=()
 
 cleanup() {
+  [ -n "${C_NAME:-}" ] && docker rm -f "$C_NAME" >/dev/null 2>&1
   for p in "${PIDS[@]}"; do kill "$p" 2>/dev/null || true; done
   wait 2>/dev/null || true
   sql postgres "drop database if exists $DB_NAME" >/dev/null 2>&1 || true
@@ -303,6 +305,43 @@ if grep -q '"level":"error"' "$WORK/web.log"; then
   fail "website logged errors"
 fi
 pass "no website errors"
+
+# E2E_RELAYER_IMAGE=<tag>: the relayer image runs as a third, bonded watcher on the same
+# chains and index, from an env file laid out as the onboarding guide writes it. The key
+# reaches the container from this shell's environment, never from a file.
+if [ -n "${E2E_RELAYER_IMAGE:-}" ]; then
+  C_KEY=${KEYS[5]}
+  C_ADDR=$(cast wallet address "$C_KEY")
+  cast send "$BONDS" "deposit()" --value 1ether --rpc-url "$RPC" --private-key "$C_KEY" >/dev/null
+  C_ENV=$WORK/operator-c.env
+  cat >"$C_ENV" <<ENV
+TESSERA_ENV=devnet
+TESSERA_NETWORK=$NETWORK
+TESSERA_DEPLOYMENTS_DIR=./deployments
+TESSERA_OPERATOR=operator-c
+TESSERA_POLL_INTERVAL=2s
+TESSERA_HTTP_ADDR=127.0.0.1:9090
+SEPOLIA_RPC_URL=$RPC
+NEUTRON_RPC_URL=http://127.0.0.1:26657
+TESSERA_REPORT_URL=$WEB
+ENV
+  C_NAME=tessera-e2e-operator-c-$$
+  # The two in-image paths override the file, as the image's own documentation says to.
+  # shellcheck disable=SC2030,SC2031
+  (export RELAYER_EVM_PRIVATE_KEY=$C_KEY TESSERA_DATABASE_URL="postgres://tessera_relayer:$DB_PASS@$DB_HOST/$DB_NAME?sslmode=disable"
+    docker run -d --name "$C_NAME" --network host --env-file "$C_ENV" \
+      -e RELAYER_EVM_PRIVATE_KEY -e TESSERA_DATABASE_URL -e TESSERA_HTTP_ADDR=127.0.0.1:9203 \
+      -e TESSERA_DEPLOYMENTS_DIR=/etc/tessera/deployments -v "$ROOT/deployments:/etc/tessera/deployments:ro" \
+      "$E2E_RELAYER_IMAGE" run --roles watcher >/dev/null) || fail "relayer image did not start"
+  healthy() { [ "$(docker inspect -f '{{.State.Health.Status}}' "$C_NAME" 2>/dev/null)" = healthy ]; }
+  wait_for 150 "relayer container healthy" healthy
+  eq "$(curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:9203/readyz)" 200 "relayer container ready"
+  listed() { [ "$(api network/relayers | jq -r --arg a "$(lc "$C_ADDR")" '.relayers[] | select(.evmAddress == $a) | .operator')" = operator-c ]; }
+  wait_for 90 "operator C's signed report accepted" listed
+  [ "$(docker inspect -f '{{.Config.User}}' "$C_NAME")" = 10001:10001 ] || fail "relayer container runs as root"
+  docker logs "$C_NAME" 2>&1 | grep -q '"level":"ERROR"' && { docker logs "$C_NAME" 2>&1 | tail -5 >&2; fail "relayer container logged errors"; }
+  pass "relayer image: healthy, ready, non-root, signed report accepted as operator-c"
+fi
 
 # E2E_HOLD_SECONDS keeps the chains, operators and website running after the checks, to
 # look at the website against real data; cleanup runs when it ends or on Ctrl-C.
