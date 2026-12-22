@@ -24,6 +24,8 @@ export class QueryError extends Error {
   constructor(
     message: string,
     readonly code: number,
+    /** CometBFT's detail for a JSON-RPC error; `message` is only its generic class. */
+    readonly data?: string,
   ) {
     super(message);
     this.name = 'QueryError';
@@ -60,7 +62,7 @@ async function rpc<T>(url: string, method: string, params: Record<string, unknow
   } catch {
     throw new RpcUnavailableError(`neutron rpc ${method}: HTTP ${res.status}, not JSON`);
   }
-  if (body.error) throw new QueryError(`neutron rpc ${method}: ${body.error.message}`, body.error.code);
+  if (body.error) throw new QueryError(`neutron rpc ${method}: ${body.error.message}`, body.error.code, body.error.data);
   if (!res.ok || body.result === undefined) throw new RpcUnavailableError(`neutron rpc ${method}: HTTP ${res.status}`);
   return body.result;
 }
@@ -160,4 +162,89 @@ export async function smartQuery<T>(contract: string, query: unknown): Promise<T
   if (r.response.code !== 0) throw new QueryError(`contract query failed: ${r.response.log}`, r.response.code);
   const bytes = decodeSmartResponse(Buffer.from(r.response.value ?? '', 'base64'));
   return JSON.parse(new TextDecoder().decode(bytes)) as T;
+}
+
+// ── Proven queries and transactions ─────────────────────────────────────────
+
+export type AbciResponse = {
+  code: number;
+  log: string;
+  value: Uint8Array;
+  height: number;
+  proofOps: { type: string; key: Uint8Array; data: Uint8Array }[];
+};
+
+const b64 = (s: string | null | undefined) => new Uint8Array(Buffer.from(s ?? '', 'base64'));
+
+/** An abci_query at `height` (0 = latest). A non-zero code is returned, not thrown. */
+export async function abciQuery(path: string, data: Uint8Array, opts: { height?: number; prove?: boolean } = {}) {
+  const r = await withEndpoints((url, signal) =>
+    rpc<{
+      response: {
+        code: number;
+        log: string;
+        value: string | null;
+        height: string;
+        proofOps?: { ops: { type: string; key: string; data: string }[] } | null;
+      };
+    }>(
+      url,
+      'abci_query',
+      { path, data: toHex(data), height: String(opts.height ?? 0), prove: opts.prove ?? false },
+      signal,
+    ),
+  );
+  const res = r.response;
+  return {
+    code: res.code,
+    log: res.log,
+    value: b64(res.value),
+    height: Number(res.height),
+    proofOps: (res.proofOps?.ops ?? []).map((o) => ({ type: o.type, key: b64(o.key), data: b64(o.data) })),
+  } satisfies AbciResponse;
+}
+
+/** CometBFT's code for a transaction already in the node's cache: it was broadcast before. */
+const TX_IN_CACHE = 19;
+
+/** broadcast_tx_sync: the hash once the node accepted the tx into its mempool. */
+export async function broadcastTxSync(tx: Uint8Array): Promise<{ code: number; log: string; hash: string }> {
+  const r = await withEndpoints((url, signal) =>
+    rpc<{ code: number; log: string; hash: string; codespace: string }>(
+      url,
+      'broadcast_tx_sync',
+      { tx: Buffer.from(tx).toString('base64') },
+      signal,
+    ),
+  );
+  // A retry after a lost response finds the tx already there, which is success.
+  const code = r.code === TX_IN_CACHE && r.codespace === 'sdk' ? 0 : r.code;
+  return { code, log: r.log, hash: r.hash.toUpperCase() };
+}
+
+export type TxResult = {
+  height: number;
+  code: number;
+  log: string;
+  events: { type: string; attributes: { key: string; value: string }[] }[];
+};
+
+/** A committed transaction by hash, or null while it is not in a block (or not indexed yet). */
+export async function txByHash(hashHex: string): Promise<TxResult | null> {
+  try {
+    const r = await withEndpoints((url, signal) =>
+      rpc<{ height: string; tx_result: { code: number; log: string; events: TxResult['events'] } }>(
+        url,
+        'tx',
+        { hash: Buffer.from(hashHex, 'hex').toString('base64'), prove: false },
+        signal,
+      ),
+    );
+    return { height: Number(r.height), code: r.tx_result.code, log: r.tx_result.log, events: r.tx_result.events ?? [] };
+  } catch (err) {
+    // CometBFT answers an unknown hash with a JSON-RPC "Internal error" whose data is
+    // "tx (…) not found".
+    if (err instanceof QueryError && /^tx \([0-9A-F]+\) not found$/i.test(err.data ?? '')) return null;
+    throw err;
+  }
 }

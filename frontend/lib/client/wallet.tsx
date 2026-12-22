@@ -17,6 +17,7 @@ import {
   type ContractFunctionName,
   type EIP1193Provider,
   type Hash,
+  type TransactionReceipt,
 } from 'viem';
 import { revertMessage } from '@/lib/server/errors';
 import { usePublicConfig } from './config';
@@ -185,7 +186,10 @@ type WriteArgs<A extends Abi, F extends ContractFunctionName<A, 'payable' | 'non
   value?: bigint;
 };
 
-/** One contract call from the connected wallet on the deployment's Sepolia chain. */
+/**
+ * One contract call from the connected wallet on the deployment's Sepolia chain. Resolves to
+ * the successful receipt (its logs carry what the call emitted), or null after any failure.
+ */
 export function useSepoliaWrite() {
   const cfg = usePublicConfig();
   const { provider, account, chainId } = useWallet();
@@ -193,7 +197,9 @@ export function useSepoliaWrite() {
   const busy = useRef(false);
 
   const send = useCallback(
-    async <A extends Abi, F extends ContractFunctionName<A, 'payable' | 'nonpayable'>>(w: WriteArgs<A, F>) => {
+    async <A extends Abi, F extends ContractFunctionName<A, 'payable' | 'nonpayable'>>(
+      w: WriteArgs<A, F>,
+    ): Promise<TransactionReceipt | null> => {
       if (busy.current) return null;
       if (!provider || !account) {
         setState({ step: 'failed', title: 'Connect a wallet first', detail: 'Nothing was sent.' });
@@ -249,7 +255,7 @@ export function useSepoliaWrite() {
           return null;
         }
         setState({ step: 'confirmed', hash });
-        return hash;
+        return receipt;
       } catch (err) {
         setState(
           sent

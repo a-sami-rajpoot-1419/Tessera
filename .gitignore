@@ -23,7 +23,7 @@ target/
 # Build artifacts (Foundry, CosmWasm, Next.js, Go)
 contracts-evm/out/
 contracts-evm/cache/
-broadcast/
+contracts-evm/broadcast/
 artifacts/
 .next/
 dist/

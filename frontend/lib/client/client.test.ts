@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiClientError, apiGet, errorFromResponse } from './api';
-import { consolePath } from './config';
+import { appPath, consolePath } from './config';
 import { ago, countdown, duration, eth, short, units } from './format';
 import { GIVE_UP_MS, MAX_POLL_MS, MAX_RETRIES, MAX_RETRY_DELAY_MS, nextPoll, retryDelay, shouldRetry } from './live';
 import { NEEDS_BEACON, NEEDS_EVM_KEY, NEEDS_NEUTRON_KEY, OPERATOR_NAME, ROLES, relayerEnv } from './onboard';
@@ -113,6 +113,9 @@ describe('consolePath', () => {
     expect(consolePath('/network/relayers/0xabc')).toBe('/relayers/0xabc');
     expect(consolePath('/relayers/0xabc')).toBe('/relayers/0xabc');
     expect(consolePath('/networks')).toBe('/networks');
+    expect(appPath('tusdc', '/tusdc/transfers/0x1')).toBe('/transfers/0x1');
+    expect(appPath('tusdc', '/tusdc')).toBe('');
+    expect(appPath('tusdc', '/faucet/')).toBe('/faucet');
   });
 });
 

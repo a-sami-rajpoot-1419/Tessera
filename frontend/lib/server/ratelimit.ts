@@ -11,9 +11,24 @@ import { log } from './log';
 export const LIMITS = {
   read: { windowSeconds: 60, limit: 120 },
   report: { windowSeconds: 60, limit: 20 },
+  // A Neutron simulation or broadcast relayed for a visitor's burn.
+  tx: { windowSeconds: 60, limit: 20 },
+  // Building a self-delivery proof: several Sepolia reads and a proven Neutron query.
+  proof: { windowSeconds: 60, limit: 10 },
 } as const;
 
 export type LimitClass = keyof typeof LIMITS;
+
+const TX_ROUTES = new Set(['/api/v1/tusdc/neutron/simulate', '/api/v1/tusdc/neutron/broadcast']);
+const DELIVERY_ROUTE = /^\/api\/v1\/tusdc\/transfers\/[^/]+\/delivery$/;
+
+/** The limit class of a request, by method and path. */
+export function limitClass(method: string, path: string): LimitClass {
+  if (method === 'POST' && path === '/api/v1/network/reports') return 'report';
+  if (method === 'POST' && TX_ROUTES.has(path)) return 'tx';
+  if (DELIVERY_ROUTE.test(path)) return 'proof';
+  return 'read';
+}
 
 export type Verdict = { allowed: boolean; limit: number; remaining: number; resetAt: Date };
 

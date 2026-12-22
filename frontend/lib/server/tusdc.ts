@@ -1,5 +1,5 @@
 import 'server-only';
-import { isAddress } from 'viem';
+import { getAddress, isAddress } from 'viem';
 import { BridgeVaultAbi } from '@/lib/abi/BridgeVault';
 import { TUSDCAbi } from '@/lib/abi/TUSDC';
 import { query } from './db';
@@ -20,6 +20,22 @@ export const FEE_CAP_DIVISOR = 100;
 
 /** Recent executed transfers the latency figures are computed over. */
 export const LATENCY_SAMPLE = 100;
+
+// BridgeMint creates its Token Factory denom at instantiation and never changes it, so one
+// read per process is enough. A failed read is not kept.
+let denom: Promise<string> | undefined;
+
+/** The wrapped tUSDC denom on Neutron (factory/<bridge_mint>/tusdc). */
+export function wrappedDenom(): Promise<string> {
+  denom ??= deployment()
+    .then((dep) => smartQuery<{ denom: string }>(dep.neutron.contracts.bridge_mint, { config: {} }))
+    .then((c) => c.denom)
+    .catch((err) => {
+      denom = undefined;
+      throw err;
+    });
+  return denom;
+}
 
 type Latency = { src_chain: string; n: string; p50: number | null; p90: number | null; max: number | null };
 
@@ -151,7 +167,55 @@ export async function transferById(id: string) {
   } else if (m.stage === 'provable') {
     waitingFor = { kind: 'execution' };
   }
-  return { ...transferView(m), waitingFor };
+  return { ...transferView(m), waitingFor, proof: await proofOf(m) };
+}
+
+type HeaderRow = {
+  height: string;
+  submitter: string;
+  status: 'pending' | 'finalized';
+  deadline: Date;
+  submitted_tx: string;
+  submitted_block_time: Date;
+  resolved_tx: string | null;
+  resolved_block_time: Date | null;
+};
+type ExecHeaderRow = { block_number: string; proven_tx: string; proven_block_time: Date };
+
+/**
+ * What makes the transfer provable on the other chain: for Neutron → Sepolia, the Neutron
+ * header above the burn's height relayed to Sepolia (a finalized one first, else the
+ * earliest still in its challenge window; rejected or discarded ones never prove anything);
+ * for Sepolia → Neutron, the first Sepolia execution header at or above the lock's
+ * block proven to Neutron's light client. Null while there is none.
+ */
+async function proofOf(m: MessageRow) {
+  if (m.src_chain === 'neutron') {
+    const [h] = await query<HeaderRow>(
+      (db) => db`select height, submitter, status, deadline, submitted_tx, submitted_block_time, resolved_tx, resolved_block_time
+                   from public.tm_headers
+                  where height > ${m.sent_block} and status in ('pending', 'finalized')
+                  order by status = 'finalized' desc, submitted_block_time asc, height asc limit 1`,
+    );
+    return h
+      ? {
+          kind: 'neutron-header' as const,
+          height: Number(h.height),
+          submitter: h.submitter,
+          status: h.status,
+          deadline: h.deadline.toISOString(),
+          submitted: { tx: h.submitted_tx, at: h.submitted_block_time.toISOString() },
+          finalized: h.resolved_tx && h.resolved_block_time ? { tx: h.resolved_tx, at: h.resolved_block_time.toISOString() } : null,
+        }
+      : null;
+  }
+  const [x] = await query<ExecHeaderRow>(
+    (db) => db`select block_number, proven_tx, proven_block_time from public.eth_execution_headers
+                where block_number >= ${m.sent_block} order by proven_block_time asc limit 1`,
+  );
+  return x
+    ? { kind: 'sepolia-block' as const, block: Number(x.block_number), proven: { tx: x.proven_tx, at: x.proven_block_time.toISOString() } }
+    : null;
 }
 
 /** An EVM address, or a neutron bech32 address, as the index's 0x-hex form. */
@@ -168,4 +232,37 @@ export async function transfersOf(account: string, limit: number) {
   const hex = accountHex(account);
   const rows = await query<MessageRow>((db) => db`select * from public.account_transfers(${hex}, ${limit})`);
   return rows.map(transferView);
+}
+
+/**
+ * A Sepolia account's tUSDC as the bridge form needs it: balance, what BridgeVault may pull,
+ * and when the faucet next pays it, read at the latest block.
+ */
+export async function sepoliaAccount(address: string) {
+  if (!isAddress(address, { strict: false })) throw new ApiError('BAD_REQUEST', 'Give a 0x Sepolia address.');
+  const owner = getAddress(address);
+  const dep = await deployment();
+  const c = sepolia(dep);
+  const token = { address: dep.sepolia.contracts.tusdc, abi: TUSDCAbi } as const;
+  const [balance, allowance, lastClaim, claimAmount, cooldown] = await chainRead('tusdc account', () =>
+    Promise.all([
+      c.readContract({ ...token, functionName: 'balanceOf', args: [owner] }),
+      c.readContract({ ...token, functionName: 'allowance', args: [owner, dep.sepolia.contracts.bridge_vault] }),
+      c.readContract({ ...token, functionName: 'lastClaim', args: [owner] }),
+      c.readContract({ ...token, functionName: 'CLAIM_AMOUNT' }),
+      c.readContract({ ...token, functionName: 'CLAIM_COOLDOWN' }),
+    ]),
+  );
+  return {
+    source: 'sepolia',
+    address: owner,
+    balance,
+    allowance,
+    faucet: {
+      amount: claimAmount,
+      cooldownSeconds: Number(cooldown),
+      // TUSDC.claim: the first claim is always allowed, then once per cooldown.
+      nextClaimAt: lastClaim === 0n ? null : new Date(Number(lastClaim + cooldown) * 1000).toISOString(),
+    },
+  };
 }

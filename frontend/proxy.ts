@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { ConfigError, serverEnv, type ServerEnv } from '@/lib/server/env';
 import { ApiError } from '@/lib/server/errors';
 import { log } from '@/lib/server/log';
-import { clientAddress, hit, limitHeaders, type LimitClass } from '@/lib/server/ratelimit';
+import { clientAddress, hit, limitClass, limitHeaders } from '@/lib/server/ratelimit';
 
 // Runs before every request (Next.js 16 proxy, Node.js runtime):
 //   1. a request ID, passed to the route and returned to the client;
@@ -62,10 +62,6 @@ function securityHeaders(res: NextResponse, csp: string, https: boolean) {
   if (https) res.headers.set('strict-transport-security', 'max-age=63072000; includeSubDomains');
 }
 
-function limitClass(req: NextRequest): LimitClass {
-  return req.method === 'POST' && req.nextUrl.pathname === '/api/v1/network/reports' ? 'report' : 'read';
-}
-
 export async function proxy(req: NextRequest) {
   const ref = crypto.randomUUID();
   const env = envOrNull();
@@ -78,14 +74,14 @@ export async function proxy(req: NextRequest) {
   if (path.startsWith('/api/')) {
     let verdict = null;
     if (env && path.startsWith('/api/v1/')) {
-      verdict = await hit(limitClass(req), clientAddress(req.headers, env));
+      verdict = await hit(limitClass(req.method, req.nextUrl.pathname), clientAddress(req.headers, env));
       if (verdict && !verdict.allowed) {
         const e = new ApiError('RATE_LIMITED', 'Too many requests. Wait a moment and try again.');
         const res = NextResponse.json(e.body(ref), { status: e.status, headers: limitHeaders(verdict) });
         res.headers.set('x-request-id', ref);
         res.headers.set('cache-control', 'no-store');
         securityHeaders(res, API_CSP, https);
-        log.info('rate limited', { ref, path, cls: limitClass(req) });
+        log.info('rate limited', { ref, path, cls: limitClass(req.method, path) });
         return res;
       }
     }

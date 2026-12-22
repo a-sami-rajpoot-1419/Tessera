@@ -9,7 +9,9 @@ import type {
   relayerList,
   slashList,
 } from '@/lib/server/network';
-import type { tusdcOverview } from '@/lib/server/tusdc';
+import type { deliveryFor } from '@/lib/server/deliver';
+import type { burnStatus, neutronAccount, simulateBurn } from '@/lib/server/neutron-tx';
+import type { sepoliaAccount, transferById, transfersOf, tusdcOverview } from '@/lib/server/tusdc';
 
 type Out<F extends (...a: never[]) => unknown> = Json<Awaited<ReturnType<F>>>;
 
@@ -24,3 +26,11 @@ export type TusdcOverview = Out<typeof tusdcOverview>;
 export type RelayersResponse = { relayers: RelayerSummary[] };
 export type HeadersResponse = { headers: Header[] };
 export type SlashesResponse = { source: string; slashes: Slash[] };
+export type TransferDetail = Out<typeof transferById>;
+export type TransferSummary = Out<typeof transfersOf>[number];
+export type TransfersResponse = { transfers: TransferSummary[] };
+export type Delivery = Out<typeof deliveryFor>;
+export type NeutronAccount = Out<typeof neutronAccount>;
+export type BurnSimulation = Out<typeof simulateBurn>;
+export type BurnStatus = Out<typeof burnStatus>;
+export type SepoliaAccount = Out<typeof sepoliaAccount>;

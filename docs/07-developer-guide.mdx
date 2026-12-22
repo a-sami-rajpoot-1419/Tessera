@@ -209,8 +209,9 @@ make e2e                                                                        
 - **E2:** a Neutron → Sepolia transfer is relayed, finalized after the window and executed; the recipient and the executor's fee are paid.
 - **E3:** a forged header is challenged and rejected; the adversary's bond is slashed 50/50.
 - **E8:** operator A is killed after relaying a header and restarted; the message is executed exactly once.
+- **E7:** with no executor running, a burn is simulated, signed and broadcast through the website's Neutron routes. The sender then delivers it on Sepolia with the `execute` call the delivery route returns, and receives the fee.
 - **eth-updater** (with `SEPOLIA_BEACON_URL` set): real Sepolia updates are applied on Neutron.
-- **API:** the website server's production build runs on the same chains and index. Every figure it serves is compared with a direct chain or index read. Operator A's signed reports must be accepted and operator B's refused, since B holds no bond. The script also checks typed errors with request references, the security headers with the CSP nonce, the rate limit, and that the landing and console pages render. `E2E_HOLD_SECONDS=N make e2e` keeps everything running for N seconds afterwards, to look at the website against real data.
+- **API:** the website server's production build runs on the same chains and index. Every figure it serves is compared with a direct chain or index read. Operator A's signed reports must be accepted and operator B's refused, since B holds no bond. The script also checks typed errors with request references, the security headers with the CSP nonce, the rate limit, and that the landing, console and tUSDC pages render. `E2E_HOLD_SECONDS=N make e2e` keeps everything running for N seconds afterwards, to look at the website against real data.
 
 Sepolia → Neutron delivery needs a real beacon chain (spike S5), so on the devnet `bridge-mint` takes the `user1` key as its inbox to mint test tokens; that direction runs end to end on the testnet.
 
@@ -272,7 +273,7 @@ The website's server code lives in `frontend/lib/server` and `frontend/app/api/v
 - **`proxy.ts`** (Next.js 16) runs before every request. It:
   - assigns the request ID;
   - serves the console and the tUSDC app on their own hosts (`TESSERA_NETWORK_HOST`, `TESSERA_TUSDC_HOST`), with `/network` and `/tusdc` as a fallback on any host;
-  - rate-limits `/api/v1` per client (120 reads and 20 reports per minute, counted in Postgres so every instance shares the count);
+  - rate-limits `/api/v1` per client, counted in Postgres so every instance shares the count (`lib/server/ratelimit.ts`): 120 reads, 20 reports, 20 Neutron simulations and broadcasts, and 10 delivery proofs per minute;
   - sets the security headers: a per-request CSP nonce for scripts, HSTS on testnet, frame denial, and COOP.
 - **ABIs:** `make abi` writes `frontend/lib/abi/*.ts` from the same contract ABIs as the relayer's; `make abi-check` fails on drift.
 
@@ -286,21 +287,28 @@ The website's server code lives in `frontend/lib/server` and `frontend/app/api/v
 | `POST /api/v1/network/reports` | Signed relayer reports (see the database doc) |
 | `GET /api/v1/tusdc/overview` | Locked vs wrapped supply, limits, latency from block times |
 | `GET /api/v1/tusdc/transfers?account=` | A wallet's transfers, by EVM or `neutron1` address |
-| `GET /api/v1/tusdc/transfers/{id}` | One transfer, its stage and what it waits for next |
+| `GET /api/v1/tusdc/transfers/{id}` | One transfer, its stage, what it waits for next, and the header or block that proves it |
+| `GET /api/v1/tusdc/transfers/{id}/delivery` | The `TesseraInbox.execute` call for a provable Neutron → Sepolia transfer, with its ICS23 proof |
+| `GET /api/v1/tusdc/sepolia/accounts/{address}` | tUSDC balance, allowance to the vault, the faucet's next claim |
+| `GET /api/v1/tusdc/neutron/accounts/{address}` | Account number and sequence, balances, gas price |
+| `POST /api/v1/tusdc/neutron/simulate` | Simulates a `bridge-mint` burn (the only transaction accepted) and returns its gas and fee |
+| `POST /api/v1/tusdc/neutron/broadcast` | Broadcasts a signed burn |
+| `GET /api/v1/tusdc/neutron/txs/{hash}` | A burn's result and its message ID |
 | `GET /api/v1/protocol/deployment` | The deployment manifest |
 | `GET /api/v1/health` | Whether the manifest, the index and both chains answer |
 
 ### The pages
 
-The landing page (`app/(site)`) separates the two apps. The network console (`app/network`) has an overview, the relayer list and one page per relayer, the headers, bonds and slashing, and the onboarding guide. Its pages are client components that read only `/api/v1`:
+The landing page (`app/(site)`) separates the two apps. The network console (`app/network`) has an overview, the relayer list and one page per relayer, the headers, bonds and slashing, and the onboarding guide. The tUSDC app (`app/tusdc`) has the bridge, a watch-only page per transfer with self-delivery, the account's transfers, and the faucet; see [tUSDC Bridge](./09-tusdc-bridge#the-app). Their pages are client components that read only `/api/v1`:
 
 - **Live reads** (`lib/client/live.ts`): each figure polls while the tab is visible. A transient failure is retried at most twice, honouring `Retry-After`, else with full-jitter backoff. While it keeps failing the poll interval doubles up to a minute, and after ten minutes it stops and offers *Try again*. The last good figures stay on screen with their age; a figure never read shows a dash, never a stand-in number.
 - **Deployment facts** (chain IDs, contract addresses, explorers, each app's host) are read by the server from the manifest and its environment per request (`lib/server/public-config.ts`), not built into the bundle. No RPC endpoint reaches the browser.
-- **Wallet transactions** (bond deposit and withdrawal) go through the visitor's own wallet, found by EIP-6963. Each is simulated through the wallet before it is signed, so a revert is explained by name without costing gas. They are never retried.
+- **Wallet transactions** (bonds, approve and lock, claim, self-delivery) go through the visitor's own wallet, found by EIP-6963. Each is simulated through the wallet before it is signed, so a revert is explained by name without costing gas. They are never retried.
+- **Neutron burns** are built in the browser (`lib/client/neutron-burn.ts`) and signed in Keplr; the server simulates and broadcasts them, so no Neutron RPC reaches the browser either.
 - **Onboarding** writes a relayer's `relayer.env` for the chosen roles, without secrets. A unit test checks its role and key rules against `relayer/internal/config`.
 
 ```bash
-cd frontend && pnpm test   # unit tests: retry and polling policy, config, manifest, report signatures, rate limit, onboarding
+cd frontend && pnpm test   # unit tests: retry and polling policy, config, manifest, report signatures, rate limit, onboarding, ICS23 proofs, burn parsing, lint rules
 ```
 
 ---

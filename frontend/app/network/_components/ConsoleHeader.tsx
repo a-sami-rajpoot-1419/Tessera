@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { appHref, consolePath, usePublicConfig } from '@/lib/client/config';
 import { cn } from '@/lib/utils';
-import { WalletButton } from './WalletButton';
+import { WalletButton } from '@/components/ui/WalletButton';
 
 export const CONSOLE_NAV = [
   { path: '', label: 'Overview' },

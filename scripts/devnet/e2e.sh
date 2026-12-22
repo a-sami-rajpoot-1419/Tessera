@@ -8,6 +8,9 @@
 #       challenged by a watcher inside the window: rejected, bond slashed 50/50.
 #   E8  The relayer is killed after relaying a header and restarted: the message is
 #       executed exactly once.
+#   E7  A visitor delivers their own transfer with no executor running: a burn through the
+#       website's API (signed as Keplr signs), then the website's execute call from the
+#       visitor's own Sepolia wallet.
 #   eth-updater (when SEPOLIA_BEACON_URL is set): real Sepolia light-client updates are
 #       applied to the Neutron eth-light-client.
 #   API  The website's server (frontend, production build) on the same chains and index:
@@ -47,6 +50,10 @@ trap cleanup EXIT
 fail() { echo "FAIL: $*" >&2; exit 1; }
 sql() { docker exec "$DB_CONTAINER" psql -U postgres -d "$1" -qAtc "$2"; }
 pass() { echo "PASS: $*" >&2; }
+# The indexer reads Sepolia up to its finalized block, and anvil's "finalized" runs 63
+# blocks (about 64 s at --block-time 1) behind its head: a Sepolia transaction reaches the
+# index about a minute after it is mined, so waits on the index allow twice that.
+INDEX_WAIT=120
 wait_for() { # seconds description command...
   local t=$1 what=$2; shift 2
   for _ in $(seq "$t"); do "$@" && return 0; sleep 1; done
@@ -207,7 +214,7 @@ pass "E8 restart mid-flight: executed exactly once (vault 700)"
 
 # The index agrees with the chains.
 indexed() { [ "$(sql "$DB_NAME" "select count(*) from public.messages where stage = 'executed'")" = 2 ]; }
-wait_for 120 "index caught up" indexed
+wait_for "$INDEX_WAIT" "index caught up" indexed
 sql "$DB_NAME" "select height, status from public.tm_headers order by height" | grep -q '|rejected' || fail "index: rejected header"
 pass "index: 2 messages executed, forged header rejected"
 
@@ -253,7 +260,13 @@ eq "$(jq -r '.transfers | length' <<<"$TR")" 1 "transfers by recipient"
 eq "$(jq -r '.transfers[0].stage' <<<"$TR")" executed "transfer stage"
 eq "$(jq -r '.transfers[0].amount' <<<"$TR")" 200000000000000000000 "transfer amount"
 ID=$(jq -r '.transfers[0].id' <<<"$TR")
-eq "$(api "tusdc/transfers/$ID" | jq -r .id)" "$ID" "transfer by id"
+TD=$(api "tusdc/transfers/$ID")
+eq "$(jq -r .id <<<"$TD")" "$ID" "transfer by id"
+eq "$(jq -r '.proof.kind + " " + .proof.status' <<<"$TD")" "neutron-header finalized" "transfer proof header"
+[ "$(jq -r .proof.finalized.tx <<<"$TD")" != null ] || fail "transfer proof header has no finalize tx"
+SA=$(api "tusdc/sepolia/accounts/0x$R1")
+eq "$(jq -r .balance <<<"$SA")" "$(bal "0x$R1")" "sepolia account balance"
+eq "$(jq -r .allowance <<<"$SA")" 0 "sepolia account allowance"
 eq "$(jq -r .ethLightClient.finalizedSlot <<<"$O")" "$(nd q wasm contract-state smart "$ETHLC" '{"store":{}}' -o json | jq -r .data.finalized.slot)" "eth-light-client slot"
 eq "$(jq -r .slashing.burnedWei <<<"$O")" "$(cast call "$BONDS" "totalBurned()(uint256)" --rpc-url "$RPC" | cut -d' ' -f1)" "slash burned"
 eq "$(jq -r .slashing.toChallengersWei <<<"$O")" "$(sql "$DB_NAME" "select sum(amount::numeric)::text from public.bond_events where kind = 'slashed'")" "slash rewards"
@@ -273,17 +286,20 @@ page() { curl -sS -w '\n%{http_code}' -H 'x-forwarded-for: 198.51.100.5' "$WEB$1
 for p in "/|Each chain checks the other." "/network|Who is keeping the bridge honest." \
   "/network/relayers|Every relayer that reports" "/network/relayers/$A_ADDR|All relayers" \
   "/network/headers|Every header, and what became of it." "/network/bonds|What a forged header costs." \
-  "/network/onboard|Run a relayer in five steps." "/tusdc|tUSDC bridge"; do
+  "/network/onboard|Run a relayer in five steps." "/tusdc|Move tUSDC between" \
+  "/tusdc/transfers|Your transfers, both directions." "/tusdc/transfers/$ID|← My transfers" \
+  "/tusdc/faucet|Test tUSDC, free."; do
   OUT=$(page "${p%%|*}")
   eq "$(tail -1 <<<"$OUT")" 200 "page ${p%%|*}"
   grep -qF "${p#*|}" <<<"$OUT" || fail "page ${p%%|*} lacks '${p#*|}'"
 done
 eq "$(page /network/relayers/0x12 | tail -1)" 404 "invalid relayer page"
+eq "$(page /tusdc/transfers/0x12 | tail -1)" 404 "invalid transfer page"
 # The browser must get the page's own scripts and styles, or nothing on it runs.
 ASSETS=$(page /network | grep -oE '/_next/static/[^"]+\.(js|css)' | sort -u)
 [ -n "$ASSETS" ] || fail "console page references no assets"
 for a in $ASSETS; do eq "$(curl -sS -o /dev/null -w '%{http_code}' "$WEB$a")" 200 "asset $a"; done
-pass "landing page and console pages render with their scripts and styles; invalid relayer address is a 404"
+pass "landing page, console and tUSDC pages render with their scripts and styles; invalid relayer and transfer IDs are a 404"
 
 # API: typed errors, headers and the rate limit.
 H=$(mktemp -p "$WORK")
@@ -300,6 +316,39 @@ CODES=$(for _ in $(seq 125); do curl -sS -o /dev/null -w '%{http_code}\n' -H 'x-
 grep -q ' 429$' <<<"$CODES" || fail "rate limit never applied: $CODES"
 eq "$(api protocol/deployment >/dev/null; curl -sS -o /dev/null -w '%{http_code}' -H 'x-forwarded-for: 198.51.100.4' "$WEB/api/v1/protocol/deployment")" 200 "other clients unaffected"
 pass "API errors are typed with a request ref; CSP with nonce; rate limit 429 after 120/min per client"
+# E7: a visitor delivers their own transfer, with no executor running. Operator A restarts
+# without its executor; the burn goes through the website's API, signed as Keplr signs; once
+# its header is finalized, the website's execute call is sent from the visitor's own
+# Sepolia wallet, and the visitor is paid the executor fee.
+kill "$PID_A"
+wait "$PID_A" 2>/dev/null || true
+ROLES_A=${ROLES_A/,executor/}
+start_a
+wait_for 60 "operator A ready without its executor" curl -sf 127.0.0.1:9201/readyz -o /dev/null
+R3=$(printf 'e2e-recipient-3-%s' "$$" | sha256sum | cut -c1-40)
+USER_ADDR=$(cast wallet address "$USER_KEY")
+USER_BEFORE=$(bal "$USER_ADDR")
+ID3=$(cd "$ROOT/frontend" && E2E_MNEMONIC=$(docker exec "$NODE" cat /devnet/node0/user1.key.json | jq -r .mnemonic) \
+  node scripts/e2e-burn.ts "$WEB" 198.51.100.7 "0x$R3" 50000000000000000000 500000000000000000) || fail "E7 burn through the website"
+api7() { curl -sS -H 'x-forwarded-for: 198.51.100.8' "$WEB/api/v1/$1"; }
+e7_indexed() { api7 "tusdc/transfers/$ID3" | jq -e '.direction == "neutron-to-sepolia"' >/dev/null; }
+wait_for 60 "E7 burn indexed" e7_indexed
+e7_provable() { [ "$(api7 "tusdc/transfers/$ID3" | jq -r .stage)" = provable ]; }
+wait_for 240 "E7 header finalized" e7_provable
+DEL=$(api7 "tusdc/transfers/$ID3/delivery")
+eq "$(jq -r .status <<<"$DEL")" ready "E7 delivery status"
+eq "$(lc "$(jq -r .to <<<"$DEL")")" "$(lc "$(c .sepolia.contracts.inbox)")" "E7 delivery target"
+# The wallet's simulation: the call must succeed before it is sent.
+cast call "$(jq -r .to <<<"$DEL")" "$(jq -r .data <<<"$DEL")" --from "$USER_ADDR" --rpc-url "$RPC" >/dev/null || fail "E7 delivery call does not simulate"
+cast send "$(jq -r .to <<<"$DEL")" "$(jq -r .data <<<"$DEL")" --rpc-url "$RPC" --private-key "$USER_KEY" >/dev/null || fail "E7 delivery transaction"
+[ "$(bal "0x$R3")" = 49500000000000000000 ] || fail "E7 recipient balance"
+[ "$(echo "$(bal "$USER_ADDR") - $USER_BEFORE" | bc)" = 500000000000000000 ] || fail "E7 executor fee to the visitor"
+[ "$(bal "$VAULT")" = 650000000000000000000 ] || fail "E7 vault balance"
+executed_by_user() { [ "$(lc "$(api7 "tusdc/transfers/$ID3" | jq -r .executed.executor)")" = "$(lc "$USER_ADDR")" ]; }
+wait_for "$INDEX_WAIT" "E7 execution indexed with the visitor as executor" executed_by_user
+eq "$(api7 "tusdc/transfers/$ID3/delivery" | jq -r .status)" executed "E7 delivery after execution"
+pass "E7 self-delivery: burn via the website API, header finalized, execute from the visitor's wallet; recipient 49.5, visitor fee 0.5, vault 650"
+
 if grep -q '"level":"error"' "$WORK/web.log"; then
   grep '"level":"error"' "$WORK/web.log" | head -5 >&2
   fail "website logged errors"
