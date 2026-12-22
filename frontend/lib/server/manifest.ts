@@ -11,12 +11,14 @@ import { z } from 'zod';
 export const FORMAT_VERSION = 2;
 export const NEUTRON_PREFIX = 'neutron';
 const NETWORK_NAME = /^[a-z0-9][a-z0-9-]{0,31}$/;
+// BIP-173's limit on a bech32 string. A 32-byte neutron contract address is 66 characters.
+const BECH32_MAX_LENGTH = 90;
 
 export const domainOf = (caip2: string): Hex => keccak256(toBytes(caip2));
 
 /** Decodes a neutron1… address to its bytes: 20 for accounts, 32 for contracts. */
 export function neutronBytes(addr: string): Uint8Array {
-  const { prefix, data } = fromBech32(addr);
+  const { prefix, data } = fromBech32(addr, BECH32_MAX_LENGTH);
   if (prefix !== NEUTRON_PREFIX) throw new Error(`prefix is ${prefix}, expected ${NEUTRON_PREFIX}`);
   if (data.length !== 20 && data.length !== 32) throw new Error(`is ${data.length} bytes, expected 20 or 32`);
   return data;

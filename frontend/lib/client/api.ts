@@ -84,3 +84,27 @@ export async function apiGet<T>(path: string, signal?: AbortSignal): Promise<T> 
     throw new ApiClientError('BAD_RESPONSE', 'The server sent an unreadable answer.', true, res.status);
   }
 }
+
+/** POSTs a JSON body; failures become ApiClientError as for apiGet. Never retried here. */
+export async function apiPost<T>(path: string, body: unknown): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(path, {
+      method: 'POST',
+      headers: { accept: 'application/json', 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    });
+  } catch (err) {
+    if ((err as Error)?.name === 'TimeoutError') {
+      throw new ApiClientError('TIMEOUT', 'The server took too long to answer.', true);
+    }
+    throw new ApiClientError('NETWORK', 'Could not reach the server. Check your connection.', true);
+  }
+  if (!res.ok) throw await errorFromResponse(res);
+  try {
+    return (await res.json()) as T;
+  } catch {
+    throw new ApiClientError('BAD_RESPONSE', 'The server sent an unreadable answer.', true, res.status);
+  }
+}

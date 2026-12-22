@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"encoding/hex"
 	"testing"
 	"time"
 
@@ -172,6 +173,15 @@ func TestAccountTransfersMatchThePublicView(t *testing.T) {
 	require.NoError(t, web.QueryRow(ctx, `select (select array_agg(t order by t.id) from public.account_transfers($1, 10) t)
 		= (select array_agg(v order by v.id) from public.messages v where v.sender = $1)`, sender).Scan(&same))
 	require.True(t, same)
+
+	// The payload is published, so a visitor can rebuild the message and execute it.
+	var payload string
+	require.NoError(t, web.QueryRow(ctx, "select payload from public.account_transfers($1, 10) where id = $2",
+		sender, "0x"+hexOf(h(2))).Scan(&payload))
+	var stored []byte
+	require.NoError(t, env.Super.QueryRow(ctx, "select payload from tessera.messages where id = decode($1, 'hex')", hexOf(h(2))).Scan(&stored))
+	require.NotEmpty(t, stored)
+	require.Equal(t, "0x"+hex.EncodeToString(stored), payload)
 
 	recipient := "0x" + hexOf(h(0x66))
 	require.NoError(t, web.QueryRow(ctx, "select count(*) from public.account_transfers($1, 10)", recipient).Scan(new(int)))

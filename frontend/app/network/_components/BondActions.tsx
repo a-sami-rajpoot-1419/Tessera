@@ -7,7 +7,7 @@ import { eth } from '@/lib/client/format';
 import { BondManagerAbi } from '@/lib/abi/BondManager';
 import { useSepoliaWrite } from '@/lib/client/wallet';
 import { parseEthInput } from './amount';
-import { TxStatus } from './TxStatus';
+import { TxStatus } from '@/components/ui/TxStatus';
 
 type Bond = { availableWei: string; withdrawingWei: string; withdrawableAt: string | null };
 

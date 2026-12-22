@@ -42,7 +42,11 @@ export async function publicConfig(): Promise<PublicConfig> {
         tusdc: dep.sepolia.contracts.tusdc,
       },
     },
-    neutron: { chainId: dep.neutron.chain_id, explorer: NEUTRON_EXPLORERS[dep.neutron.chain_id] ?? null },
+    neutron: {
+      chainId: dep.neutron.chain_id,
+      explorer: NEUTRON_EXPLORERS[dep.neutron.chain_id] ?? null,
+      contracts: { bridgeMint: dep.neutron.contracts.bridge_mint },
+    },
     links: linkPrefixes(host, env.hosts, scheme),
     source: `deployments/${dep.network}.json`,
   };

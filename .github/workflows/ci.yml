@@ -19,7 +19,7 @@ env:
   FOUNDRY_VERSION: v1.8.1
   RUST_TOOLCHAIN: 1.100.1
   GO_VERSION: 1.27.5
-  NODE_VERSION: 24
+  NODE_VERSION: 26
 
 jobs:
   contracts-evm:

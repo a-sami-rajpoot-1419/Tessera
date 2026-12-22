@@ -84,4 +84,9 @@ describe('neutronBytes', () => {
     expect(() => neutronBytes(toBech32('neutron', new Uint8Array(16)))).toThrow(/16 bytes/);
     expect(() => neutronBytes('neutron1notbech32')).toThrow();
   });
+
+  it('refuses a string longer than bech32 allows', () => {
+    expect(neutronBytes(toBech32('neutron', new Uint8Array(32).fill(7)))).toHaveLength(32);
+    expect(() => neutronBytes(toBech32('neutron', new Uint8Array(64), 200))).toThrow(/length|limit/i);
+  });
 });

@@ -15,7 +15,7 @@ import { useSepoliaWrite, useWallet } from '@/lib/client/wallet';
 import { BondManagerAbi } from '@/lib/abi/BondManager';
 import { cn } from '@/lib/utils';
 import { parseEthInput } from './amount';
-import { TxStatus } from './TxStatus';
+import { TxStatus } from '@/components/ui/TxStatus';
 import { useWalletBalance } from './useWalletBalance';
 
 const card = 'rounded-xl border border-stone-800 bg-stone-900 p-7 scroll-mt-6';

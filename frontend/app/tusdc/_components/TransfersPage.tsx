@@ -1,0 +1,158 @@
+'use client';
+
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useId, useState } from 'react';
+import { isAddress } from 'viem';
+import { LiveError } from '@/components/ui/LiveNote';
+import { Eyebrow } from '@/components/ui/Section';
+import { useNow } from '@/components/ui/use-now';
+import { appHref, usePublicConfig } from '@/lib/client/config';
+import { ago, short, units } from '@/lib/client/format';
+import { useNeutronWallet } from '@/lib/client/keplr';
+import { useLive } from '@/lib/client/live';
+import type { TransfersResponse, TransferSummary, TusdcOverview } from '@/lib/client/types';
+import { useWallet } from '@/lib/client/wallet';
+
+const TRANSFER_ID = /^0x[0-9a-fA-F]{64}$/;
+const NEUTRON_ADDRESS = /^neutron1[02-9ac-hj-np-z]{38,58}$/;
+
+const STAGE: Record<string, { label: string; cls: string }> = {
+  sent: { label: '◷ IN FLIGHT', cls: 'text-amber-400' },
+  provable: { label: '◷ PROVABLE', cls: 'text-amber-400' },
+  executed: { label: '✓ EXECUTED', cls: 'text-emerald-400' },
+};
+
+/** Transfers of one account, polled while the page is open. */
+function useAccountTransfers(account: string | null) {
+  return useLive<TransfersResponse>(account ? `/api/v1/tusdc/transfers?account=${encodeURIComponent(account)}&limit=50` : null, 10_000);
+}
+
+export function TransfersPage({ watch }: { watch: string | null }) {
+  const cfg = usePublicConfig();
+  const router = useRouter();
+  const now = useNow(5_000);
+  const evm = useWallet();
+  const keplr = useNeutronWallet();
+  const ov = useLive<TusdcOverview>('/api/v1/tusdc/overview', 0);
+  const watched = watch && (isAddress(watch, { strict: false }) || NEUTRON_ADDRESS.test(watch)) ? watch : null;
+  const a = useAccountTransfers(watched ?? evm.account);
+  const b = useAccountTransfers(watched ? null : keplr.address);
+  const [lookup, setLookup] = useState('');
+  const [lookupError, setLookupError] = useState<string | null>(null);
+  const inputId = useId();
+  const decimals = ov.data?.token.decimals ?? null;
+
+  const byId = new Map<string, TransferSummary>();
+  for (const t of [...(a.data?.transfers ?? []), ...(b.data?.transfers ?? [])]) byId.set(t.id, t);
+  const rows = [...byId.values()].sort((x, y) => Date.parse(y.sent.at) - Date.parse(x.sent.at));
+  const accounts = watched ? [watched] : [evm.account, keplr.address].filter((x): x is NonNullable<typeof x> => Boolean(x));
+  const loading = a.loading || b.loading;
+
+  const go = () => {
+    const v = lookup.trim();
+    setLookupError(null);
+    if (TRANSFER_ID.test(v)) router.push(appHref(cfg, 'tusdc', `/transfers/${v.toLowerCase()}`));
+    else if (isAddress(v, { strict: false }) || NEUTRON_ADDRESS.test(v)) router.push(appHref(cfg, 'tusdc', `/transfers?account=${v}`));
+    else setLookupError('Enter a transfer ID (0x + 64 hex digits), a 0x address or a neutron1 address.');
+  };
+
+  return (
+    <>
+      <Eyebrow>{watched ? 'WATCH-ONLY' : 'MY TRANSFERS'}</Eyebrow>
+      <h1 className="mt-2.5 font-display text-4xl text-stone-100 sm:text-[52px]">
+        {watched ? `Transfers of ${short(watched, 10, 6)}` : 'Your transfers, both directions.'}
+      </h1>
+      <p className="mt-2.5 max-w-2xl text-stone-300">
+        Read from the index of both chains. Every transfer has its own watch-only page, which needs no wallet.
+      </p>
+
+      <form
+        className="mt-6 flex max-w-2xl flex-wrap items-end gap-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          go();
+        }}
+      >
+        <div className="min-w-0 flex-[1_1_320px]">
+          <label htmlFor={inputId} className="font-mono text-[11px] tracking-[0.15em] text-stone-400">
+            LOOK UP A TRANSFER OR AN ACCOUNT
+          </label>
+          <input
+            id={inputId}
+            value={lookup}
+            onChange={(e) => setLookup(e.target.value)}
+            spellCheck={false}
+            autoComplete="off"
+            placeholder="0x… transfer ID, 0x… or neutron1… address"
+            aria-invalid={lookupError !== null}
+            aria-describedby={lookupError ? `${inputId}-err` : undefined}
+            className="mt-1.5 min-h-11 w-full rounded-lg border border-stone-700 bg-stone-950 px-3 font-mono text-sm text-stone-200 outline-none focus-visible:border-orange-400"
+          />
+        </div>
+        <button type="submit" className="min-h-11 rounded-lg border border-stone-700 px-4 text-sm text-stone-100 hover:border-orange-400">
+          Look up
+        </button>
+        {lookupError && (
+          <p id={`${inputId}-err`} role="alert" className="w-full text-sm text-red-400">
+            {lookupError}
+          </p>
+        )}
+      </form>
+
+      <div className="mt-8 space-y-3">
+        <LiveError live={a} what="transfers" />
+        <LiveError live={b} what="Neutron transfers" />
+      </div>
+
+      {accounts.length === 0 ? (
+        <div className="mt-6 rounded-[10px] border border-dashed border-stone-700 p-6 text-center">
+          <div className="font-display text-[26px] text-stone-100">Connect a wallet, or look one up</div>
+          <p className="mt-2 text-sm text-stone-400">Connect your Sepolia wallet or Keplr above to list your transfers.</p>
+        </div>
+      ) : loading && rows.length === 0 ? (
+        <div aria-busy="true" className="skeleton mt-6 h-40 rounded-[10px]" />
+      ) : rows.length === 0 ? (
+        <div className="mt-6 rounded-[10px] border border-dashed border-stone-700 p-6 text-center">
+          <div className="font-display text-[26px] text-stone-100">No transfers yet</div>
+          <p className="mt-2 text-sm text-stone-400">
+            None indexed for {accounts.map((x) => short(x, 10, 4)).join(' or ')}.{' '}
+            <Link href={appHref(cfg, 'tusdc')}>Make the first one →</Link>
+          </p>
+        </div>
+      ) : (
+        <div className="mt-6 overflow-x-auto rounded-[10px] border border-stone-800 bg-stone-900">
+          <table className="data-table min-w-[760px]" data-source="index">
+            <thead>
+              <tr>
+                <th scope="col" className="w-[22%]">DIRECTION</th>
+                <th scope="col" className="w-[18%]">AMOUNT</th>
+                <th scope="col" className="w-[22%]">STAGE</th>
+                <th scope="col" className="w-[18%]">SENT</th>
+                <th scope="col" className="w-[20%]">TRANSFER</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((t) => {
+                const s = STAGE[t.stage] ?? { label: t.stage.toUpperCase(), cls: 'text-stone-400' };
+                return (
+                  <tr key={t.id}>
+                    <td>{t.direction === 'sepolia-to-neutron' ? 'Sepolia → Neutron' : 'Neutron → Sepolia'}</td>
+                    <td className="font-mono">{decimals === null || t.amount === null ? '—' : units(t.amount, decimals)} tUSDC</td>
+                    <td className={`font-mono text-xs ${s.cls}`}>{s.label}</td>
+                    <td title={t.sent.at}>{ago(t.sent.at, now)}</td>
+                    <td>
+                      <Link href={appHref(cfg, 'tusdc', `/transfers/${t.id}`)} className="font-mono">
+                        {short(t.id)} →
+                      </Link>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </>
+  );
+}
