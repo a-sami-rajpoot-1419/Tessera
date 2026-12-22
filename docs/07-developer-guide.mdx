@@ -60,8 +60,9 @@ forge test -vvv
 # Coverage report
 forge coverage
 
-# Gas snapshot (run after any contract change)
-forge snapshot
+# Gas snapshot (run after any contract change). Build everything first, as CI does:
+# the bytecode depends on which sources share the compiler run.
+forge build && forge snapshot
 ```
 
 Expected: 88 tests, ~91% line coverage.

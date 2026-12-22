@@ -122,7 +122,7 @@ TendermintLightClientTest:test_selfChallengeStillCostsHalfTheBond() (gas: 140179
 TendermintLightClientTest:test_skippingWithValidatorSetChangeFinalizes() (gas: 7711272)
 TendermintLightClientTest:test_syntheticSetsFinalize() (gas: 215017804)
 TendermintLightClientTest:test_unchallengedForgeryFinalizes() (gas: 878412)
-TendermintLightClientTest:test_watcherRecoversAHiddenSubmissionFromLogs() (gas: 3969138)
+TendermintLightClientTest:test_watcherRecoversAHiddenSubmissionFromLogs() (gas: 3969126)
 TendermintLightClientTest:test_withdrawalDelayIsMaxOfTwoWindowsAndOneHour() (gas: 234937)
 TendermintLightClientTest:test_zip215OnlySignatureCannotBeSlashed() (gas: 3357009)
 TesseraOutboxTest:testFuzz_commitmentAlwaysAtSlot(bytes32,bytes) (runs: 256, μ: 87337, ~: 86964)

@@ -65,7 +65,8 @@ abi-check: abi
 # Same gates as CI: any warning fails.
 lint: abi-check
 	cd contracts-evm && forge fmt --check
-	cd contracts-evm && forge snapshot --check
+	# Snapshot from a full build (as CI does): the bytecode depends on which sources share the compiler run.
+	cd contracts-evm && forge build && forge snapshot --check
 	cd contracts-cosmwasm && cargo fmt --all -- --check
 	cd contracts-cosmwasm && cargo clippy --all-targets -- -D warnings
 	cd relayer && test -z "$$(gofmt -l .)" && go vet ./... && $(STATICCHECK) ./...
