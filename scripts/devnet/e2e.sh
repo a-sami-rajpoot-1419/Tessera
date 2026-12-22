@@ -217,6 +217,12 @@ indexed() { [ "$(sql "$DB_NAME" "select count(*) from public.messages where stag
 wait_for "$INDEX_WAIT" "index caught up" indexed
 sql "$DB_NAME" "select height, status from public.tm_headers order by height" | grep -q '|rejected' || fail "index: rejected header"
 pass "index: 2 messages executed, forged header rejected"
+# The submitter finalizes its own header as soon as the window closes, from the submit
+# receipt, not once the index (which trails Sepolia's finality) lists it: E2's header is
+# finalized within a few blocks of its deadline.
+E2_WINDOW=$(sql "$DB_NAME" "select round(extract(epoch from resolved_block_time - submitted_block_time)) from public.tm_headers where status = 'finalized' order by height limit 1")
+[ "$E2_WINDOW" -le $((W + 5)) ] || fail "E2 header finalized ${E2_WINDOW}s after submission, more than ${W}s window + 5s"
+pass "E2 header finalized ${E2_WINDOW}s after submission (window ${W}s)"
 
 if [ -n "${SEPOLIA_BEACON_URL:-}" ]; then
   wait_for 120 "eth-updater applied an update" grep -q '"eth light client updated"' "$WORK/operator-a.log"
