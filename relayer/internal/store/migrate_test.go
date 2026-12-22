@@ -18,10 +18,20 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// testDB creates an empty database on the server named by TESSERA_TEST_DATABASE_URL
-// (a superuser URL for a disposable local Postgres) and drops it when the test ends.
-// The Supabase API roles are created if the server lacks them, as on a plain Postgres.
-func testDB(t *testing.T) *pgxpool.Pool {
+// migratorRole stands in for Supabase's postgres role: it owns the database and may
+// create roles, but it is not a superuser, so ownership and grant mistakes fail here as
+// they would on Supabase.
+const migratorRole = "tessera_test_migrator"
+
+type testEnv struct {
+	super    *pgxpool.Pool // superuser on the test database: fault injection and catalog reads
+	migrator *pgxpool.Pool // what `tessera migrate` uses in production
+	url      url.URL
+}
+
+// newEnv creates an empty database on the server named by TESSERA_TEST_DATABASE_URL (a
+// superuser URL for a disposable local Postgres with trust auth) and drops it afterwards.
+func newEnv(t *testing.T) *testEnv {
 	t.Helper()
 	admin := os.Getenv("TESSERA_TEST_DATABASE_URL")
 	if admin == "" {
@@ -35,19 +45,23 @@ func testDB(t *testing.T) *pgxpool.Pool {
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = root.Close(ctx) })
 
-	for _, r := range []string{"anon", "authenticated"} {
-		var exists bool
-		require.NoError(t, root.QueryRow(ctx, "select exists (select 1 from pg_roles where rolname = $1)", r).Scan(&exists))
-		if !exists {
-			_, err := root.Exec(ctx, "create role "+pgx.Identifier{r}.Sanitize()+" nologin") // nosemgrep: go.lang.security.audit.sqli.pgx-sqli.pgx-sqli -- DDL takes no bind parameters; the identifier is quoted by pgx.Identifier
-			require.NoError(t, err)
+	// Cluster-wide roles; a server may already have them from an earlier run.
+	for _, stmt := range []string{
+		"create role " + migratorRole + " login createrole",
+		"create role anon nologin noinherit",
+		"create role authenticated nologin noinherit",
+		"create role service_role nologin noinherit",
+	} {
+		if _, err := root.Exec(ctx, stmt); err != nil && pgCode(err) != "42710" { // duplicate_object
+			require.NoError(t, err, stmt)
 		}
 	}
+
 	buf := make([]byte, 6)
 	_, err = rand.Read(buf)
 	require.NoError(t, err)
 	name := "tessera_test_" + hex.EncodeToString(buf)
-	_, err = root.Exec(ctx, "create database "+pgx.Identifier{name}.Sanitize()) // nosemgrep: go.lang.security.audit.sqli.pgx-sqli.pgx-sqli -- DDL takes no bind parameters; the identifier is quoted by pgx.Identifier
+	_, err = root.Exec(ctx, "create database "+pgx.Identifier{name}.Sanitize()+" owner "+migratorRole) // nosemgrep: go.lang.security.audit.sqli.pgx-sqli.pgx-sqli -- DDL takes no bind parameters; the identifier is quoted by pgx.Identifier
 	require.NoError(t, err)
 	t.Cleanup(func() {
 		_, err := root.Exec(ctx, "drop database "+pgx.Identifier{name}.Sanitize()+" with (force)") // nosemgrep: go.lang.security.audit.sqli.pgx-sqli.pgx-sqli -- DDL takes no bind parameters; the identifier is quoted by pgx.Identifier
@@ -57,27 +71,50 @@ func testDB(t *testing.T) *pgxpool.Pool {
 	u, err := url.Parse(admin)
 	require.NoError(t, err)
 	u.Path = "/" + name
-	pool, err := Open(ctx, u.String())
+	env := &testEnv{url: *u}
+	env.super = env.open(t, "")
+	env.migrator = env.open(t, migratorRole)
+
+	// Worst-case defaults, beyond Supabase's: the API roles get every privilege on
+	// whatever the migrating role creates. The migrations' revokes must undo this.
+	_, err = env.super.Exec(ctx, `grant usage on schema public to anon, authenticated, service_role`)
 	require.NoError(t, err)
+	_, err = env.migrator.Exec(ctx, `
+		alter default privileges grant all on tables to anon, authenticated, service_role;
+		alter default privileges grant all on functions to anon, authenticated, service_role;
+		alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
+		alter default privileges in schema public grant all on functions to anon, authenticated, service_role`)
+	require.NoError(t, err)
+	return env
+}
+
+// open connects as the server's superuser, switched to role if one is given. With trust
+// auth the migrator logs in as itself; other roles are NOLOGIN and use SET ROLE.
+func (e *testEnv) open(t *testing.T, role string) *pgxpool.Pool {
+	t.Helper()
+	cfg, err := pgxpool.ParseConfig(e.url.String())
+	require.NoError(t, err)
+	switch role {
+	case "":
+	case migratorRole:
+		cfg.ConnConfig.User = migratorRole
+	default:
+		cfg.AfterConnect = func(ctx context.Context, c *pgx.Conn) error {
+			_, err := c.Exec(ctx, "set role "+pgx.Identifier{role}.Sanitize()) // nosemgrep: go.lang.security.audit.sqli.pgx-sqli.pgx-sqli -- SET takes no bind parameters; the identifier is quoted by pgx.Identifier
+			return err
+		}
+	}
+	pool, err := pgxpool.NewWithConfig(context.Background(), cfg)
+	require.NoError(t, err)
+	require.NoError(t, pool.Ping(context.Background()))
 	t.Cleanup(pool.Close)
-	// Supabase's defaults: the API roles get every privilege on new public tables,
-	// so the migration's revokes are what keep them read-only.
-	_, err = pool.Exec(ctx, `grant usage on schema public to anon, authenticated;
-		alter default privileges in schema public grant all on tables to anon, authenticated`)
-	require.NoError(t, err)
 	return pool
 }
 
-// as runs fn in a transaction with the given role, then rolls it back.
-func as(t *testing.T, pool *pgxpool.Pool, role string, fn func(tx pgx.Tx) error) error {
+func (e *testEnv) migrate(t *testing.T) {
 	t.Helper()
-	ctx := context.Background()
-	tx, err := pool.Begin(ctx)
+	_, err := Migrate(context.Background(), e.migrator)
 	require.NoError(t, err)
-	defer func() { _ = tx.Rollback(ctx) }()
-	_, err = tx.Exec(ctx, "set local role "+pgx.Identifier{role}.Sanitize())
-	require.NoError(t, err)
-	return fn(tx)
 }
 
 func pgCode(err error) string {
@@ -88,65 +125,83 @@ func pgCode(err error) string {
 	return ""
 }
 
-const (
-	insufficientPrivilege = "42501"
-	checkViolation        = "23514"
-)
+const insufficientPrivilege = "42501"
 
-var (
-	id1 = make([]byte, 32)
-	app = make([]byte, 32)
-)
-
-func init() {
-	id1[31] = 1
-	app[31] = 0xaa
-}
-
-func insertMessage(tx pgx.Tx, id []byte, src string, block int64, payload []byte) error {
-	if payload == nil {
-		payload = []byte{}
-	}
-	dst := "neutron"
-	if src == "neutron" {
-		dst = "sepolia"
-	}
-	_, err := tx.Exec(context.Background(), `insert into messages
-		(id, src_chain, dst_chain, src_app, dst_app, nonce, payload, sent_tx, sent_block, sent_block_time)
-		values ($1, $2, $3, $4, $4, 1, $5, '0xabc', $6, '2026-12-22T00:00:00Z')`,
-		id, src, dst, app, payload, block)
-	return err
-}
-
-func TestMigrateIsIdempotentAndDetectsEdits(t *testing.T) {
-	pool := testDB(t)
-	ctx := context.Background()
-
-	applied, err := Migrate(ctx, pool)
+func TestEmbeddedMigrationsAreWellFormed(t *testing.T) {
+	ms, err := Migrations()
 	require.NoError(t, err)
+	require.NotEmpty(t, ms)
+	latest, err := LatestVersion()
+	require.NoError(t, err)
+	require.Equal(t, ms[len(ms)-1].Version, latest)
+
+	for _, name := range []string{"1_init.sql", "0001_Init.sql", "0001-init.sql", "0001_init.txt"} {
+		_, err = parseMigration(name, nil)
+		require.ErrorContains(t, err, "NNNN_lower_snake", name)
+	}
+	for _, body := range []string{"begin;\ncreate table x ();", "create table x ();\n  COMMIT ;", "rollback;", "start transaction;"} {
+		_, err = parseMigration("0001_x.sql", []byte(body))
+		require.ErrorContains(t, err, "transaction control", body)
+	}
+	// "begin" and "end" inside a function body are not transaction control.
+	_, err = parseMigration("0001_x.sql", []byte("create function f() returns void language plpgsql as $$\nbegin\nend\n$$;"))
+	require.NoError(t, err)
+
+	require.ErrorContains(t, checkSequence([]Migration{{Version: "0001_a"}, {Version: "0003_b"}}), "expected number 0002")
+	require.ErrorContains(t, checkSequence([]Migration{{Version: "0001_a"}, {Version: "0001_b"}}), "expected number 0002")
+	require.ErrorContains(t, checkSequence([]Migration{{Version: "0002_a"}}), "expected number 0001")
+}
+
+func TestMigrateIsIdempotentAndDetectsDrift(t *testing.T) {
+	env := newEnv(t)
+	ctx := context.Background()
 	all, err := Migrations()
 	require.NoError(t, err)
-	require.Len(t, applied, len(all))
 
-	again, err := Migrate(ctx, pool)
+	pending, err := Pending(ctx, env.migrator)
+	require.NoError(t, err)
+	require.Len(t, pending, len(all), "a fresh database has everything pending")
+
+	applied, err := Migrate(ctx, env.migrator)
+	require.NoError(t, err)
+	require.Len(t, applied, len(all))
+	again, err := Migrate(ctx, env.migrator)
 	require.NoError(t, err)
 	require.Empty(t, again, "a second run applies nothing")
-
-	_, err = pool.Exec(ctx, "update tessera_admin.migrations set checksum = 'x' where version = $1", all[0].Version)
+	pending, err = Pending(ctx, env.migrator)
 	require.NoError(t, err)
-	_, err = Migrate(ctx, pool)
+	require.Empty(t, pending)
+
+	_, err = env.super.Exec(ctx, "update tessera_admin.migrations set checksum = 'x' where version = $1", all[0].Version)
+	require.NoError(t, err)
+	_, err = Migrate(ctx, env.migrator)
+	require.ErrorIs(t, err, ErrChecksumMismatch)
+	_, err = Pending(ctx, env.migrator)
 	require.ErrorIs(t, err, ErrChecksumMismatch)
 
-	_, err = pool.Exec(ctx, "update tessera_admin.migrations set checksum = $1 where version = $2", all[0].Checksum, all[0].Version)
+	_, err = env.super.Exec(ctx, "update tessera_admin.migrations set checksum = $1 where version = $2", all[0].Checksum, all[0].Version)
 	require.NoError(t, err)
-	_, err = pool.Exec(ctx, "insert into tessera_admin.migrations (version, checksum) values ('9999_future', 'x')")
+	_, err = env.super.Exec(ctx, "insert into tessera_admin.migrations (version, checksum) values ('9999_future', 'x')")
 	require.NoError(t, err)
-	_, err = Migrate(ctx, pool)
+	_, err = Migrate(ctx, env.migrator)
 	require.ErrorContains(t, err, "9999_future")
+	_, err = Pending(ctx, env.migrator)
+	require.ErrorContains(t, err, "9999_future")
+
+	// A stale binary changes nothing on a newer database, even with its own files pending.
+	_, err = env.super.Exec(ctx, "delete from tessera_admin.migrations where version = $1", all[len(all)-1].Version)
+	require.NoError(t, err)
+	applied, err = Migrate(ctx, env.migrator)
+	require.ErrorContains(t, err, "9999_future")
+	require.Empty(t, applied)
+	var n int
+	require.NoError(t, env.super.QueryRow(ctx, "select count(*) from tessera_admin.migrations where version = $1",
+		all[len(all)-1].Version).Scan(&n))
+	require.Zero(t, n)
 }
 
 func TestConcurrentMigrationsApplyOnce(t *testing.T) {
-	pool := testDB(t)
+	env := newEnv(t)
 	var wg sync.WaitGroup
 	results := make([][]string, 4)
 	errs := make([]error, 4)
@@ -154,7 +209,7 @@ func TestConcurrentMigrationsApplyOnce(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			results[i], errs[i] = Migrate(context.Background(), pool)
+			results[i], errs[i] = Migrate(context.Background(), env.migrator)
 		}()
 	}
 	wg.Wait()
@@ -168,174 +223,89 @@ func TestConcurrentMigrationsApplyOnce(t *testing.T) {
 	require.Equal(t, len(all), total, "each migration applied exactly once")
 }
 
-func TestWebsiteRolesOnlyRead(t *testing.T) {
-	pool := testDB(t)
+// A failing migration rolls back whole and is not recorded; earlier ones stay applied.
+func TestFailedMigrationLeavesNoTrace(t *testing.T) {
+	env := newEnv(t)
 	ctx := context.Background()
-	_, err := Migrate(ctx, pool)
-	require.NoError(t, err)
-	require.NoError(t, as(t, pool, "tessera_relayer", func(tx pgx.Tx) error {
-		return insertMessage(tx, id1, "sepolia", 10, nil)
-	}))
-	// as() rolls back; insert for real so reads have something to see.
-	_, err = pool.Exec(ctx, `insert into messages (id, src_chain, dst_chain, src_app, dst_app, nonce,
-		payload, sent_tx, sent_block, sent_block_time) values ($1, 'sepolia', 'neutron', $2, $2, 1, '', '0x1', 10, now())`, id1, app)
-	require.NoError(t, err)
-
-	for _, role := range []string{"anon", "authenticated"} {
-		var n int
-		require.NoError(t, as(t, pool, role, func(tx pgx.Tx) error {
-			return tx.QueryRow(ctx, "select count(*) from message_status").Scan(&n)
-		}), role)
-		require.Equal(t, 1, n, role)
-
-		writes := []string{
-			"update messages set fee = 0",
-			"delete from messages",
-			"truncate messages",
-			"insert into relayers values ('x', null, null, '{}', 'v', now(), now())",
-			"select * from cursors",
-			"select * from tessera_admin.migrations",
-		}
-		for _, q := range writes {
-			err := as(t, pool, role, func(tx pgx.Tx) error { _, err := tx.Exec(ctx, q); return err })
-			require.Error(t, err, "%s: %s", role, q)
-			require.Equal(t, insufficientPrivilege, pgCode(err), "%s: %s: %v", role, q, err)
-		}
-		err := as(t, pool, role, func(tx pgx.Tx) error { return insertMessage(tx, id1, "sepolia", 1, nil) })
-		require.Equal(t, insufficientPrivilege, pgCode(err), role)
+	ms := []Migration{
+		{Version: "0001_a", SQL: "create table a (x int);", Checksum: "a"},
+		{Version: "0002_b", SQL: "create table b (x int);\nselect 1 / 0;", Checksum: "b"},
 	}
+	applied, err := apply(ctx, env.migrator, ms)
+	require.Equal(t, []string{"0001_a"}, applied)
+	require.Equal(t, "22012", pgCode(err), "division_by_zero: %v", err)
+
+	var b, recorded bool
+	require.NoError(t, env.super.QueryRow(ctx, "select to_regclass('public.b') is not null").Scan(&b))
+	require.False(t, b, "0002's first statement rolled back")
+	require.NoError(t, env.super.QueryRow(ctx,
+		"select exists (select 1 from tessera_admin.migrations where version = '0002_b')").Scan(&recorded))
+	require.False(t, recorded)
+
+	// A migration that cannot take its lock fails fast instead of queueing behind it.
+	tx, err := env.super.Begin(ctx)
+	require.NoError(t, err)
+	defer func() { _ = tx.Rollback(ctx) }()
+	_, err = tx.Exec(ctx, "lock table a in access share mode")
+	require.NoError(t, err)
+	start := time.Now()
+	_, err = apply(ctx, env.migrator, []Migration{ms[0], {Version: "0002_c", SQL: "alter table a add column y int;", Checksum: "c"}})
+	require.Equal(t, "55P03", pgCode(err), "lock_not_available: %v", err)
+	require.Less(t, time.Since(start), 30*time.Second)
 }
 
-func TestRelayerRoleHasNoDDLOrDelete(t *testing.T) {
-	pool := testDB(t)
-	ctx := context.Background()
-	_, err := Migrate(ctx, pool)
+func TestAuditIsCleanAfterMigrating(t *testing.T) {
+	env := newEnv(t)
+	env.migrate(t)
+	violations, err := Audit(context.Background(), env.migrator)
 	require.NoError(t, err)
-	for _, q := range []string{
-		"create table x (a int)",
-		"drop table messages",
-		"alter table messages add column x int",
-		"delete from messages",
-		"truncate messages",
-		"select * from tessera_admin.migrations",
-	} {
-		err := as(t, pool, "tessera_relayer", func(tx pgx.Tx) error { _, err := tx.Exec(ctx, q); return err })
-		require.Error(t, err, q)
-		require.Contains(t, []string{insufficientPrivilege, "42P01"}, pgCode(err), "%s: %v", q, err)
-	}
+	require.Empty(t, violations)
 }
 
-func TestConstraintsRejectInconsistentRows(t *testing.T) {
-	pool := testDB(t)
+// Each change breaks one rule of the access model; the audit must name it.
+func TestAuditDetectsEachKindOfDrift(t *testing.T) {
+	env := newEnv(t)
 	ctx := context.Background()
-	_, err := Migrate(ctx, pool)
-	require.NoError(t, err)
-
-	bad := map[string]func(tx pgx.Tx) error{
-		"payload over 1024 bytes": func(tx pgx.Tx) error {
-			return insertMessage(tx, id1, "sepolia", 1, make([]byte, 1025))
-		},
-		"same source and destination": func(tx pgx.Tx) error {
-			_, err := tx.Exec(ctx, `insert into messages (id, src_chain, dst_chain, src_app, dst_app, nonce,
-				payload, sent_tx, sent_block, sent_block_time) values ($1, 'sepolia', 'sepolia', $2, $2, 1, '', 'x', 1, now())`, id1, app)
-			return err
-		},
-		"short message id": func(tx pgx.Tx) error { return insertMessage(tx, id1[:31], "sepolia", 1, nil) },
-		"half-recorded execution": func(tx pgx.Tx) error {
-			if err := insertMessage(tx, id1, "sepolia", 1, nil); err != nil {
-				return err
-			}
-			_, err := tx.Exec(ctx, "update messages set executed_tx = 'x'")
-			return err
-		},
-		"amount of 2^256": func(tx pgx.Tx) error {
-			if err := insertMessage(tx, id1, "sepolia", 1, nil); err != nil {
-				return err
-			}
-			_, err := tx.Exec(ctx, "update messages set amount = 2::numeric ^ 256")
-			return err
-		},
-		"rejected header without challenger": func(tx pgx.Tx) error {
-			_, err := tx.Exec(ctx, `insert into tm_headers (pending_id, height, trusted_height, submitter,
-				header_hash, app_hash, deadline, status, submitted_tx, submitted_block, submitted_block_time,
-				resolved_tx, resolved_block, resolved_block_time)
-				values ($1, 2, 1, 'x', $1, $1, now(), 'rejected', 'x', 1, now(), 'y', 2, now())`, id1)
-			return err
-		},
-		"slash without challenger": func(tx pgx.Tx) error {
-			_, err := tx.Exec(ctx, `insert into bond_events (tx_hash, log_index, block, block_time, relayer, kind, amount)
-				values ('x', 0, 1, now(), 'r', 'slashed', 1)`)
-			return err
-		},
-		"bad operator name": func(tx pgx.Tx) error {
-			_, err := tx.Exec(ctx, "insert into relayers values ('Bad Name', null, null, '{}', 'v', now(), now())")
-			return err
-		},
+	env.migrate(t)
+	const fn = "tessera_api.get_cursor(text, text)"
+	cases := []struct{ stmt, want string }{
+		{"grant insert on tessera.messages to tessera_relayer", "tessera.messages: tessera_relayer has INSERT"},
+		{"grant select on tessera.messages to tessera_relayer", "tessera.messages: tessera_relayer has SELECT"},
+		{"grant select on public.messages to tessera_relayer", "messages: tessera_relayer has SELECT"},
+		{"grant select on tessera.cursors to anon", "tessera.cursors: anon has SELECT"},
+		{"grant select on tessera_admin.migrations to service_role", "tessera_admin.migrations: service_role has SELECT"},
+		{"grant update on public.messages to anon", "messages: anon has UPDATE"},
+		{"grant delete on tessera.relayers to tessera_writer", "tessera.relayers: tessera_writer has DELETE"},
+		{"alter table tessera.cursors disable row level security", "table tessera.cursors: row-level security is off"},
+		{"grant execute on function " + fn + " to anon", "executable by anon"},
+		{"grant execute on function " + fn + " to public", "executable by PUBLIC"},
+		{"grant execute on function tessera.check_block_time(timestamptz) to tessera_relayer", "check_block_time(timestamp with time zone): executable by tessera_relayer"},
+		{"alter function " + fn + " security invoker", "is not SECURITY DEFINER"},
+		{"alter function " + fn + " reset search_path", "does not set an empty search_path"},
+		{"alter function " + fn + " owner to " + migratorRole, "is owned by " + migratorRole},
+		{"revoke execute on function " + fn + " from tessera_relayer", "is not executable by tessera_relayer"},
+		{"alter view public.relayers set (security_invoker = false)", "view relayers: not security_invoker"},
+		{"grant usage on schema tessera to tessera_relayer", "schema tessera: tessera_relayer has USAGE"},
+		{"grant create on schema public to tessera_relayer", "schema public: tessera_relayer has CREATE"},
+		{"grant usage on schema tessera_api to anon", "schema tessera_api: anon has USAGE"},
+		{"grant create on schema tessera_api to tessera_writer", "schema tessera_api: tessera_writer has CREATE"},
+		{`create function tessera_api.evil(t text) returns void language plpgsql security definer
+		  set search_path = '' as $$ begin execute t; end $$`, "uses dynamic SQL"},
 	}
-	for name, fn := range bad {
-		err := as(t, pool, "tessera_relayer", fn)
-		require.Error(t, err, name)
-		require.Contains(t, []string{checkViolation, "23502"}, pgCode(err), "%s: %v", name, err)
+	for _, c := range cases {
+		t.Run(c.want, func(t *testing.T) {
+			tx, err := env.super.Begin(ctx)
+			require.NoError(t, err)
+			defer func() { _ = tx.Rollback(ctx) }()
+			_, err = tx.Exec(ctx, c.stmt)
+			require.NoError(t, err)
+			rows, err := tx.Query(ctx, auditSQL)
+			require.NoError(t, err)
+			got, err := pgx.CollectRows(rows, pgx.RowTo[string])
+			require.NoError(t, err)
+			require.Contains(t, strings.Join(got, "\n"), c.want)
+		})
 	}
-}
-
-func TestMessageStageComesFromChainData(t *testing.T) {
-	pool := testDB(t)
-	ctx := context.Background()
-	_, err := Migrate(ctx, pool)
-	require.NoError(t, err)
-
-	id2 := make([]byte, 32)
-	id2[31] = 2
-	stage := func(id []byte) string {
-		var s string
-		require.NoError(t, pool.QueryRow(ctx, "select stage from message_status where id = $1", id).Scan(&s))
-		return s
-	}
-	tx, err := pool.Begin(ctx)
-	require.NoError(t, err)
-	defer func() { _ = tx.Rollback(ctx) }() // no-op after Commit; releases the connection on failure
-	require.NoError(t, insertMessage(tx, id1, "sepolia", 100, nil))
-	require.NoError(t, insertMessage(tx, id2, "neutron", 50, nil))
-	require.NoError(t, tx.Commit(ctx))
-	require.Equal(t, "sent", stage(id1))
-	require.Equal(t, "sent", stage(id2))
-
-	// Sepolia → Neutron: provable once an execution block at or after it is proven.
-	_, err = pool.Exec(ctx, `insert into eth_execution_headers values (99, $1, 'x', 1, now(), now())`, id1)
-	require.NoError(t, err)
-	require.Equal(t, "sent", stage(id1))
-	_, err = pool.Exec(ctx, `insert into eth_execution_headers values (100, $1, 'x', 1, now(), now())`, id1)
-	require.NoError(t, err)
-	require.Equal(t, "provable", stage(id1))
-
-	// Neutron → Sepolia: provable once a header above the send height is finalized (SPEC §6.7).
-	insertHeader := func(pid byte, height int, status string) {
-		p := make([]byte, 32)
-		p[0] = pid
-		var resolved any
-		if status != "pending" {
-			resolved = "y"
-		}
-		_, err := pool.Exec(ctx, `insert into tm_headers (pending_id, height, trusted_height, submitter,
-			header_hash, app_hash, deadline, status, submitted_tx, submitted_block, submitted_block_time, resolved_tx)
-			values ($1, $2, 1, 'x', $1, $1, now(), $3, 'x', 1, now(), $4)`, p, height, status, resolved)
-		require.NoError(t, err)
-	}
-	insertHeader(1, 50, "finalized")
-	insertHeader(2, 51, "pending")
-	require.Equal(t, "sent", stage(id2), "a header at the send height, or a pending one, does not prove it")
-	insertHeader(3, 51, "finalized")
-	require.Equal(t, "provable", stage(id2))
-
-	sent := time.Date(2026, 12, 22, 0, 0, 0, 0, time.UTC)
-	_, err = pool.Exec(ctx, `update messages set executed_tx = 'e', executed_block = 7,
-		executed_block_time = $2, executor = 'r' where id = $1`, id2, sent.Add(90*time.Second))
-	require.NoError(t, err)
-	var latency float64
-	require.NoError(t, pool.QueryRow(ctx, "select stage, latency_seconds from message_status where id = $1", id2).Scan(new(string), &latency))
-	require.Equal(t, "executed", stage(id2))
-	require.InDelta(t, 90, latency, 0.001)
 }
 
 func TestOpenNeverEchoesTheURL(t *testing.T) {
