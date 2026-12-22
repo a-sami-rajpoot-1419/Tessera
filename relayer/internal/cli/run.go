@@ -19,6 +19,7 @@ import (
 	"github.com/tessera-bridge/tessera/internal/deployments"
 	"github.com/tessera-bridge/tessera/internal/ethereum"
 	"github.com/tessera-bridge/tessera/internal/indexer"
+	"github.com/tessera-bridge/tessera/internal/report"
 	"github.com/tessera-bridge/tessera/internal/roles"
 	"github.com/tessera-bridge/tessera/internal/server"
 	"github.com/tessera-bridge/tessera/internal/store"
@@ -82,9 +83,18 @@ func run(ctx context.Context, cfg *config.Config) error {
 
 	reg := prometheus.NewRegistry()
 	reg.MustRegister(collectors.NewGoCollector(), collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}))
-	loops, err := buildRoles(startCtx, cfg, dep, st, sep, neu, reg)
+	loops, neutronAddr, err := buildRoles(startCtx, cfg, dep, st, sep, neu, reg)
 	if err != nil {
 		return err
+	}
+	var reporter *report.Sender
+	if cfg.ReportURL != "" {
+		reporter, err = report.NewSender(cfg.ReportURL, dep.Network, cfg.EVMKey,
+			report.Domain{ChainID: dep.Sepolia.ChainID, BondManager: dep.Sepolia.Contracts.BondManager})
+		if err != nil {
+			return err
+		}
+		slog.Info("signed reports enabled", "endpoint", reporter.Endpoint(), "signer", reporter.Address())
 	}
 	readyAge := 3*cfg.PollInterval + time.Minute
 
@@ -126,6 +136,9 @@ func run(ctx context.Context, cfg *config.Config) error {
 				if err := st.Heartbeat(ctx, hb); err != nil && ctx.Err() == nil {
 					slog.Error("heartbeat failed", "err", err)
 				}
+				if reporter != nil {
+					sendReport(ctx, reporter, st, cfg, roleNames, neutronAddr)
+				}
 			}
 		}
 	}()
@@ -147,6 +160,28 @@ func run(ctx context.Context, cfg *config.Config) error {
 	return nil
 }
 
+// sendReport posts one signed report. A failure is logged and not retried: the next tick
+// sends a fresh one, and the website keeps only the newest.
+func sendReport(ctx context.Context, s *report.Sender, st *store.Store, cfg *config.Config, roles []string, neutronAddr string) {
+	r := report.Report{Operator: cfg.Operator, Roles: roles, Version: Version, NeutronAddress: neutronAddr}
+	if cfg.Has(config.RoleIndexer) {
+		var err error
+		if r.SepoliaBlock, _, err = st.Cursor(ctx, store.Sepolia, indexer.Stream); err != nil {
+			slog.Warn("report skipped: sepolia cursor", "err", err)
+			return
+		}
+		if r.NeutronHeight, _, err = st.Cursor(ctx, store.Neutron, indexer.Stream); err != nil {
+			slog.Warn("report skipped: neutron cursor", "err", err)
+			return
+		}
+	}
+	rctx, cancel := context.WithTimeout(ctx, heartbeatInterval/2)
+	defer cancel()
+	if err := s.Send(rctx, r, time.Now()); err != nil && ctx.Err() == nil {
+		slog.Warn("signed report not accepted", "err", err)
+	}
+}
+
 // loop is a started role: its run loop and readiness.
 type loop struct {
 	run   func(ctx context.Context, interval time.Duration) error
@@ -156,12 +191,12 @@ type loop struct {
 // buildRoles creates the enabled roles, loading only the keys they need.
 func buildRoles(ctx context.Context, cfg *config.Config, dep *deployments.Deployment, st *store.Store,
 	sep *evm.Client, neu *cosmos.Client, reg prometheus.Registerer,
-) ([]loop, error) {
+) ([]loop, string, error) {
 	var loops []loop
 	if cfg.Has(config.RoleIndexer) {
 		ix, err := indexer.New(st, dep, sep, neu, indexer.NewMetrics(reg))
 		if err != nil {
-			return nil, err
+			return nil, "", err
 		}
 		loops = append(loops, loop{run: ix.Run, ready: ix.Ready})
 	}
@@ -169,7 +204,7 @@ func buildRoles(ctx context.Context, cfg *config.Config, dep *deployments.Deploy
 	if cfg.EVMKey != "" {
 		var err error
 		if sender, err = sep.NewSender(cfg.EVMKey); err != nil {
-			return nil, err
+			return nil, "", err
 		}
 		slog.Info("sepolia account loaded", "address", sender.Address())
 	}
@@ -177,10 +212,10 @@ func buildRoles(ctx context.Context, cfg *config.Config, dep *deployments.Deploy
 	if cfg.NeutronMnemonic != "" {
 		key, err := cosmwasm.KeyFromMnemonic(cfg.NeutronMnemonic)
 		if err != nil {
-			return nil, err
+			return nil, "", err
 		}
 		if signer, err = cosmwasm.NewSigner(neu, key); err != nil {
-			return nil, err
+			return nil, "", err
 		}
 		slog.Info("neutron account loaded", "address", signer.Address())
 	}
@@ -193,30 +228,34 @@ func buildRoles(ctx context.Context, cfg *config.Config, dep *deployments.Deploy
 	if cfg.Has(config.RoleHeaderRelay) {
 		r, err := roles.NewHeaderRelay(ctx, lc, sender, neu, st, m)
 		if err != nil {
-			return nil, err
+			return nil, "", err
 		}
 		add(r)
 	}
 	if cfg.Has(config.RoleWatcher) {
 		w, err := roles.NewWatcher(ctx, lc, sender, neu, m)
 		if err != nil {
-			return nil, err
+			return nil, "", err
 		}
 		add(w)
 	}
 	if cfg.Has(config.RoleEthUpdater) {
 		b, err := ethereum.NewBeacon(cfg.BeaconURL)
 		if err != nil {
-			return nil, err
+			return nil, "", err
 		}
 		add(roles.NewEthUpdater(dep.Neutron.Contracts.EthLightClient, neu, signer, b, sep, st, m))
 	}
 	if cfg.Has(config.RoleExecutor) {
 		e, err := roles.NewExecutor(dep, st, m, sender, neu, signer)
 		if err != nil {
-			return nil, err
+			return nil, "", err
 		}
 		add(e)
 	}
-	return loops, nil
+	neutronAddr := ""
+	if signer != nil {
+		neutronAddr = signer.Address()
+	}
+	return loops, neutronAddr, nil
 }

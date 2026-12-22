@@ -48,19 +48,22 @@ test: test-db
 	cd relayer && TESSERA_TEST_DATABASE_URL=$(TEST_DATABASE_URL) go test -race -count=1 ./...
 	cd tools && go test -race -count=1 ./...
 
-# Contract ABIs the relayer calls and decodes, generated from the contracts so the two cannot drift.
+# Contract ABIs the relayer and the website call and decode, generated from the contracts so
+# none of them can drift.
 CONTRACT_ABI_DIR := relayer/internal/contracts/abi
+FRONTEND_ABI_DIR := frontend/lib/abi
 CONTRACT_ABI_NAMES := TesseraOutbox TesseraInbox TendermintLightClient BondManager BridgeVault TUSDC
 
 abi:
-	@mkdir -p $(CONTRACT_ABI_DIR)
+	@mkdir -p $(CONTRACT_ABI_DIR) $(FRONTEND_ABI_DIR)
 	@for c in $(CONTRACT_ABI_NAMES); do \
 	  (cd contracts-evm && forge inspect $$c abi --json) | python3 scripts/abi-json.py > $(CONTRACT_ABI_DIR)/$$c.json || exit 1; \
+	  python3 scripts/abi-ts.py $$c < $(CONTRACT_ABI_DIR)/$$c.json > $(FRONTEND_ABI_DIR)/$$c.ts || exit 1; \
 	done
 
 abi-check: abi
-	git diff --exit-code -- $(CONTRACT_ABI_DIR)
-	test -z "$$(git ls-files --others --exclude-standard -- $(CONTRACT_ABI_DIR))"
+	git diff --exit-code -- $(CONTRACT_ABI_DIR) $(FRONTEND_ABI_DIR)
+	test -z "$$(git ls-files --others --exclude-standard -- $(CONTRACT_ABI_DIR) $(FRONTEND_ABI_DIR))"
 
 # Same gates as CI: any warning fails.
 lint: abi-check

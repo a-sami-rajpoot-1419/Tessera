@@ -126,6 +126,7 @@ The relayer is one binary, `tessera`, with two commands:
 | `RELAYER_EVM_PRIVATE_KEY` | Hex key that sends Sepolia transactions. Required by `header-relay`, `watcher` and `executor`. |
 | `RELAYER_NEUTRON_MNEMONIC` | BIP-39 phrase of the Neutron account (path `m/44'/118'/0'/0/0`). Required by `executor` and `eth-updater`. |
 | `SEPOLIA_BEACON_URL` | Beacon API serving the light-client endpoints. Required by `eth-updater`. |
+| `TESSERA_REPORT_URL` | Optional. The website to send signed reports of this process's roles and sync to, every 30 s, so the network console lists it. Signed with `RELAYER_EVM_PRIVATE_KEY`, which it then requires; accepted only while that address holds the minimum bond. |
 
 A role's keys are required only when that role is enabled, and are checked at startup. Keys are never logged; the startup log names the accounts they control.
 
@@ -195,6 +196,7 @@ make e2e                                                                        
 - **E3:** a forged header is challenged and rejected; the adversary's bond is slashed 50/50.
 - **E8:** operator A is killed after relaying a header and restarted; the message is executed exactly once.
 - **eth-updater** (with `SEPOLIA_BEACON_URL` set): real Sepolia updates are applied on Neutron.
+- **API:** the website server's production build runs on the same chains and index. Every figure it serves is compared with a direct chain or index read. Operator A's signed reports must be accepted and operator B's refused, since B holds no bond. The script also checks typed errors with request references, the security headers with the CSP nonce, and the rate limit.
 
 Sepolia → Neutron delivery needs a real beacon chain (spike S5), so on the devnet `bridge-mint` takes the `user1` key as its inbox to mint test tokens; that direction runs end to end on the testnet.
 
@@ -233,7 +235,7 @@ Contract addresses are not environment variables. They come from `deployments/<n
 }
 ```
 
-The relayer rejects a manifest that has:
+The relayer and the website server (`frontend/lib/server/manifest.ts`) reject a manifest that has:
 - unknown fields;
 - a format version other than 2;
 - a domain that is not `keccak256` of the chain's CAIP-2 ID (`eip155:<id>`, `cosmos:<id>`);
@@ -241,6 +243,41 @@ The relayer rejects a manifest that has:
 - a Neutron address that is not a 32-byte `neutron1…` contract.
 
 `start_block` and `start_height` are where indexing begins: the deployment's first block.
+
+## The Website Server
+
+The website's server code lives in `frontend/lib/server` and `frontend/app/api/v1`. It is the only path from the browser to the chains and the index:
+
+- **Configuration:** `frontend/lib/server/env.ts` validates its environment (see `.env.example`) by the relayer's rules, and `instrumentation.ts` stops the server at start if any value is missing or invalid.
+- **Reads:**
+  - Sepolia: viem with one transport per endpoint behind `fallback()`.
+  - Neutron: CometBFT JSON-RPC (`status`, and `abci_query` for CosmWasm smart queries), trying the endpoints in turn.
+  - The index: the `tessera_web` role, with parameterised queries only.
+- **Retries:** every read has a per-attempt timeout, a retry cap and an overall deadline (`lib/server/retry.ts`). Only transient failures are retried: network errors, timeouts, 429 and 5xx (honouring `Retry-After`), and Postgres connection or pooler errors. A contract revert or a refused query is never retried.
+- **Errors:** every route answers errors as `{"error": {"code", "message", "retryable", "retryAfter"?, "ref"}}`. `ref` is the request ID, also in the `x-request-id` header and the server log. Messages are written for visitors; internal detail stays in the log.
+- **`proxy.ts`** (Next.js 16) runs before every request. It:
+  - assigns the request ID;
+  - serves the console and the tUSDC app on their own hosts (`TESSERA_NETWORK_HOST`, `TESSERA_TUSDC_HOST`), with `/network` and `/tusdc` as a fallback on any host;
+  - rate-limits `/api/v1` per client (120 reads and 20 reports per minute, counted in Postgres so every instance shares the count);
+  - sets the security headers: a per-request CSP nonce for scripts, HSTS on testnet, frame denial, and COOP.
+- **ABIs:** `make abi` writes `frontend/lib/abi/*.ts` from the same contract ABIs as the relayer's; `make abi-check` fails on drift.
+
+| Route | Serves |
+|---|---|
+| `GET /api/v1/network/overview` | Light-client and bond parameters, header counts, relayers online, slashing totals, indexer sync against chain heads |
+| `GET /api/v1/network/relayers` | Relayers that sent a signed report, with their on-chain bond |
+| `GET /api/v1/network/relayers/{address}` | One relayer's report, bond and activity |
+| `GET /api/v1/network/headers?status=` | Tendermint headers submitted to Sepolia |
+| `POST /api/v1/network/reports` | Signed relayer reports (see the database doc) |
+| `GET /api/v1/tusdc/overview` | Locked vs wrapped supply, limits, latency from block times |
+| `GET /api/v1/tusdc/transfers?account=` | A wallet's transfers, by EVM or `neutron1` address |
+| `GET /api/v1/tusdc/transfers/{id}` | One transfer, its stage and what it waits for next |
+| `GET /api/v1/protocol/deployment` | The deployment manifest |
+| `GET /api/v1/health` | Whether the manifest, the index and both chains answer |
+
+```bash
+cd frontend && pnpm test   # unit tests: retry, config, manifest, report signatures, rate limit
+```
 
 ---
 

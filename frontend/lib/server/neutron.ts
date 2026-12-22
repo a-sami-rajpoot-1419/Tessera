@@ -1,0 +1,163 @@
+import 'server-only';
+import { ApiError } from './errors';
+import { serverEnv } from './env';
+import { log } from './log';
+import { POLICIES, RetryExhaustedError, retryAfterMs, withRetry, type Classified } from './retry';
+
+// Neutron reads over CometBFT JSON-RPC: chain status and CosmWasm smart queries
+// (abci_query on /cosmwasm.wasm.v1.Query/SmartContractState). Each attempt goes to the next
+// configured endpoint, so retries are also the fallback.
+
+/** A transport failure worth retrying elsewhere: network error, timeout, 429 or 5xx. */
+export class RpcUnavailableError extends Error {
+  constructor(
+    message: string,
+    readonly afterMs?: number,
+  ) {
+    super(message);
+    this.name = 'RpcUnavailableError';
+  }
+}
+
+/** The contract or the node refused the query. Retrying returns the same answer. */
+export class QueryError extends Error {
+  constructor(
+    message: string,
+    readonly code: number,
+  ) {
+    super(message);
+    this.name = 'QueryError';
+  }
+}
+
+const classify = (err: unknown): Classified =>
+  err instanceof RpcUnavailableError ? { retry: true, afterMs: err.afterMs } : { retry: false };
+
+// Responses are small; anything larger is not a status or a query answer.
+const MAX_RESPONSE_BYTES = 1 << 20;
+
+async function rpc<T>(url: string, method: string, params: Record<string, unknown>, signal: AbortSignal): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+      signal,
+      cache: 'no-store',
+    });
+  } catch (err) {
+    throw new RpcUnavailableError(`neutron rpc ${method}: ${(err as Error).name}`);
+  }
+  if (res.status === 429 || res.status >= 500) {
+    throw new RpcUnavailableError(`neutron rpc ${method}: HTTP ${res.status}`, retryAfterMs(res.headers.get('retry-after')));
+  }
+  const text = await res.text();
+  if (text.length > MAX_RESPONSE_BYTES) throw new QueryError(`neutron rpc ${method}: response too large`, -1);
+  let body: { result?: T; error?: { code: number; message: string; data?: string } };
+  try {
+    body = JSON.parse(text);
+  } catch {
+    throw new RpcUnavailableError(`neutron rpc ${method}: HTTP ${res.status}, not JSON`);
+  }
+  if (body.error) throw new QueryError(`neutron rpc ${method}: ${body.error.message}`, body.error.code);
+  if (!res.ok || body.result === undefined) throw new RpcUnavailableError(`neutron rpc ${method}: HTTP ${res.status}`);
+  return body.result;
+}
+
+let next = 0;
+
+/** Runs op against the endpoints in turn, with the chain retry policy. */
+async function withEndpoints<T>(op: (url: string, signal: AbortSignal) => Promise<T>): Promise<T> {
+  const urls = serverEnv().neutronRpcUrls;
+  const first = next++ % urls.length;
+  let attempt = 0;
+  try {
+    return await withRetry((signal) => op(urls[(first + attempt++) % urls.length], signal), POLICIES.chain, classify);
+  } catch (err) {
+    if (err instanceof RetryExhaustedError) {
+      log.warn('neutron rpc unavailable', { attempts: err.attempts, cause: (err.last as Error)?.message });
+      throw new ApiError('CHAIN_UNAVAILABLE', 'Neutron is not answering right now.', 15);
+    }
+    throw err;
+  }
+}
+
+export type NeutronStatus = { chainId: string; height: number; time: string; catchingUp: boolean };
+
+export async function neutronStatus(): Promise<NeutronStatus> {
+  const r = await withEndpoints((url, signal) =>
+    rpc<{
+      node_info: { network: string };
+      sync_info: { latest_block_height: string; latest_block_time: string; catching_up: boolean };
+    }>(url, 'status', {}, signal),
+  );
+  return {
+    chainId: r.node_info.network,
+    height: Number(r.sync_info.latest_block_height),
+    time: r.sync_info.latest_block_time,
+    catchingUp: r.sync_info.catching_up,
+  };
+}
+
+// ── protobuf for QuerySmartContractState{Request,Response} ──────────────────
+
+function varint(n: number): number[] {
+  const out: number[] = [];
+  while (n > 0x7f) {
+    out.push((n & 0x7f) | 0x80);
+    n >>>= 7;
+  }
+  out.push(n);
+  return out;
+}
+
+function field(tag: number, bytes: Uint8Array): number[] {
+  return [(tag << 3) | 2, ...varint(bytes.length), ...bytes];
+}
+
+/** QuerySmartContractStateRequest{address: 1, query_data: 2}. */
+export function encodeSmartQuery(contract: string, query: unknown): Uint8Array {
+  const enc = new TextEncoder();
+  return Uint8Array.from([...field(1, enc.encode(contract)), ...field(2, enc.encode(JSON.stringify(query)))]);
+}
+
+/** QuerySmartContractStateResponse{data: 1}. */
+export function decodeSmartResponse(b: Uint8Array): Uint8Array {
+  let i = 0;
+  while (i < b.length) {
+    const tag = b[i++];
+    let len = 0;
+    let shift = 0;
+    for (;;) {
+      if (i >= b.length) throw new Error('truncated protobuf');
+      const c = b[i++];
+      len |= (c & 0x7f) << shift;
+      if (c < 0x80) break;
+      shift += 7;
+      if (shift > 28) throw new Error('protobuf length too large');
+    }
+    if ((tag & 7) !== 2 || i + len > b.length) throw new Error('unexpected protobuf field');
+    if (tag >> 3 === 1) return b.subarray(i, i + len);
+    i += len;
+  }
+  throw new Error('response has no data');
+}
+
+const toHex = (b: Uint8Array) => Buffer.from(b).toString('hex');
+
+/** A CosmWasm smart query. A contract error is a QueryError. */
+export async function smartQuery<T>(contract: string, query: unknown): Promise<T> {
+  const data = toHex(encodeSmartQuery(contract, query));
+  const r = await withEndpoints((url, signal) =>
+    rpc<{ response: { code: number; log: string; value: string | null } }>(
+      url,
+      'abci_query',
+      { path: '/cosmwasm.wasm.v1.Query/SmartContractState', data, prove: false },
+      signal,
+    ),
+  );
+  if (r.response.code !== 0) throw new QueryError(`contract query failed: ${r.response.log}`, r.response.code);
+  const bytes = decodeSmartResponse(Buffer.from(r.response.value ?? '', 'base64'));
+  return JSON.parse(new TextDecoder().decode(bytes)) as T;
+}

@@ -62,6 +62,11 @@ type Config struct {
 	EVMKey          string // RELAYER_EVM_PRIVATE_KEY: hex secp256k1 key that sends Sepolia txs
 	NeutronMnemonic string // RELAYER_NEUTRON_MNEMONIC: BIP-39 phrase of the Neutron account
 	BeaconURL       string // SEPOLIA_BEACON_URL: beacon API with the light-client endpoints
+
+	// ReportURL is TESSERA_REPORT_URL: optional. When set, the relayer also sends a signed
+	// report of its roles and sync to that website's /api/v1/network/reports, signed with
+	// EVMKey (which it then requires).
+	ReportURL string
 }
 
 // Has reports whether a role is enabled.
@@ -150,7 +155,13 @@ func Load(getenv func(string) string, roles string) (*Config, error) {
 		errs = append(errs, err)
 	}
 	c.Roles = parsed
-	if c.needs(needsEVMKey) {
+	c.ReportURL = getenv("TESSERA_REPORT_URL")
+	if c.ReportURL != "" {
+		if err := checkEndpoint(c.Env, c.ReportURL, "http", "https"); err != nil {
+			errs = append(errs, fmt.Errorf("TESSERA_REPORT_URL: %w", err))
+		}
+	}
+	if c.needs(needsEVMKey) || c.ReportURL != "" {
 		c.EVMKey = req("RELAYER_EVM_PRIVATE_KEY")
 		if c.EVMKey != "" && !evmKey.MatchString(c.EVMKey) {
 			errs = append(errs, errors.New("RELAYER_EVM_PRIVATE_KEY must be 32 bytes of hex"))

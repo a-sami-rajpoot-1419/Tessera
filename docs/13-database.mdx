@@ -22,7 +22,7 @@ The normative description is [SPEC §9.4](../SPEC.md#94-off-chain-index).
 |---|---|---|---|
 | Sepolia contracts | Authoritative | Users, relayers | Relayers, website |
 | Neutron contracts | Authoritative | Users, relayers | Relayers, website |
-| Postgres index | None: derived, rebuildable | The relayer, only through `tessera_api` functions | Website (public views), relayers (`tessera_api` reads) |
+| Postgres index | None: derived, rebuildable | The relayer, only through `tessera_api` functions; the website server records signed relayer reports and rate-limit counts through `tessera_web_api` | Website server (public views), relayers (`tessera_api` reads) |
 
 ## Layout
 
@@ -31,7 +31,9 @@ flowchart LR
   relayer["Relayer<br/>role tessera_relayer"] -- "EXECUTE only" --> api["schema tessera_api<br/>SECURITY DEFINER functions<br/>owned by tessera_writer"]
   api -- "select, insert, update" --> tables["schema tessera<br/>index tables, RLS on"]
   views["schema public<br/>read-only views<br/>security_invoker"] -- "select" --> tables
-  web["Website<br/>anon, authenticated"] -- "select" --> views
+  web["Website server<br/>role tessera_web"] -- "select" --> views
+  web -- "EXECUTE only" --> webapi["schema tessera_web_api<br/>SECURITY DEFINER functions<br/>owned by tessera_writer"]
+  webapi -- "insert, update" --> tables
   admin["tessera migrate<br/>admin connection"] -- "DDL" --> tables
   admin --> api
   admin --> views
@@ -41,15 +43,17 @@ flowchart LR
 |---|---|---|
 | `tessera` | The index tables | Nobody directly over the REST API: Supabase exposes only `public`. Read by the views and written by the API functions |
 | `tessera_api` | The relayer's API: every write and the reads its roles need | `tessera_relayer` (EXECUTE) |
-| `public` | Read-only views for the website | `anon`, `authenticated`, `service_role` (SELECT) |
-| `tessera_admin` | Migration records and `seal_api` | The admin connection |
+| `tessera_web_api` | The website server's writes: `record_relayer_report`, `rate_limit_hit` | `tessera_web` (EXECUTE) |
+| `public` | Read-only views and two read functions (`account_transfers`, `relayer_activity`) | `tessera_web`; `anon`, `authenticated`, `service_role` (SELECT), except `indexer_cursors` |
+| `tessera_admin` | Migration records, `seal_api` and `seal_web_api` | The admin connection |
 
 | Role | Login | Can |
 |---|---|---|
 | Admin (Supabase `postgres`) | Yes | Run `tessera migrate`. Nothing else uses this connection |
 | `tessera_writer` | No | Select, insert and update the index tables. It owns the API functions, so it acts only through them. No delete, truncate or DDL |
 | `tessera_relayer` | Yes, enabled once by the operator | Execute `tessera_api` functions. **No privilege on any table or view.** No CREATE anywhere |
-| `anon`, `authenticated`, `service_role` | Supabase API keys | Select the public views. Cannot read `cursors` or the migration records, execute any API function, or write anything |
+| `tessera_web` | Yes, enabled once by the operator | Select the public views, including `indexer_cursors`, and execute `tessera_web_api`. Cannot execute `tessera_api`, read `rate_limits` or the migration records, or write any table directly |
+| `anon`, `authenticated`, `service_role` | Supabase API keys | Select the public views. Cannot read `cursors`, `rate_limits` or the migration records, execute any API function, or write anything |
 
 ## Tables
 
@@ -169,6 +173,7 @@ Every write goes through a function in `tessera_api`:
   2. `0002_tables`
   3. `0003_api`
   4. `0004_access`: grants, policies and views.
+  5. `0005_web`: the `tessera_web` role and `tessera_web_api`, relayer reports, rate limits, the per-account and per-relayer read functions and their indexes.
 - **How they run:** `tessera migrate` applies the pending files in order. It holds a Postgres advisory lock, so concurrent runs during a rolling deploy cannot interleave. Each file runs in its own transaction with a 10 s lock timeout and a 5 min statement timeout. A file that issues its own `BEGIN`/`COMMIT` is refused. A failing file rolls back whole and is not recorded.
 - **Immutability:** an applied file whose checksum changed fails the run. A database that has a migration the binary does not know is refused.
 - **Audit:** after applying, `tessera migrate` runs `store.Audit`, which reads the catalog and fails on any departure from the access model above. Examples: a function that is not `SECURITY DEFINER`, has a non-empty `search_path`, uses `EXECUTE`, or is executable by `PUBLIC`; a table without row-level security; a write privilege outside `tessera_writer`; a view that is not `security_invoker`. `tessera migrate --check` runs the same checks and the pending-migration check without changing anything, as a deploy gate.
@@ -193,13 +198,20 @@ Locally, `make test-db` starts that Postgres; CI runs one as a service.
 |---|---|---|
 | `TESSERA_DATABASE_ADMIN_URL` | Database owner | `tessera migrate` only |
 | `TESSERA_DATABASE_URL` | `tessera_relayer` | The relayer |
-| `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | `anon` (public by design) | The website |
+| `TESSERA_WEB_DATABASE_URL` | `tessera_web` | The website server (`frontend/lib/server`) |
 
-The relayer uses the Supabase **session pooler** (port 5432, IPv4). The migration creates `tessera_relayer` without a login. The operator enables it once, with a password stored only in the relayer's secret file:
+The relayer uses the Supabase **session pooler** (port 5432, IPv4). The website server may use the transaction pooler (port 6543): it sends no prepared statements. The migrations create both roles without a login. The operator enables each once, with a password stored only in that service's secrets:
 
 ```sql
 -- Send a SCRAM-SHA-256 verifier, not the plain password, so it never reaches server logs.
 alter role tessera_relayer with login password 'SCRAM-SHA-256$4096:...';
+alter role tessera_web with login password 'SCRAM-SHA-256$4096:...';
 ```
+
+### Signed relayer reports and the rate limit
+
+Third-party relayers keep their own index, so the console cannot read their state from this database. Instead a relayer may set `TESSERA_REPORT_URL`: every 30 seconds it posts its roles, version and indexer heights as EIP-712 typed data, signed with its bonded Sepolia key, to `POST /api/v1/network/reports`. The website server stores a report only when the signature recovers to the named address, the address holds at least `minBond` in BondManager at that moment, and the report is issued within 5 minutes before or 2 minutes after the database clock and is newer than the stored one (`record_relayer_report`, errors `TS005` and `TS006`). The EIP-712 domain names the deployment's BondManager, so a signature for one deployment does not verify on another. `test-vectors/relayer-report.json` pins the encoding for both the Go signer and the TypeScript verifier.
+
+`rate_limit_hit` counts requests in fixed windows keyed by an HMAC of the endpoint class and the client address, so no address is stored, and prunes idle windows itself. It is the one table `tessera_writer` may delete from, and the audit allows exactly that.
 
 No column holds secrets or personal data: the index holds public chain data only, so it is not encrypted at the column level. Supabase encrypts storage at rest, and connections require TLS (`sslmode=require`).

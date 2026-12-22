@@ -1,0 +1,25 @@
+{
+  "comment": "EIP-712 RelayerReport; relayer/internal/report and frontend/lib/server/report.ts must agree. Test key only.",
+  "private_key": "0x1111111111111111111111111111111111111111111111111111111111111111",
+  "domain": {
+    "chainId": 11155111,
+    "name": "Tessera Relayer Report",
+    "verifyingContract": "0x00000000000000000000000000000000000000B0",
+    "version": "1"
+  },
+  "report": {
+    "operator": "operator-a",
+    "roles": [
+      "indexer",
+      "watcher"
+    ],
+    "version": "v0.2.0",
+    "neutronAddress": "neutron1qypqxpq9qcrsszg2pvxq6rs0zqg3yyc5ma9uum",
+    "sepoliaBlock": 12382741,
+    "neutronHeight": 20692,
+    "issuedAt": 1766361600
+  },
+  "digest": "0x77757bd961f47de9d684a7b1f827737708332d09056a0be7cdfd8ada11a95881",
+  "signer": "0x19E7E376E7C213B7E7e7e46cc70A5dD086DAff2A",
+  "signature": "0x0b0c686e0013d42d8d8f005b15c0e74805da8fb7d92c8800b138edde7f20e94f6129b5bc6a8acbb06e750a28cd5c283e7e44210384344ab64b20a5980055ba451c"
+}

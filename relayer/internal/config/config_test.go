@@ -119,3 +119,24 @@ func TestRoleSecretsAreRequiredOnlyByTheRolesThatUseThem(t *testing.T) {
 	require.NotContains(t, err.Error(), "zz")
 	require.NotContains(t, err.Error(), "secret words")
 }
+
+func TestReportURLIsOptionalAndNeedsTheSigningKey(t *testing.T) {
+	c, err := Load(env(nil), "indexer")
+	require.NoError(t, err)
+	require.Empty(t, c.ReportURL)
+
+	_, err = Load(env(map[string]string{"TESSERA_REPORT_URL": "https://network.tessera.example"}), "indexer")
+	require.ErrorContains(t, err, "RELAYER_EVM_PRIVATE_KEY is not set", "reports are signed with the bonded key")
+
+	key := "0x" + strings.Repeat("ab", 32)
+	c, err = Load(env(map[string]string{"TESSERA_REPORT_URL": "https://network.tessera.example", "RELAYER_EVM_PRIVATE_KEY": key}), "indexer")
+	require.NoError(t, err)
+	require.Equal(t, key, c.EVMKey)
+
+	for _, bad := range []string{"http://network.tessera.example", "https://localhost:3000", "ftp://x.example"} {
+		_, err = Load(env(map[string]string{"TESSERA_REPORT_URL": bad, "RELAYER_EVM_PRIVATE_KEY": key}), "indexer")
+		require.ErrorContains(t, err, "TESSERA_REPORT_URL", bad)
+	}
+	_, err = Load(env(map[string]string{"TESSERA_ENV": "devnet", "TESSERA_REPORT_URL": "http://localhost:3000", "RELAYER_EVM_PRIVATE_KEY": key}), "indexer")
+	require.NoError(t, err, "a devnet may report to a local website")
+}

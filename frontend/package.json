@@ -9,10 +9,12 @@
     "start": "next start",
     "lint": "eslint . --max-warnings 0",
     "typecheck": "tsc --noEmit",
-    "check:diagrams": "node scripts/check-diagrams.mjs"
+    "check:diagrams": "node scripts/check-diagrams.mjs",
+    "test": "vitest run"
   },
   "dependencies": {
     "@cosmjs/cosmwasm-stargate": "^0.38.1",
+    "@cosmjs/encoding": "^0.39.0",
     "@cosmjs/proto-signing": "^0.39.0",
     "@cosmjs/stargate": "^0.39.0",
     "@hookform/resolvers": "^5.2.2",
@@ -30,9 +32,11 @@
     "mermaid": "^11.17.2",
     "next": "16.5.3",
     "next-mdx-remote": "^6.0.0",
+    "postgres": "^3.4.11",
     "react": "19.2.4",
     "react-dom": "19.2.4",
     "react-hook-form": "^7.75.0",
+    "server-only": "^0.0.1",
     "tailwind-merge": "^3.5.0",
     "viem": "^2.58.14",
     "wagmi": "^3.6.9",
@@ -47,7 +51,8 @@
     "eslint-config-next": "16.5.3",
     "jsdom": "^27.4.0",
     "tailwindcss": "^4",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vitest": "^4.1.12"
   },
   "pnpm": {
     "onlyBuiltDependencies": [

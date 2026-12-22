@@ -169,6 +169,8 @@ jobs:
         run: pnpm lint
       - name: Type check
         run: pnpm typecheck
+      - name: Unit tests
+        run: pnpm test
       - name: Diagrams (parse, no drift)
         run: pnpm check:diagrams
       - name: Build
