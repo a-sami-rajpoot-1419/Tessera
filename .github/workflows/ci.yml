@@ -105,6 +105,17 @@ jobs:
       fail-fast: false
       matrix:
         module: [relayer, tools]
+    # Disposable Postgres (the major version Supabase runs) for the relayer's
+    # schema and access-control tests. Bound to the runner only; trust auth is local.
+    services:
+      postgres:
+        image: postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 5s --health-retries 30
+    env:
+      TESSERA_TEST_DATABASE_URL: postgres://postgres@localhost:5432/postgres?sslmode=disable
     defaults:
       run:
         working-directory: ${{ matrix.module }}

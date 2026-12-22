@@ -69,6 +69,7 @@ func NewRootCmd() *cobra.Command {
 		newBondCmd(),
 		newFetchCmd(),
 		newScenarioCmd(),
+		newMigrateCmd(),
 	)
 	return root
 }

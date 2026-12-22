@@ -441,6 +441,16 @@ An honest header relayer MUST verify every signature off-chain (CometBFT `Verify
 - **Mainnet:** the value an attacker could move with one forged header is bounded by the rate limits of every app on the client, summed over the challenge window plus the execution delay. Safe sizing needs `minBond > that bound`; otherwise, forging pays if no watcher is live. This analysis is documented, but mainnet is out of scope.
 - **Testnet:** `minBond = 0.01 ETH`. Safety on testnet relies on the 1-honest-watcher assumption, not on the bond exceeding the attack value.
 
+### 9.4 Off-chain index
+
+Relayers keep an index of chain data in Postgres (Supabase in the deployment). It is never part of the trust path: contracts verify every proof, and the website reads safety-critical numbers (bonds, supply, light-client state) from the chains directly.
+
+- **Schema:** `relayer/internal/store/migrations/`, embedded in the relayer and applied by `tessera migrate` under an advisory lock. Applied migrations are immutable: a changed file fails the run by checksum, and a database newer than the binary is refused.
+- **Tables:** `messages` (one row per message ID, with the decoded tUSDC payload), `tm_headers`, `eth_updates`, `eth_execution_headers`, `bond_events`, `relayers` (heartbeat), `cursors` (indexer progress per chain and stream), `benchmark_runs`. The view `message_status` derives each message's stage (`sent`, `provable`, `executed`) and latency from chain data only.
+- **Times:** columns named `*_block_time` come from block headers and are the only times used for latency. `observed_at` and `last_seen_at` are the indexer's clock.
+- **Idempotency:** events are keyed by `(tx_hash, log_index)` or by their on-chain identifier, so re-indexing a block range writes nothing new.
+- **Access:** the migrations run with the admin connection. The relayer connects as `tessera_relayer`: select, insert and update on the index tables, with no delete, truncate or DDL. The website's `anon` and `authenticated` roles have select on the public tables only, enforced by grants and row-level security; `cursors` and the migration records are not readable.
+
 ## 10. Governance, safety rails and upgrades
 
 - **Ownership:** every owned contract uses two-step transfer (`Ownable2Step`; on CosmWasm, `propose_owner` then `accept_owner`).

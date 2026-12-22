@@ -1,4 +1,4 @@
-.PHONY: setup build test lint audit audit-contracts wasm vectors fixtures-e2e fixtures-sepolia bench-eth-light-client devnet-image devnet-up devnet-down devnet-status
+.PHONY: setup build test test-db test-db-down lint audit audit-contracts wasm vectors fixtures-e2e fixtures-sepolia bench-eth-light-client devnet-image devnet-up devnet-down devnet-status
 
 # Pinned CosmWasm optimizer (rustc 1.86); see docs/research/spikes.md.
 OPTIMIZER := cosmwasm/optimizer@sha256:7e0b9229c1a4118d0c9a2af2e7f5d95a91f264c26a2ce5681c779926e74d7f85
@@ -27,13 +27,25 @@ build:
 	@echo "── frontend ──"
 	cd frontend && pnpm build
 
-test:
+# Disposable local Postgres for the relayer's database tests (same as CI).
+TEST_DATABASE_URL ?= postgres://postgres@127.0.0.1:55432/postgres?sslmode=disable
+
+test-db:
+	@docker inspect tessera-test-db >/dev/null 2>&1 || docker run -d --rm --name tessera-test-db \
+		-e POSTGRES_HOST_AUTH_METHOD=trust -p 127.0.0.1:55432:5432 \
+		postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
+	@until docker exec tessera-test-db pg_isready -U postgres >/dev/null 2>&1; do sleep 1; done
+
+test-db-down:
+	-docker stop tessera-test-db
+
+test: test-db
 	@echo "── contracts-evm ──"
 	cd contracts-evm && forge test
 	@echo "── contracts-cosmwasm ──"
 	cd contracts-cosmwasm && cargo test --workspace
 	@echo "── go ──"
-	cd relayer && go test -race -count=1 ./...
+	cd relayer && TESSERA_TEST_DATABASE_URL=$(TEST_DATABASE_URL) go test -race -count=1 ./...
 	cd tools && go test -race -count=1 ./...
 
 # Same gates as CI: any warning fails.

@@ -94,7 +94,7 @@ tessera/
 │
 ├── docs/                                # in-app documentation (this directory) + images/
 └── supabase/
-    └── migrations/                      # 001_initial_schema.sql, 002_indexes_and_constraints.sql
+    └── migrations/                      # v1 schema; v2 is in relayer/internal/store/migrations/
 ```
 
 The Go binary lives at `relayer/cmd/tessera/`; invocations elsewhere in the docs use `go run ./cmd/tessera ...` from inside `relayer/`.

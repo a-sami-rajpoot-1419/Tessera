@@ -262,7 +262,7 @@ Sepolia contracts are verified on Etherscan. Neutron contracts are verified on C
 
 ## Inspecting State
 
-The relayer mirrors observed events and submission state into a Supabase project. Schema migrations live in `supabase/migrations/` (`001_initial_schema.sql`, `002_indexes_and_constraints.sql`).
+The relayer mirrors observed events and submission state into a Supabase project. In v2 the schema is in `relayer/internal/store/migrations/` and is applied with `tessera migrate`; see [State & Database](./13-database.mdx).
 
 - Supabase project URL: `<SUPABASE_PROJECT_URL>` (set in `.env`; the running deployment uses the URL configured by the operator).
 - Open the SQL editor in the Supabase dashboard and run ad-hoc queries against the project.

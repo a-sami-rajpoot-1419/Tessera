@@ -1,157 +1,126 @@
 ---
 title: "State & Database"
-description: "Where state lives — on-chain authority versus the Supabase operator-facing mirror."
+description: "Where state lives: the chains are the authority, Postgres is a rebuildable index."
 section: 13
 slug: "database"
 ---
 
-> **v1 documentation.** This page documents Tessera v1. Documentation for v2, which adds on-chain light-client verification in both directions, is in progress.
-
 # State & Database
 
-Tessera has two state stores, with a strict separation of concerns. **On-chain** contracts hold the authoritative state — bonds, submission status, executed msgIds. **Supabase** is the operator-facing mirror used by the dashboard, indexed off chain events, and never relied on for security decisions. If Supabase disappears, the bridge keeps working. If a chain disappears, that direction stalls — exactly as you'd want.
+The contracts on Sepolia and Neutron hold all authoritative state: messages sent and executed, light-client headers, bonds. The relayers keep an **index** of that state in Postgres (Supabase in the deployment) so the website can show history and progress without scanning both chains. The index is never part of the trust path. Every proof is verified by a contract, and the website reads safety-critical numbers (bonds, locked and minted supply, light-client state) from the chains directly. If the database is lost, the bridge keeps working and the index is rebuilt by re-indexing from the deployment blocks. The normative description is [SPEC §9.4](../SPEC.md#94-off-chain-index).
 
----
+## Where state lives
 
-## Where State Lives
-
-| Store | Authority | Consumed by | Failure mode |
-|-------|-----------|-------------|--------------|
-| Sepolia + Neutron contracts | Authoritative — on-chain truth | Relayer + Verifier dispatch | Chain outage stalls that direction |
-| Supabase (Postgres) | Mirror only | Frontend, benchmark page, demo log | Stale dashboard; bridge unaffected |
-
----
-
-## Entity-Relationship Diagram
-
-Six tables. `messages` is the parent; `submissions` and `benchmark_runs` hang off it. `disputes` hang off submissions. `bonds` and `events` are independent of any specific message.
-
-```mermaid
-erDiagram
-    messages ||--o{ submissions : "has"
-    messages ||--o| benchmark_runs : "measured by"
-    submissions ||--o{ disputes : "may be challenged by"
-
-    messages {
-        bigserial id PK
-        bigint nonce
-        text source_chain_id
-        text source_app
-        text destination_chain_id
-        text destination_app
-        text action
-        bytea payload
-        text sender
-        text recipient
-        numeric amount
-        text source_tx_hash
-        bigint source_block
-        text status
-    }
-    submissions {
-        bigserial id PK
-        bigint message_id FK
-        text submitter_address
-        text fingerprint
-        text dest_tx_hash
-        text status
-    }
-    disputes {
-        bigserial id PK
-        bigint submission_id FK
-        text challenger_address
-        text correct_fingerprint
-        text outcome
-    }
-    bonds {
-        bigserial id PK
-        text relayer_address
-        text chain_id
-        numeric balance
-        text threshold_status
-    }
-    events {
-        bigserial id PK
-        text chain_id
-        bigint block_number
-        text tx_hash
-        text event_type
-        jsonb raw_data
-    }
-    benchmark_runs {
-        bigserial id PK
-        bigint message_id FK
-        text direction
-        bigint total_latency_ms
-        bigint source_gas_used
-        bigint dest_gas_used
-        bigint proof_transform_ms
-    }
-```
-
----
+| Store | Authority | Written by | Read by |
+|---|---|---|---|
+| Sepolia contracts | Authoritative | Users, relayers | Relayers, website |
+| Neutron contracts | Authoritative | Users, relayers | Relayers, website |
+| Postgres index | None: derived, rebuildable | The relayer's indexer (`tessera_relayer` role) | Website (read-only), relayers |
 
 ## Tables
 
-| Table | Granularity | Purpose |
-|-------|-------------|---------|
-| `messages` | one row / cross-chain message | Lifecycle FSM — `pending → submitted → challenge_window → executed \| reverted` |
-| `submissions` | one row / relayer attempt | Tracks who submitted, what fingerprint, and dest tx outcome |
-| `disputes` | one row / challenge filed | Outcome: `upheld` (submitter slashed) or `rejected` (challenger slashed) |
-| `bonds` | one row / relayer / chain | Periodically synced from on-chain Bond contract; powers dashboard |
-| `events` | one row / raw chain event | Source-of-truth for the live dashboard event log; deduplicated by `(chain_id, tx_hash, event_type)` |
-| `benchmark_runs` | one row / completed message | Per-direction latency + gas; powers the benchmark page |
-
----
-
-## Message Status FSM
-
-The `messages.status` column is a finite state machine driven by chain events. The relayer only writes from a small set of allowed transitions — these are enforced in code (`relayer/internal/state/transitions.go`), not by the database, because the database is a mirror, not the authority.
-
 ```mermaid
-stateDiagram-v2
-    [*] --> pending: source event observed
-    pending --> submitted: relayer submits
-    submitted --> challenge_window: included on dest
-    challenge_window --> executed: 60s expires<br/>uncontested
-    challenge_window --> challenged: challenge filed
-    challenged --> reverted: challenge upheld<br/>submitter -50%
-    challenged --> executed: challenge rejected<br/>challenger -25%
-    executed --> [*]
-    reverted --> [*]
+erDiagram
+  messages {
+    bytea id PK "messageId, 32 bytes"
+    text src_chain
+    text dst_chain
+    numeric nonce
+    bytea payload
+    numeric amount "decoded tUSDC payload"
+    numeric fee
+    timestamptz sent_block_time
+    timestamptz executed_block_time
+  }
+  tm_headers {
+    bytea pending_id PK
+    bigint height
+    text status "pending, finalized, rejected, discarded, misbehaviour"
+    timestamptz deadline
+  }
+  eth_updates {
+    text tx_hash PK
+    int event_index PK
+    bigint finalized_slot
+    smallint participants
+    boolean rotated
+  }
+  eth_execution_headers {
+    bigint block_number PK
+    bytea state_root
+  }
+  bond_events {
+    text tx_hash PK
+    int log_index PK
+    text relayer
+    text kind
+    numeric amount
+  }
+  relayers {
+    text operator PK
+    text_array roles
+    timestamptz last_seen_at
+  }
+  cursors {
+    text chain PK
+    text stream PK
+    bigint block
+  }
+  tm_headers ||--o{ messages : "finalized height above sent_block makes a Neutron message provable"
+  eth_execution_headers ||--o{ messages : "proven block at or after sent_block makes a Sepolia message provable"
 ```
 
-Only two terminal states: `executed` (success) and `reverted` (challenge upheld). Both clear the challenge window for downstream consumers.
+| Table | One row per | Source |
+|---|---|---|
+| `messages` | Message ID | `MessageSent` / `tessera_message_sent`, then `MessageExecuted` / `tessera_message_executed`; tUSDC fields from the payload (SPEC §8.2) and the `Locked` / `tessera_tusdc_burned` events |
+| `tm_headers` | Pending header | `HeaderSubmitted`, then `HeaderFinalized`, `HeaderRejected`, `HeaderDiscarded` or `Misbehaviour` |
+| `eth_updates` | Applied sync-committee update | eth-light-client `update` events |
+| `eth_execution_headers` | Proven execution block | eth-light-client `prove_execution_header` events |
+| `bond_events` | BondManager event | `Deposited`, `WithdrawalRequested`, `WithdrawalCancelled`, `Withdrawn`, `Locked`, `Unlocked`, `Slashed` |
+| `relayers` | Relayer process | Its own heartbeat |
+| `cursors` | Chain and event stream | The indexer's last fully processed block |
+| `benchmark_runs` | Benchmark run | Benchmark tooling; raw data stays in `benchmarks/data/` |
 
----
+The view `message_status` adds each message's stage, computed from chain data only:
 
-## Why Two State Stores
+| Stage | Condition |
+|---|---|
+| `sent` | The source transaction is indexed |
+| `provable` | Neutron → Sepolia: a finalized header above the send height. Sepolia → Neutron: a proven execution block at or after the send block |
+| `executed` | The destination inbox executed it |
 
-| Question | Answer |
-|----------|--------|
-| Where is the authoritative bond balance? | On chain. The `bonds` Supabase table is a periodically-synced cache. |
-| Where is the authoritative msgId-executed flag? | On chain. The Verifier rejects a duplicate msgId regardless of what Supabase says. |
-| What if Supabase is wrong? | The dashboard shows stale data; the bridge still works. Operator backfill replays events. |
-| What if the chain RPC is wrong? | L-1 limitation. Future work: sync committee for Sepolia. |
+It also gives `latency_seconds`, the difference between the execution and send **block times**.
 
----
+## Rules the schema enforces
 
-## Realtime + RLS
+- **Two clocks, never mixed.** `*_block_time` columns come from block headers and are the only times used for latency. `observed_at` and `last_seen_at` are the indexer's clock.
+- **Idempotent writes.** Events are keyed by `(tx_hash, log_index)` or by their on-chain identifier, so re-indexing a range writes nothing new and two indexers cannot create duplicates.
+- **Consistent rows.** Check constraints reject a half-recorded execution, a rejected header without a challenger, a slash without a challenger, a payload over 1024 bytes, a message to its own chain, and amounts outside `uint256`.
+- **Least privilege.**
+  - The admin connection only runs `tessera migrate`.
+  - The relayer's `tessera_relayer` role can select, insert and update the index tables. It cannot delete, truncate or change the schema.
+  - The website's `anon` and `authenticated` roles can only select the public tables, through grants and row-level security. `cursors` and the migration records are not readable.
 
-The frontend subscribes to `messages`, `submissions`, `disputes`, and `events` via Supabase realtime (Postgres logical replication). All six tables are RLS-enabled with `SELECT` public; writes require the service-role key, which only the relayer holds.
+The tests in `relayer/internal/store` check each of these rules against a real Postgres. Locally, start one with `make test-db`; CI runs one as a service.
+
+## Migrations
+
+- **Where:** the schema is in `relayer/internal/store/migrations/` and is embedded in the relayer binary.
+- **How:** `tessera migrate` applies pending files in order, each in a transaction, under a Postgres advisory lock, so concurrent runs during a rolling deploy cannot interleave.
+- **Immutability:** an applied file whose checksum changed fails the run. A database that has a migration the binary does not know is refused.
+- **Changing the schema:** add a new file; never edit an applied one.
+
+## Connections
+
+| Variable | Role | Used by |
+|---|---|---|
+| `TESSERA_DATABASE_ADMIN_URL` | Database owner | `tessera migrate` only |
+| `TESSERA_DATABASE_URL` | `tessera_relayer` | The relayer |
+| `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | `anon` (public by design) | The website |
+
+The relayer uses the Supabase **session pooler** (port 5432, IPv4). The role is created without a login by the migration; the operator enables it once with a password stored only in the relayer's secret file:
 
 ```sql
--- supabase/migrations/001_initial_schema.sql
-ALTER TABLE messages    ENABLE ROW LEVEL SECURITY;
-CREATE POLICY "public read messages" ON messages FOR SELECT USING (true);
--- Writes: service-role key only (relayer)
-
-ALTER PUBLICATION supabase_realtime ADD TABLE messages;
-ALTER PUBLICATION supabase_realtime ADD TABLE submissions;
-ALTER PUBLICATION supabase_realtime ADD TABLE disputes;
-ALTER PUBLICATION supabase_realtime ADD TABLE events;
+-- Send a SCRAM-SHA-256 verifier, not the plain password, so it never reaches server logs.
+alter role tessera_relayer with login password 'SCRAM-SHA-256$4096:...';
 ```
-
----
-
-> Related: [Architecture](./03-architecture) · [Scripts & Tests](./14-scripts) · [Limitations](./10-limitations)
