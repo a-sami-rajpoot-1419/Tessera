@@ -1,0 +1,423 @@
+{
+  "generatedBy": "benchmarks/report.py",
+  "bootstrap": {
+    "resamples": 10000,
+    "seed": 20261222,
+    "interval": "95% percentile bootstrap of the median"
+  },
+  "quantiles": "linear interpolation between order statistics (type 7)",
+  "gas": {
+    "sepolia": {
+      "source": "benchmarks/data/2026-12-22/gas-evm.json",
+      "provenance": {
+        "method": "scripts/bench/gas-evm.sh (forge test, vm.snapshotGasLastCall)",
+        "kind": "gas",
+        "network": "foundry (in-process EVM)",
+        "commit": "ffbe67da16ba6da13b3b482afd7a66ad4641b67d",
+        "measured_at": "2026-12-22T23:34:16Z",
+        "tools": {
+          "forge": "forge Version: 1.8.1",
+          "solc": "0.8.24",
+          "gas_rules": "osaka",
+          "compiled_for": "cancun",
+          "optimizer": true,
+          "optimizer_runs": 200
+        },
+        "unit": "gas used by the transaction: base, calldata and execution",
+        "method_check": "scripts/bench/gas-method.sh: claim and approve equal anvil receipt gasUsed",
+        "samples": 1,
+        "fixtures": "test/fixtures/comet: devnet-adjacent (real 4-validator header), synthetic-adjacent-N (fixturegen, cometbft types)"
+      },
+      "operations": [
+        {
+          "id": "claim",
+          "label": "TUSDC.claim (faucet)",
+          "caller": "user",
+          "gas": 74335
+        },
+        {
+          "id": "approve",
+          "label": "TUSDC.approve (vault)",
+          "caller": "user",
+          "gas": 46379
+        },
+        {
+          "id": "lock",
+          "label": "BridgeVault.lock (Sepolia → Neutron)",
+          "caller": "user",
+          "gas": 85903
+        },
+        {
+          "id": "submitHeader_devnet4",
+          "label": "TendermintLightClient.submitHeader (4 validators)",
+          "caller": "relayer",
+          "gas": 340681
+        },
+        {
+          "id": "challengeSignature_valid_devnet4",
+          "label": "challengeSignature of a valid signature (reverts)",
+          "caller": "watcher",
+          "gas": 584206
+        },
+        {
+          "id": "finalize",
+          "label": "TendermintLightClient.finalize",
+          "caller": "anyone",
+          "gas": 131232
+        },
+        {
+          "id": "execute_neutron_burn",
+          "label": "TesseraInbox.execute with the ICS23 proof (Neutron → Sepolia)",
+          "caller": "executor",
+          "gas": 222888
+        },
+        {
+          "id": "deposit",
+          "label": "BondManager.deposit",
+          "caller": "relayer",
+          "gas": 50034
+        },
+        {
+          "id": "requestWithdrawal",
+          "label": "BondManager.requestWithdrawal",
+          "caller": "relayer",
+          "gas": 72319
+        },
+        {
+          "id": "withdraw",
+          "label": "BondManager.withdraw",
+          "caller": "relayer",
+          "gas": 41938
+        }
+      ],
+      "challengeForged4": 682491,
+      "ed25519Verify": 530814,
+      "txGasCap": 16777216,
+      "validators": [
+        {
+          "n": 4,
+          "submitHeader": 339217,
+          "finalize": 131232,
+          "optimistic": 470449,
+          "challengeValid": 583443,
+          "fullVerify": 2155222,
+          "fullVerifyFits": true
+        },
+        {
+          "n": 10,
+          "submitHeader": 416608,
+          "finalize": 131232,
+          "optimistic": 547840,
+          "challengeValid": 609380,
+          "fullVerify": 5339358,
+          "fullVerifyFits": true
+        },
+        {
+          "n": 25,
+          "submitHeader": 610734,
+          "finalize": 131232,
+          "optimistic": 741966,
+          "challengeValid": 658371,
+          "fullVerify": 13409762,
+          "fullVerifyFits": true
+        },
+        {
+          "n": 31,
+          "submitHeader": 688354,
+          "finalize": 131232,
+          "optimistic": 819586,
+          "challengeValid": 684858,
+          "fullVerify": 16613838,
+          "fullVerifyFits": true
+        },
+        {
+          "n": 32,
+          "submitHeader": 701091,
+          "finalize": 131232,
+          "optimistic": 832323,
+          "challengeValid": 681623,
+          "fullVerify": 17204383,
+          "fullVerifyFits": false
+        },
+        {
+          "n": 50,
+          "submitHeader": 936434,
+          "finalize": 131232,
+          "optimistic": 1067666,
+          "challengeValid": 745656,
+          "fullVerify": 27043762,
+          "fullVerifyFits": false
+        },
+        {
+          "n": 100,
+          "submitHeader": 1596184,
+          "finalize": 131232,
+          "optimistic": 1727416,
+          "challengeValid": 946119,
+          "fullVerify": 55329109,
+          "fullVerifyFits": false
+        },
+        {
+          "n": 150,
+          "submitHeader": 2274208,
+          "finalize": 131223,
+          "optimistic": 2405431,
+          "challengeValid": 1124827,
+          "fullVerify": 84513236,
+          "fullVerifyFits": false
+        }
+      ],
+      "fullVerifyFitsUpTo": 31,
+      "fullVerifyExceedsFrom": 32
+    },
+    "neutron": {
+      "source": "benchmarks/data/2026-12-22/eth-light-client-gas.json",
+      "provenance": {
+        "method": "scripts/devnet/eth-light-client-gas.sh",
+        "chain_id": "tessera-local-1",
+        "neutrond": "11.1.0",
+        "commit": "107f2b264a4a379c960fecde1e48d28fb904f2c9",
+        "uncommitted_contract_files": 0,
+        "wasm_sha256": "1f882131ed0377e7013592ab6333b80adcc70713cdb40cf7df5d5c3caf0453ee",
+        "wasm_bytes": 367658,
+        "measured_at": "2026-12-22T22:43:25Z",
+        "unit": "Cosmos SDK gas_used per transaction",
+        "fixture": {
+          "provenance": {
+            "tool": "fixturegen/0.1.0",
+            "source": "https://ethereum-sepolia-beacon-api.publicnode.com https://ethereum-sepolia-rpc.publicnode.com",
+            "chain_id": "sepolia",
+            "height": 11848969,
+            "synthetic": false,
+            "generated_at": "2026-12-22T06:34:05Z"
+          },
+          "period": 1445
+        }
+      },
+      "operations": [
+        {
+          "id": "store",
+          "label": "store eth-light-client code",
+          "gas": 2652808
+        },
+        {
+          "id": "instantiate",
+          "label": "instantiate (bootstrap checked)",
+          "gas": 3136464
+        },
+        {
+          "id": "update_finality_only",
+          "label": "Update: finality only",
+          "gas": 356063
+        },
+        {
+          "id": "update_learns_next_committee",
+          "label": "Update: learns the next sync committee",
+          "gas": 1631990
+        },
+        {
+          "id": "update_rotates_committee",
+          "label": "Update: rotates sync committees",
+          "gas": 2457724
+        },
+        {
+          "id": "prove_execution_header_0",
+          "label": "ProveExecutionHeader (first)",
+          "gas": 185736
+        },
+        {
+          "id": "prove_execution_header_1",
+          "label": "ProveExecutionHeader (second)",
+          "gas": 186043
+        }
+      ]
+    }
+  },
+  "latency": {
+    "neutronToSepolia": [
+      {
+        "window": 60,
+        "source": "benchmarks/data/2026-12-22/latency-n2s-w60.jsonl",
+        "provenance": {
+          "method": "scripts/bench/latency-devnet.sh (scripts/devnet/e2e.sh, E2E_BENCH_TRANSFERS)",
+          "kind": "latency",
+          "direction": "neutron-to-sepolia",
+          "network": "devnet",
+          "networks": {
+            "sepolia_side": "anvil --block-time 1 (local, chain id 31337)",
+            "neutron_side": "4-validator Neutron v11.1.0 localnet tessera-local-1 (docker, one host)"
+          },
+          "rpc": "local nodes on the same host",
+          "commit": "107f2b264a4a379c960fecde1e48d28fb904f2c9",
+          "started_at": "2026-12-22T22:43:45Z",
+          "finished_at": "2026-12-22T23:32:33Z",
+          "params": {
+            "challenge_window_s": 60,
+            "transfers": 30,
+            "amount_tusdc": 1,
+            "fee_tusdc": 0.01,
+            "relayer_poll_interval": "2s",
+            "operators": "A: indexer, header-relay, watcher, executor; B: watcher"
+          },
+          "samples": 30,
+          "warmup": "the e2e checks (E2, E3, E8, E7) run first on the same stack; every bench transfer is kept",
+          "outliers": "none dropped",
+          "sequencing": "one transfer at a time; the next is sent after the recipient is paid",
+          "wall_clock": "broadcast = before the neutrond CLI call; paid = first 0.25 s poll of the recipient balance on anvil that shows the payment",
+          "tools": {
+            "anvil": "anvil Version: 1.8.1",
+            "neutrond": "11.1.0",
+            "go": "go version go1.27.5 linux/amd64",
+            "node": "v26.15.1",
+            "postgres": "postgres (PostgreSQL) 17.12"
+          },
+          "hardware": {
+            "cpu": "Intel(R) Core(TM) i5-10310U CPU @ 1.70GHz",
+            "cores": 8,
+            "memory_gb": 30,
+            "kernel": "Linux 7.2.15-76070215-generic"
+          }
+        },
+        "total": {
+          "n": 30,
+          "median": 76.62,
+          "median_ci95": [
+            76.32,
+            76.84
+          ],
+          "p90": 77.14,
+          "p99": 77.26,
+          "min": 75.82,
+          "max": 77.27
+        },
+        "stages": {
+          "relay": {
+            "n": 30,
+            "median": 6.62,
+            "median_ci95": [
+              6.32,
+              6.84
+            ],
+            "p90": 7.14,
+            "p99": 7.26,
+            "min": 5.82,
+            "max": 7.27
+          },
+          "window": {
+            "n": 30,
+            "median": 68.0,
+            "median_ci95": [
+              68.0,
+              68.0
+            ],
+            "p90": 68.0,
+            "p99": 68.0,
+            "min": 68.0,
+            "max": 68.0
+          },
+          "delivery": {
+            "n": 30,
+            "median": 2.0,
+            "median_ci95": [
+              2.0,
+              2.0
+            ],
+            "p90": 2.0,
+            "p99": 2.0,
+            "min": 2.0,
+            "max": 2.0
+          }
+        },
+        "wall": {
+          "n": 30,
+          "median": 77.93,
+          "median_ci95": [
+            77.91,
+            78.05
+          ],
+          "p90": 78.15,
+          "p99": 78.22,
+          "min": 77.53,
+          "max": 78.22
+        },
+        "minusWindow": {
+          "n": 30,
+          "median": 16.62,
+          "median_ci95": [
+            16.32,
+            16.84
+          ],
+          "p90": 17.14,
+          "p99": 17.26,
+          "min": 15.82,
+          "max": 17.27
+        },
+        "gas": {
+          "burn": {
+            "median": 350898,
+            "min": 350862,
+            "max": 350899
+          },
+          "submitHeader": {
+            "median": 374847,
+            "min": 374559,
+            "max": 374871
+          },
+          "finalize": {
+            "median": 131232,
+            "min": 131213,
+            "max": 131232
+          },
+          "execute": {
+            "median": 237556,
+            "min": 230167,
+            "max": 244993
+          }
+        }
+      }
+    ],
+    "model": null
+  },
+  "cost": {
+    "source": "benchmarks/data/2026-12-22/sepolia-gas-price.json",
+    "provenance": {
+      "method": "scripts/bench/sepolia-gas-price.sh (eth_feeHistory, 1024 blocks, reward percentile 50)",
+      "kind": "gas-price",
+      "network": "sepolia",
+      "rpc": "https://ethereum-sepolia-rpc.publicnode.com",
+      "measured_at": "2026-12-22T22:44:03Z",
+      "first_block": 12391476,
+      "last_block": 12392499,
+      "unit": "wei per gas"
+    },
+    "priceWei": {
+      "median": 1000000000,
+      "p90": 1000000000
+    },
+    "neutronToSepolia": {
+      "sepoliaGas": 743635,
+      "neutronBurnGas": 350898,
+      "from": "benchmarks/data/2026-12-22/latency-n2s-w60.jsonl",
+      "sepoliaEth": "0.00074363"
+    },
+    "sepoliaToNeutron": {
+      "sepoliaGas": 132282,
+      "from": "benchmarks/data/2026-12-22/gas-evm.json",
+      "sepoliaEth": "0.00013228"
+    }
+  },
+  "notMeasured": [
+    {
+      "what": "Sepolia → Neutron latency",
+      "why": "needs a beacon chain with light-client updates; runs on the testnet (Phase 10)"
+    },
+    {
+      "what": "Latency on the public testnets",
+      "why": "Phase 10 deployment"
+    },
+    {
+      "what": "Gas under Sepolia's Amsterdam rules",
+      "why": "local tools disagree on Amsterdam pricing; testnet receipts (Phase 10) are authoritative"
+    }
+  ]
+}

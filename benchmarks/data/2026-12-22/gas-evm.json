@@ -1,0 +1,75 @@
+{
+  "provenance": {
+    "method": "scripts/bench/gas-evm.sh (forge test, vm.snapshotGasLastCall)",
+    "kind": "gas",
+    "network": "foundry (in-process EVM)",
+    "commit": "ffbe67da16ba6da13b3b482afd7a66ad4641b67d",
+    "measured_at": "2026-12-22T23:34:16Z",
+    "tools": {
+      "forge": "forge Version: 1.8.1",
+      "solc": "0.8.24",
+      "gas_rules": "osaka",
+      "compiled_for": "cancun",
+      "optimizer": true,
+      "optimizer_runs": 200
+    },
+    "unit": "gas used by the transaction: base, calldata and execution",
+    "method_check": "scripts/bench/gas-method.sh: claim and approve equal anvil receipt gasUsed",
+    "samples": 1,
+    "fixtures": "test/fixtures/comet: devnet-adjacent (real 4-validator header), synthetic-adjacent-N (fixturegen, cometbft types)"
+  },
+  "snapshots": {
+    "tendermint-light-client": {
+      "challengeSignature_success_4": 682491,
+      "challengeSignature_valid_synthetic-adjacent-10": 609380,
+      "challengeSignature_valid_synthetic-adjacent-100": 946119,
+      "challengeSignature_valid_synthetic-adjacent-150": 1124827,
+      "challengeSignature_valid_synthetic-adjacent-25": 658371,
+      "challengeSignature_valid_synthetic-adjacent-31": 684858,
+      "challengeSignature_valid_synthetic-adjacent-32": 681623,
+      "challengeSignature_valid_synthetic-adjacent-4": 583443,
+      "challengeSignature_valid_synthetic-adjacent-50": 745656,
+      "finalize_synthetic-adjacent-10": 131232,
+      "finalize_synthetic-adjacent-100": 131232,
+      "finalize_synthetic-adjacent-150": 131223,
+      "finalize_synthetic-adjacent-25": 131232,
+      "finalize_synthetic-adjacent-31": 131232,
+      "finalize_synthetic-adjacent-32": 131232,
+      "finalize_synthetic-adjacent-4": 131232,
+      "finalize_synthetic-adjacent-50": 131232,
+      "submitHeader_synthetic-adjacent-10": 416608,
+      "submitHeader_synthetic-adjacent-100": 1596184,
+      "submitHeader_synthetic-adjacent-150": 2274208,
+      "submitHeader_synthetic-adjacent-25": 610734,
+      "submitHeader_synthetic-adjacent-31": 688354,
+      "submitHeader_synthetic-adjacent-32": 701091,
+      "submitHeader_synthetic-adjacent-4": 339217,
+      "submitHeader_synthetic-adjacent-50": 936434
+    },
+    "full-verification": {
+      "verifyAll_synthetic-adjacent-10": 5339358,
+      "verifyAll_synthetic-adjacent-100": 55329109,
+      "verifyAll_synthetic-adjacent-150": 84513236,
+      "verifyAll_synthetic-adjacent-25": 13409762,
+      "verifyAll_synthetic-adjacent-31": 16613838,
+      "verifyAll_synthetic-adjacent-32": 17204383,
+      "verifyAll_synthetic-adjacent-4": 2155222,
+      "verifyAll_synthetic-adjacent-50": 27043762
+    },
+    "operations": {
+      "approve": 46379,
+      "challengeSignature_valid_devnet4": 584206,
+      "claim": 74335,
+      "deposit": 50034,
+      "execute_neutron_burn": 222888,
+      "finalize": 131232,
+      "lock": 85903,
+      "requestWithdrawal": 72319,
+      "submitHeader_devnet4": 340681,
+      "withdraw": 41938
+    },
+    "ed25519": {
+      "verify_128_byte_message": 530814
+    }
+  }
+}

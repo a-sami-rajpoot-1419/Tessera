@@ -116,7 +116,7 @@ contracts' shared slots have already been written by others.
 | BondManager.withdraw | relayer | 41,938 |
 | challengeSignature of a forged signature (slashes, 4 validators) | watcher | 682,491 |
 
-Source: `benchmarks/data/2026-12-22/gas-evm.json` · commit `107f2b264a4a` · 2026-12-22T22:42:52Z · forge Version: 1.8.1 · solc 0.8.24, gas rules cancun, optimizer 200 runs
+Source: `benchmarks/data/2026-12-22/gas-evm.json` · commit `ffbe67da16ba` · 2026-12-22T23:34:16Z · forge Version: 1.8.1 · solc 0.8.24, gas rules osaka, compiled for cancun, optimizer 200 runs
 <!-- /generated:gas-sepolia -->
 
 `execute` was measured for this one proof. Its cost by proof depth is **not measured**: a
@@ -144,7 +144,7 @@ never deployed. Both are measured on synthetic commits built with CometBFT's own
 
 Checking every signature in one transaction fits under the 16,777,216 gas cap up to **31 validators** and exceeds it from **32**. One Ed25519 verification (128-byte message, as a transaction): 530,814 gas.
 
-Source: `benchmarks/data/2026-12-22/gas-evm.json` · commit `107f2b264a4a` · 2026-12-22T22:42:52Z
+Source: `benchmarks/data/2026-12-22/gas-evm.json` · commit `ffbe67da16ba` · 2026-12-22T23:34:16Z
 <!-- /generated:validators -->
 
 ![Gas per header by validator count](benchmarks/charts/gas-by-validators.svg)
@@ -169,6 +169,7 @@ Source: `benchmarks/data/2026-12-22/gas-evm.json` · commit `107f2b264a4a` · 20
 | Update: rotates sync committees | 2,457,724 |
 | ProveExecutionHeader (first) | 185,736 |
 | ProveExecutionHeader (second) | 186,043 |
+| bridge-mint Burn (W = 60 s run, n = 30; median, range) | 350,898 (350,862–350,899) |
 
 Source: `benchmarks/data/2026-12-22/eth-light-client-gas.json` · commit `107f2b264a4a` · 2026-12-22T22:43:25Z · neutrond 11.1.0 · wasm sha256 `1f882131ed0377e7…` · Sepolia data from block 11848969
 <!-- /generated:gas-neutron -->
@@ -184,7 +185,18 @@ Source: `benchmarks/data/2026-12-22/eth-light-client-gas.json` · commit `107f2b
 ## Latency, Neutron → Sepolia
 
 <!-- generated:latency -->
-_Not run yet._
+**W = 60 s** · 30 transfers · anvil --block-time 1 (local, chain id 31337); 4-validator Neutron v11.1.0 localnet tessera-local-1 (docker, one host)
+
+| Measure | n | Median (95% CI) | p90 | p99 | Min | Max |
+|:---|---:|---:|---:|---:|---:|---:|
+| Total, burn block → execute block | 30 | 76.6 s (76.3 s–76.8 s) | 77.1 s | 77.3 s | 75.8 s | 77.3 s |
+|   burn block → header submitted | 30 | 6.6 s (6.3 s–6.8 s) | 7.1 s | 7.3 s | 5.8 s | 7.3 s |
+|   header submitted → finalized | 30 | 68.0 s (68.0 s–68.0 s) | 68.0 s | 68.0 s | 68.0 s | 68.0 s |
+|   finalized → executed | 30 | 2.0 s (2.0 s–2.0 s) | 2.0 s | 2.0 s | 2.0 s | 2.0 s |
+| Total minus W | 30 | 16.6 s (16.3 s–16.8 s) | 17.1 s | 17.3 s | 15.8 s | 17.3 s |
+| Wall clock, broadcast → recipient paid | 30 | 77.9 s (77.9 s–78.0 s) | 78.2 s | 78.2 s | 77.5 s | 78.2 s |
+
+Source: `benchmarks/data/2026-12-22/latency-n2s-w60.jsonl` · commit `107f2b264a4a` · 2026-12-22T22:43:45Z
 <!-- /generated:latency -->
 
 ![Neutron to Sepolia latency by stage](benchmarks/charts/latency-stages.svg)
@@ -222,7 +234,14 @@ collected no cited sources for them.
 ## Cost per transfer
 
 <!-- generated:cost -->
-_Not run yet._
+| Sepolia transactions per transfer | Gas | Sepolia ETH |
+|:---|---:|---:|
+| Neutron → Sepolia: submitHeader + finalize + execute (one header per transfer) | 743,635 | 0.00074363 |
+| Sepolia → Neutron: approve + lock | 132,282 | 0.00013228 |
+
+Gas price: median base fee + median priority fee over Sepolia blocks 12,391,476–12,392,499 = 1,000,000,000 wei/gas (p90 1,000,000,000), read 2026-12-22T22:44:03Z from https://ethereum-sepolia-rpc.publicnode.com. Sepolia ETH has no market value; no USD figure is given. The Neutron side adds the burn, 350,898 gas.
+
+Source: `benchmarks/data/2026-12-22/sepolia-gas-price.json`
 <!-- /generated:cost -->
 
 ## Other bridges
