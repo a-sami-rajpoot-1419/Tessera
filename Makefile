@@ -1,4 +1,4 @@
-.PHONY: setup build test lint audit audit-contracts wasm vectors fixtures-e2e devnet-image devnet-up devnet-down devnet-status
+.PHONY: setup build test lint audit audit-contracts wasm vectors fixtures-e2e fixtures-sepolia bench-eth-light-client devnet-image devnet-up devnet-down devnet-status
 
 # Pinned CosmWasm optimizer (rustc 1.86); see docs/research/spikes.md.
 OPTIMIZER := cosmwasm/optimizer@sha256:7e0b9229c1a4118d0c9a2af2e7f5d95a91f264c26a2ce5681c779926e74d7f85
@@ -87,6 +87,21 @@ vectors:
 fixtures-e2e: wasm
 	scripts/fixtures/neutron-burn-proof.sh contracts-evm/test/fixtures/e2e/neutron-burn.json
 	scripts/fixtures/anvil-lock-proof.sh contracts-cosmwasm/contracts/bridge-mint/tests/fixtures/anvil-lock.json
+
+# Re-record the real Sepolia light-client fixture. Needs a beacon API with the
+# light-client endpoints and an execution RPC that serves eth_getProof for recent
+# blocks: make fixtures-sepolia SEPOLIA_BEACON=<url> SEPOLIA_RPC=<url>
+# The proven storage slot is slot 0 (the token name) of Sepolia WETH, a stable public contract.
+fixtures-sepolia:
+	@test -n "$(SEPOLIA_BEACON)" && test -n "$(SEPOLIA_RPC)" || { echo "set SEPOLIA_BEACON and SEPOLIA_RPC" >&2; exit 1; }
+	cd tools && go run ./fixturegen ethlc -beacon $(SEPOLIA_BEACON) -rpc $(SEPOLIA_RPC) \
+		-address 0xfFf9976782d46CC05630D1f6eBAb18b2324d6B14 \
+		-slot 0x0000000000000000000000000000000000000000000000000000000000000000 \
+		-out ../contracts-cosmwasm/contracts/eth-light-client/tests/fixtures/sepolia.json
+
+# Gas of the eth-light-client on the local Neutron devnet, with the recorded Sepolia data.
+bench-eth-light-client: wasm
+	scripts/devnet/eth-light-client-gas.sh benchmarks/data/devnet/eth-light-client-gas.json
 
 # ── Local devnet ────────────────────────────────────────────────────────────
 # To start over from a fresh genesis: run make devnet-down, delete

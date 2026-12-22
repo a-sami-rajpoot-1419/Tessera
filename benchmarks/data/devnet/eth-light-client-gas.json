@@ -1,0 +1,33 @@
+{
+  "provenance": {
+    "method": "scripts/devnet/eth-light-client-gas.sh",
+    "chain_id": "tessera-local-1",
+    "neutrond": "11.1.0",
+    "commit": "a1ea47f7db8c3435150d58b9242134865816191f",
+    "uncommitted_contract_files": 4,
+    "wasm_sha256": "1f882131ed0377e7013592ab6333b80adcc70713cdb40cf7df5d5c3caf0453ee",
+    "wasm_bytes": 367658,
+    "measured_at": "2026-12-22T06:41:08Z",
+    "unit": "Cosmos SDK gas_used per transaction",
+    "fixture": {
+      "provenance": {
+        "tool": "fixturegen/0.1.0",
+        "source": "https://ethereum-sepolia-beacon-api.publicnode.com https://ethereum-sepolia-rpc.publicnode.com",
+        "chain_id": "sepolia",
+        "height": 11848969,
+        "synthetic": false,
+        "generated_at": "2026-12-22T06:34:05Z"
+      },
+      "period": 1445
+    }
+  },
+  "gas_used": {
+    "instantiate": 3136241,
+    "prove_execution_header_0": 185573,
+    "prove_execution_header_1": 185913,
+    "store": 2652681,
+    "update_finality_only": 355900,
+    "update_learns_next_committee": 1631827,
+    "update_rotates_committee": 2457561
+  }
+}

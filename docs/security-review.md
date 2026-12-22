@@ -134,7 +134,7 @@ This record covers the v2 message layer and the tUSDC application: what was revi
 
 ## 5. Residual risk and open items
 
-- **Light clients:** the Tendermint light client is reviewed in [§6](#6-tendermint-light-client-phase-4). The Ethereum light client is phase 5; until then the Neutron inbox's security rests on the `StateRoot` interface: it accepts only finalized roots.
+- **Light clients:** the Tendermint light client is reviewed in [§6](#6-tendermint-light-client-phase-4). The Ethereum light client is reviewed in [§7](#7-ethereum-light-client-on-neutron-phase-5).
 - **medusa** 1.5.1 has no seed setting. Its runs are bounded by call count, not fixed by seed; echidna's run is seeded.
 - **Governance:** owner powers (rate limit, pause, app registration) are trusted. See the threat model.
 
@@ -200,3 +200,52 @@ No High or Medium finding is open.
 - The Ed25519 and SHA-512 libraries are new code. They are tested against vectors and the audit gate, not externally audited.
 - Randomized differential fuzzing against curve25519-voi in a live loop is not run; the generated vector set is the differential test.
 - Calldata cost per header is not yet measured. It is part of the benchmark phase.
+
+## 7. Ethereum light client on Neutron (phase 5)
+
+### Scope
+
+`contracts-cosmwasm/contracts/eth-light-client` (`contract.rs`, `ssz.rs`, `msg.rs`) against SPEC §7.1 and ADR 0004, and its interface with the inbox (`EthLightClientQueryMsg::StateRoot`).
+
+### Tools and results
+
+| Tool | Command | Result |
+|---|---|---|
+| cargo test | `cargo test --workspace` | 39 passed, 0 failed; 13 in the light client |
+| real-data tests | `tests/sepolia.rs` on `fixtures/sepolia.json` | A real Sepolia bootstrap, the period-P update (485/512 signers) and the period-P+1 update (478/512) rotate the committee; the latest finality update applies; two execution headers are proven; a real `eth_getProof` verifies against the proven state root with the inbox's own query type |
+| Neutron devnet | `make bench-eth-light-client` | The same data applied by neutrond v11.1.0; the proven state root matches; gas in `benchmarks/data/devnet/eth-light-client-gas.json` |
+| cargo clippy | `cargo clippy --all-targets -- -D warnings` with the workspace's security lints | clean |
+| cargo audit | `cargo audit` | no new advisories (C-1, C-2 unchanged) |
+| cosmwasm-check | on the optimizer artifact | pass; 367,658 bytes |
+| reproducible build | `make wasm` | the three existing contracts keep their checksums; the new one is recorded in `artifacts/checksums.txt` |
+| secops, gitleaks | `secops audit --diff`, `gitleaks git` | clean |
+
+**The checks were shown to bite:** removing the signature check fails the two tests that cover a removed signer, a changed attested header, a different signature and a wrong fork version; removing the finality-branch check fails the branch test. A property test builds every branch of pseudo-random trees up to depth 11 and checks that each verifies only at its own generalized index, and not after a one-bit change. The workspace has no proptest dependency; the property test is deterministic.
+
+### Findings
+
+| ID | Source | Finding | Status |
+|---|---|---|---|
+| E-1 | design review | No owner override of the trusted state | **Accepted**: a stalled client catches up period by period from the beacon API's per-period updates. Past the beacon nodes' retention, a new deployment with a new checkpoint is needed. This keeps the owner out of the trust path (threat model, eth-light-client DoS row). |
+| E-2 | design review | 342 of 512 participants required, against the spec's 1 | **Accepted**: stricter on purpose (SPEC §7.1). During low Sepolia participation, updates wait; they are never accepted with weaker signatures. |
+| E-3 | design review | `current_slot` comes from the Neutron block time | **Accepted**: it only bounds the signature slot from above (no update from the future). Validator clock skew of seconds can delay an update by one slot at most. |
+| E-4 | design review | The update's `aggregate_pubkey` is not used to verify | **By design**: as in the spec, the participants' keys are aggregated by the contract. The aggregate key is part of the committee root, which is proven by its branch. |
+| E-5 | design review | `finalized` and `execution` maps grow without bound | **Accepted**: one entry per update or proven header, paid by the caller; no iteration over them anywhere. |
+| E-6 | design review | Host-function errors (malformed point, bad signature encoding) | **Checked**: they return errors, so a malformed input rejects the update; only `pairing_equality == true` accepts. |
+| E-7 | design review | Only the Gloas SSZ layout is implemented | **Accepted**: the bootstrap must be in the last scheduled fork; a fork that changes generalized indices needs a new contract (ADR 0004). |
+
+No High or Medium finding is open.
+
+### Manual review checklist
+
+- **Trust anchor:** the bootstrap header hashes to the deployer-chosen `trusted_block_root`; the test fixture checks the contract's `hash_tree_root` against the root served independently by `/eth/v1/beacon/headers`.
+- **Committee continuity:** the signing committee is the stored current one, or the stored next one for the next period; the next committee is learned only through a branch against a signed attested state root, and must match the one already known.
+- **Ordering and replay:** an update must advance the finalized slot or teach the next committee; a replay does neither.
+- **Domain separation:** `DOMAIN_SYNC_COMMITTEE` with the fork version at `signature_slot − 1` and the genesis validators root; a wrong fork version fails the signature.
+- **Execution binding:** the execution block hash is proven against the body root of both headers; the RLP header must hash to the finalized hash; the RLP decoder is strict, and the number and timestamp must be canonical integers of at most 8 bytes.
+- **Arithmetic:** no unchecked arithmetic in contract code (`arithmetic_side_effects`, `indexing_slicing` and `unwrap_used` are denied).
+
+### Residual risk
+
+- A full Sepolia → Neutron message through the real light client needs a commitment written by a deployed Sepolia outbox in a finalized block. That runs at testnet deployment (phase 10). Until then, the inbox is tested with real MPT proofs and a stand-in client (§2), and the light client with real Sepolia data and a real storage proof.
+- The BLS host functions are trusted as part of wasmvm (cosmwasm-crypto 3.0.12).
