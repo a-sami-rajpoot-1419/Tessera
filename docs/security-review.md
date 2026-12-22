@@ -148,7 +148,7 @@ This record covers the v2 message layer and the tUSDC application: what was revi
 
 | Tool | Command | Result |
 |---|---|---|
-| forge test | `forge test` | 132 passed, 0 failed, including the real-chain end-to-end test: a real devnet burn released only through a real devnet header submitted, challenged on every signature, and finalized |
+| forge test | `forge test` | 134 passed, 0 failed (after M-1), including the real-chain end-to-end test: a real devnet burn released only through a real devnet header submitted, challenged on every signature, and finalized |
 | forge coverage | `forge coverage --no-match-coverage 'test\|script'` | `src/`: 100% lines (609/609), statements (812/812), branches (120/120), functions (88/88) |
 | slither 0.11.6 | `slither . --config-file slither.config.json` | 15 results: 5 fixed, 10 accepted inline (L-1 to L-4); 0 open |
 | aderyn 0.6.8 | `aderyn . --src src` | on phase 4 code: 4 High and 4 Low categories; 1 fixed, the rest false positive or accepted (L-5 to L-9) |
@@ -182,12 +182,14 @@ This record covers the v2 message layer and the tUSDC application: what was revi
 | L-8 | aderyn H-5 weak randomness | `keccak256(…, block.number)` for `pendingId` | **False positive**: an identifier, not randomness. Duplicates revert `DuplicatePending`. |
 | L-9 | aderyn L-4 `nonReentrant` is not the first modifier | `BondManager.slash` | **Fixed**: `nonReentrant` now comes first. Other new aderyn lows (centralization of `recover`, literals, internal functions used once) are accepted as S-7 and S-8. |
 | L-10 | design review | An unchallenged forged header finalizes | **Accepted**: assumption A-3 (one honest watcher live within W). The test `test_unchallengedForgeryFinalizes` documents it. A conflicting honest header at the same height then freezes the client. |
+| M-1 | design review (phase 6, writing the watcher) | **Submission data availability.** A challenge must present the exact submission behind `submissionHash`, but only its hash was stored and the events carried neither it nor a way to rebuild it. A bonded contract, or an EIP-7702 account, could call `submitHeader` internally with the submission decoded from masked input, so it never appeared in readable calldata. Watchers could then not challenge, a forged header would finalize, and the submitter's bond would be unlocked. | **Fixed** in `fix/header-submission-da`: `submitHeader` emits `SubmissionPublished(pendingId, abi.encode(trustedHeight, sub))`, the same bytes it hashes. Regression test `test_watcherRecoversAHiddenSubmissionFromLogs` (a masked submission through a contract, recovered from logs alone, then slashed) failed with "submission not published" before the fix and passes after; `test_publishedSubmissionMatchesTheStoredHash` checks the log against the stored hash. Cost: +25,063 gas at N = 4 to +518,444 at N = 150 (`snapshots/tendermint-light-client.json`). |
 | L-11 | design review | A submitter can challenge its own forged header | **Accepted**: it gets back `minBond / 2` and loses the other half to the burn address, so self-challenge never pays. Tested. |
 
-No High or Medium finding is open.
+No High or Medium finding is open. After the M-1 fix the gate was rerun: forge test 134 passed; coverage still 100% on all four measures (611/611 lines); slither 0 results; aderyn no new findings (same set, shifted lines); semgrep gas-style only; halmos all properties proved.
 
 ### Manual review checklist
 
+- **Data availability:** every pending header's exact submission is in a `SubmissionPublished` log, and its hash is checked against the stored `submissionHash` by test (M-1).
 - **Header binding:** the contract computes the header leaves it relies on (chain ID, height, time, both validator-set hashes, app hash), so a submitter cannot change them without changing the block hash the signatures cover. The other eight leaves are submitter-supplied 32-byte hashes, as SPEC §6.2 states.
 - **Validator sets:** both sets are hashed on-chain. Trusted-set overlap is matched by public key, through an index with a seen bitmap, so no validator counts twice.
 - **Power:** a `uint64` power sum over a calldata array cannot overflow `uint256`. Quorum is `3 × signed > 2 × total`, trust is `3 × signed > total`.
