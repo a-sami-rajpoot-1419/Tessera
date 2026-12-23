@@ -18,6 +18,7 @@
 - **No external audit.** The project's own [security review](security-review.md) lists the tools, findings and accepted risks.
 - **One token and one pair of chains** per deployment.
 - **Neutron validators must use Ed25519 keys.** Any other key type cannot be represented in a header submission.
+- **A small testnet.** The public deployment targets `dorado-1`, which had 4 validators and one listed public RPC provider on 2026-12-23. If that provider is down, deliveries wait.
 - **Addresses.** The bridge checks a recipient's length, not whether anyone controls it.
 
 ## Not verified yet
@@ -29,7 +30,7 @@
 | Any latency on public testnets | v2 is not deployed yet |
 | Gas under Sepolia's current Amsterdam rules | Local tools price it differently from each other. The published figures use the previous rules, Osaka. |
 | The per-transaction gas cap on Sepolia | Inferred from the client release; not observed with a real transaction |
-| Neutron testnet's validator count and key types | Its public RPC endpoints did not answer when checked on 2026-12-21 |
+| Deployment on `dorado-1` itself | Uploads and the token creation were simulated there. The full deployment was rehearsed on a fork of Sepolia and the local Neutron chain. |
 
 ## Roadmap
 

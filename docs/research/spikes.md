@@ -31,7 +31,7 @@ Commands assume the repository root, with a running local devnet (`make devnet-u
 | S5 | Local Ethereum devnet with the Gloas light-client server | Not needed: Sepolia → Neutron tests use recorded real Sepolia data | Decision |
 | S6 | Per-transaction gas limit on Sepolia | Execution gas capped at 16,777,216 minus intrinsic gas (EIP-7825 / EIP-8037); block gas limit 199,609,569 | Cap inferred; block limit verified |
 | S7 | Cost of verifying a sync-committee signature on Neutron | 559,375 gas for a real 485-signer aggregate | Verified |
-| S8 | pion-1 validator set | RPC endpoints unreachable | Blocked |
+| S8 | Public Cosmos testnet | `pion-1` unreachable; `dorado-1` meets every requirement | **Measured** |
 | S9 | Solidity Ed25519 implementation | No audited ZIP-215 implementation exists; one verification costs about 0.75M gas with the reviewed library, 0.5M with the Phase 4 implementation | See S9 |
 
 ---
@@ -172,9 +172,23 @@ This gas covers the whole transaction, including about 33 KB of public keys in t
 
 **Consequence:** the Ethereum light client on Neutron can verify every update in full, with no optimistic shortcut. Storing the committee once per period, instead of sending it with every update, will cut the per-update cost further.
 
-## S8: pion-1 (blocked)
+## S8: the public Cosmos testnet (measured)
 
 Both RPC endpoints listed in `cosmos/chain-registry` (`testnets/neutrontestnet/chain.json`) returned nothing on 2026-12-21. The validator count and key types are unknown. As agreed, development continues on the local devnet, and the testnet is checked at deploy time; if pion-1 is gone, another Cosmos testnet with wasmvm ≥ 2.1 and Token Factory will be used.
+
+**Checked again on 2026-12-23.** `pion-1`'s endpoints returned HTTP 522 or did not resolve. The other testnets in the registry were queried directly:
+
+| Testnet | Result |
+|---|---|
+| Fetch.ai `dorado-1` | All requirements met; the token costs 1 TESTFET to create |
+| XION | Creating a token costs 1,000 XION |
+| MANTRA | Creating a token costs 352 MANTRA; the faucet held 29 |
+| Osmosis | Uploading contracts is restricted |
+| Nibiru | No BLS12-381 host functions |
+
+**`dorado-1`, measured:** CometBFT 0.38.19, wasmd 0.61.11, 4 validators with Ed25519 keys, blocks about 5.6 s apart, 21-day unbonding, minimum gas price 10⁹ atestfet. The four contracts upload in simulation (2,109,250, 2,173,415, 2,579,807 and 2,304,728 gas), and so does creating a token. The relayer's header code rebuilt live headers, adjacent and 500 blocks apart, with every signature valid. Store proofs have the expected `ics23:iavl` and `ics23:simple` steps.
+
+**Not covered by simulation:** creating the contracts, and a light-client update with real BLS checks. A simulation does not keep uploaded code, so both need real transactions.
 
 ## S9: Solidity Ed25519 (measured; library decision pending)
 

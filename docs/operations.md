@@ -4,6 +4,49 @@ Procedures for whoever runs a deployment. For running a single relayer, see [Run
 
 The recovery steps below follow the contracts and their unit tests. The end-to-end run also freezes and recovers a client on the local devnet. They have not been rehearsed on a public testnet.
 
+## Deploy to testnets
+
+`tessera-deploy` creates both sides of a deployment from [`deployments/config/testnet.json`](../deployments/config/testnet.json).
+
+1. **Rehearse.** This runs the same command on a fork of Sepolia and the local Neutron chain, and spends nothing:
+
+   ```bash
+   make devnet-up wasm
+   scripts/testnet/rehearse.sh
+   ```
+
+2. **Create the keys**, once. This writes one private file per role to `.secrets/`, which Git ignores, and prints only the addresses to fund:
+
+   ```bash
+   cd relayer
+   go run ./cmd/tessera-keys testnet
+   ```
+
+3. **Set the environment** in the same terminal:
+
+   ```bash
+   set -a; . ../.secrets/testnet-deployer.env; set +a
+   export SEPOLIA_RPC_URL=https://ethereum-sepolia-rpc.publicnode.com
+   export SEPOLIA_BEACON_URL=https://ethereum-sepolia-beacon-api.publicnode.com
+   export NEUTRON_RPC_URL=https://rpc-dorado.fetch.ai:443
+   ```
+
+4. **Check** the endpoints and balances without sending anything, then deploy:
+
+   ```bash
+   go run ./cmd/tessera-deploy -check testnet
+   go run ./cmd/tessera-deploy testnet
+   ```
+
+The command:
+
+- refuses to start with uncommitted contract sources, too little balance, or a trusting period above 2/3 of the chain's unbonding period;
+- starts each light client from a fresh checkpoint: a Tendermint header whose signatures it verified, and the latest finalized Ethereum block;
+- writes every step to `deployments/records/testnet.json`. After an interruption, run it again and it continues. The Sepolia contracts are one step, so they are deployed again if that step was cut short;
+- reads every contract back and compares how they are connected. Only then does it write `deployments/testnet.json`, which the relayer and website use.
+
+Before trusting the result, compare the two checkpoints in the record with a block explorer or another node. Commit the record and the manifest.
+
 ## Alerts
 
 Each alert is a label on `tessera_role_alerts_total`.

@@ -99,6 +99,7 @@ This starts a four-validator Neutron network and a local Ethereum chain, deploys
 | Ethereum light client on Neutron | **Verified** with recorded Sepolia data, including a committee change |
 | Signature rule matches CometBFT | **Verified** on <!-- v:ed25519_cases -->1,264<!-- /v --> cases judged by CometBFT's own code |
 | Full Sepolia → Neutron transfer | **Not run.** It needs a live beacon chain. |
+| Testnet deployment command | **Verified** on a fork of Sepolia and a local Cosmos chain |
 | Public testnet deployment, and latency there | **Not run** |
 | A second application on the same message layer | **By design.** Only tUSDC has been built. |
 
