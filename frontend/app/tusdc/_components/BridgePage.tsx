@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { LiveError } from '@/components/ui/LiveNote';
+import { useCosmosName } from '@/lib/client/config';
 import { units, duration, count } from '@/lib/client/format';
 import { useLive } from '@/lib/client/live';
 import type { NetworkOverview, TusdcOverview } from '@/lib/client/types';
@@ -25,6 +26,7 @@ function Tile({ label, children, source, loading }: { label: string; children: R
 export function BridgePage() {
   const ov = useLive<TusdcOverview>('/api/v1/tusdc/overview', 10_000);
   const net = useLive<NetworkOverview>('/api/v1/network/overview', 10_000);
+  const cosmos = useCosmosName();
   const [direction, setDirection] = useState<Direction>('sepolia-to-neutron');
   const o = ov.data;
   const n = net.data;
@@ -39,17 +41,17 @@ export function BridgePage() {
         <h1 className="mt-4 font-display text-5xl leading-[1.02] text-stone-100 sm:text-[64px]">
           Move tUSDC between
           <br />
-          <span className="text-orange-400 italic">Sepolia and Neutron.</span>
+          <span className="text-orange-400 italic">Sepolia and {cosmos}.</span>
         </h1>
         <p className="mt-5 max-w-[520px] text-[17px] leading-relaxed text-stone-300">
-          Locked on Sepolia, minted on Neutron, and back. Every transfer is proven against the other chain’s consensus; no relayer
+          Locked on Sepolia, minted on {cosmos}, and back. Every transfer is proven against the other chain’s consensus; no relayer
           can mint on its own.
         </p>
         <div className="mt-7 grid max-w-[520px] grid-cols-2 gap-3">
           <Tile label="CHALLENGE WINDOW" source={n?.params.source ?? 'sepolia'} loading={net.loading}>
             {n ? duration(n.params.lightClient.challengeWindowSeconds) : '—'}
           </Tile>
-          <Tile label="MEASURED N → S" source={o?.latency.source ?? 'index'} loading={ov.loading}>
+          <Tile label={`MEASURED ${cosmos.toUpperCase()} → SEPOLIA`} source={o?.latency.source ?? 'index'} loading={ov.loading}>
             {n2s && n2s.p50Seconds !== null ? (
               <>
                 {duration(n2s.p50Seconds)} <span className="text-xs text-stone-400">median, n={count(n2s.samples)}</span>

@@ -9,17 +9,16 @@ import { z } from 'zod';
 // unknown fields refused, domains recomputed, no zero or malformed address.
 
 export const FORMAT_VERSION = 2;
-export const NEUTRON_PREFIX = 'neutron';
 const NETWORK_NAME = /^[a-z0-9][a-z0-9-]{0,31}$/;
 // BIP-173's limit on a bech32 string. A 32-byte neutron contract address is 66 characters.
 const BECH32_MAX_LENGTH = 90;
 
 export const domainOf = (caip2: string): Hex => keccak256(toBytes(caip2));
 
-/** Decodes a neutron1… address to its bytes: 20 for accounts, 32 for contracts. */
-export function neutronBytes(addr: string): Uint8Array {
+/** Decodes an address of the CosmWasm chain to its bytes: 20 for accounts, 32 for contracts. */
+export function neutronBytes(addr: string, want: string): Uint8Array {
   const { prefix, data } = fromBech32(addr, BECH32_MAX_LENGTH);
-  if (prefix !== NEUTRON_PREFIX) throw new Error(`prefix is ${prefix}, expected ${NEUTRON_PREFIX}`);
+  if (prefix !== want) throw new Error(`prefix is ${prefix}, expected ${want}`);
   if (data.length !== 20 && data.length !== 32) throw new Error(`is ${data.length} bytes, expected 20 or 32`);
   return data;
 }
@@ -30,13 +29,45 @@ const evmAddress = z
   .refine((a) => isAddress(a, { strict: false }), 'must be an EVM address')
   .transform((a) => getAddress(a))
   .refine((a) => a !== zeroAddress, 'must not be the zero address');
-const neutronContract = z.string().superRefine((a, ctx) => {
-  try {
-    if (neutronBytes(a).length !== 32) ctx.addIssue({ code: 'custom', message: 'a contract address is 32 bytes' });
-  } catch (e) {
-    ctx.addIssue({ code: 'custom', message: `not a neutron address: ${(e as Error).message}` });
-  }
-});
+/** A decimal gas price as an exact fraction. */
+function gasPriceFraction(price: string) {
+  const [whole, frac = ''] = price.split('.');
+  return { numerator: BigInt(whole + frac), denominator: 10n ** BigInt(frac.length) };
+}
+
+/** The fee for gas units at a manifest gas price, rounded up like the relayer's. */
+export function gasFee(price: string, gas: bigint): bigint {
+  const { numerator, denominator } = gasPriceFraction(price);
+  return (gas * numerator + denominator - 1n) / denominator;
+}
+
+// At most 10^12 in its smallest digit: the relayer's limit, which keeps fees in a uint64.
+// It stays a string: operators download this manifest and give it to the relayer as it is.
+const gasPrice = z
+  .string()
+  .regex(/^(0|[1-9]\d{0,12})(\.\d{1,9})?$/, { error: 'must be a decimal number', abort: true })
+  .refine((s) => {
+    const { numerator } = gasPriceFraction(s);
+    return numerator > 0n && numerator <= 10n ** 12n;
+  }, 'is out of range');
+const publicUrl = z.url({ protocol: /^https$/ }).refine((u) => {
+  const { username, password } = new URL(u);
+  return !username && !password;
+}, 'must not hold credentials');
+// What differs between the chains that can host the CosmWasm side (relayer CosmosChain).
+const cosmosChain = z
+  .strictObject({
+    name: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9 .-]{0,31}$/),
+    bech32_prefix: z.string().regex(/^[a-z]{1,20}$/),
+    fee_denom: z.string().regex(/^[a-zA-Z][a-zA-Z0-9/:._-]{2,127}$/),
+    fee_symbol: z.string().regex(/^[A-Z0-9]{1,16}$/),
+    fee_decimals: z.number().int().min(0).max(18),
+    gas_price: gasPrice,
+    rpc: publicUrl.optional(),
+    rest: publicUrl.optional(),
+    explorer_tx: publicUrl.optional(),
+  })
+  .refine((c) => !c.rpc === !c.rest, 'needs both rpc and rest, or neither');
 const height = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
 
 const schema = z
@@ -60,11 +91,12 @@ const schema = z
       chain_id: z.string().min(1).regex(/^\S+$/),
       domain: hash32,
       start_height: height.min(1),
+      chain: cosmosChain,
       contracts: z.strictObject({
-        outbox: neutronContract,
-        inbox: neutronContract,
-        eth_light_client: neutronContract,
-        bridge_mint: neutronContract,
+        outbox: z.string(),
+        inbox: z.string(),
+        eth_light_client: z.string(),
+        bridge_mint: z.string(),
       }),
     }),
   })
@@ -76,6 +108,16 @@ const schema = z
     const neu = domainOf(`cosmos:${d.neutron.chain_id}`);
     if (d.neutron.domain.toLowerCase() !== neu) {
       ctx.addIssue({ code: 'custom', path: ['neutron', 'domain'], message: `is not keccak256("cosmos:${d.neutron.chain_id}")` });
+    }
+    for (const [name, a] of Object.entries(d.neutron.contracts)) {
+      const path = ['neutron', 'contracts', name];
+      try {
+        if (neutronBytes(a, d.neutron.chain.bech32_prefix).length !== 32) {
+          ctx.addIssue({ code: 'custom', path, message: 'a contract address is 32 bytes' });
+        }
+      } catch (e) {
+        ctx.addIssue({ code: 'custom', path, message: `not an address of this chain: ${(e as Error).message}` });
+      }
     }
   });
 

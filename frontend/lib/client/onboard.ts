@@ -19,11 +19,11 @@ export const ROLE_INFO: Record<Role, { summary: string; bond: boolean }> = {
     bond: false,
   },
   'header-relay': {
-    summary: 'Submits Neutron headers to Sepolia. Each pending header locks one minimum bond until its window ends.',
+    summary: 'Submits the Cosmos chain’s headers to Sepolia. Each pending header locks one minimum bond until its window ends.',
     bond: true,
   },
   'eth-updater': {
-    summary: 'Applies Sepolia sync-committee updates to the eth-light-client on Neutron. Needs a beacon API.',
+    summary: 'Applies Sepolia sync-committee updates to the eth-light-client on the Cosmos chain. Needs a beacon API.',
     bond: false,
   },
   indexer: {
@@ -71,7 +71,7 @@ export function relayerEnv(i: EnvInput): string {
     'RELAYER_EVM_PRIVATE_KEY=',
   ];
   if (needs(i.roles, NEEDS_NEUTRON_KEY)) {
-    lines.push('# Secret: BIP-39 phrase of the Neutron account that pays gas.', 'RELAYER_NEUTRON_MNEMONIC=');
+    lines.push('# Secret: BIP-39 phrase of the Cosmos-chain account that pays gas.', 'RELAYER_NEUTRON_MNEMONIC=');
   }
   if (needs(i.roles, NEEDS_BEACON)) {
     lines.push('# Beacon API with the light-client endpoints.', 'SEPOLIA_BEACON_URL=');

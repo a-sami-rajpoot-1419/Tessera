@@ -74,6 +74,17 @@ flowchart LR
 
 Off-chain relayers carry headers, light-client updates and proofs. They are untrusted for safety: every item they deliver is re-verified on-chain. A relayer can delay a message but cannot forge one. Users can deliver their own messages ([R-LIVE-1](#12-requirements-index)).
 
+### 2.1 Host chain of the CosmWasm side
+
+This document calls the CosmWasm side **Neutron**, the chain it was designed on and is tested against. The contracts use nothing specific to Neutron. Any CometBFT chain can host that side if it has:
+
+- Ed25519 validators, and an IAVL store under a simple-Merkle multistore (§5.3);
+- CosmWasm 2.1 or later with the BLS12-381 host functions (§7);
+- the Token Factory module with the `osmosis.tokenfactory.v1beta1` messages (§8), open to contracts;
+- secp256k1 accounts, and permission for the deployer to upload code.
+
+What differs between such chains is in the manifest, `deployments/<network>.json`, under `neutron.chain`: display name, bech32 prefix, fee denom and its symbol and decimals, and gas price. The relayer and the website read it from there. In the manifest, the database, the API and the event names, the side is called `neutron` whichever chain hosts it. The parameters of a deployment are in `deployments/config/<network>.json`; the reasons for the public testnet's choice are in [ADR 9](docs/adr/0009-fetchai-testnet-for-the-public-deployment.md).
+
 ## 3. Invariants
 
 | ID | Invariant |
@@ -181,13 +192,13 @@ A **consensus state** is `{ appHash: bytes32, validatorsHash: bytes32, nextValid
 
 | Parameter | Testnet value | How chosen |
 |---|---|---|
-| `chainId` | `pion-1` (devnet: `tessera-local-1`) | Source chain |
-| `trustingPeriod` | 2/3 of the source chain's unbonding period: 20 min on the devnet (30-min unbonding); the testnet value is read from the chain at deploy time (S8) | CometBFT light-client guidance |
+| `chainId` | `dorado-1` (devnet: `tessera-local-1`) | Source chain (§2.1) |
+| `trustingPeriod` | 2/3 of the source chain's unbonding period: 20 min on the devnet (30-min unbonding), 14 days on the testnet (21-day unbonding); the deployment command refuses a longer one | CometBFT light-client guidance |
 | `maxClockDrift` | 10 s | CometBFT default |
 | `challengeWindow` (W) | 60 s (devnet tests also use 30 s and 300 s) | ≥ 5 Sepolia slots, so a watcher has several blocks to land a challenge |
 | `minBond` | 0.01 ETH | Testnet: cheap to obtain. Mainnet sizing is in [§9.3](#93-bond-sizing). |
 
-The client is seeded at deployment with one trusted consensus state (the checkpoint). Its source (RPC, height, block hash) is recorded in `deployments/<network>.json`.
+The client is seeded at deployment with one trusted consensus state (the checkpoint). Its height, time and block hash are recorded in `deployments/records/<network>.json`.
 
 ### 6.2 Header submission
 
@@ -463,7 +474,7 @@ Relayers keep an index of chain data in Postgres (Supabase in the deployment). I
 - **No proxies.** An upgrade means deploying new contracts and re-registering. Message IDs include `srcApp` and `dstApp`, so old messages cannot be replayed into new apps.
 - **Light-client freeze:** the Tendermint client has its own guardian, set at deployment and changed only by the owner (`setGuardian`). The guardian or the owner can call `freeze()` at any time. It has the same effect as a conflict (I-8) and emits `Frozen(by)`. The guardian cannot unfreeze the client or choose any state. Freezing answers a forged header that was finalized because no watcher challenged it: that header can name the forger's own key as the next validator set, and the headers built on it are validly signed, so neither a challenge nor a conflict stops them.
 - **Light-client recovery:** if the Tendermint client is frozen, or its latest consensus state is past the trusting period, the owner may restart it from one trusted consensus state with `recover(height, consensusState)` (non-zero height and timestamp). It starts a new `epoch`: every consensus state and pending header of earlier epochs is dropped (I-9), `latestHeight` becomes `height` even when that is lower, and `frozen` is cleared. A dropped pending header can still be challenged inside its window; otherwise `finalize` discards it and unlocks the bond. Without a freeze or an expiry, `recover` reverts `RecoveryNotNeeded`. This is a trusted action, documented as such in the threat model. On mainnet it would sit behind a timelock and multisig.
-- **Ethereum fork schedule:** the owner may add an entry for a future epoch only. An SSZ layout change requires a contract migration.
+- **Ethereum fork schedule:** the owner may add an entry for a future epoch only. An SSZ layout change needs a new `eth-light-client` and new contracts that use it: CosmWasm contracts are created without an admin, so nobody can replace their code.
 
 ## 11. Conformance and test vectors
 

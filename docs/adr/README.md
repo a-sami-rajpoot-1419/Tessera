@@ -10,3 +10,4 @@
 | 6 | [Split slashed bonds 50% to the challenger and 50% burned](0006-slash-split-and-burn.md) | Accepted |
 | 7 | [Pin commitment storage locations: ERC-7201 on Sepolia, a raw key on Neutron](0007-erc7201-and-raw-commitment-storage.md) | Accepted |
 | 8 | [Identify chains by the keccak-256 of their CAIP-2 identifier](0008-caip2-domains.md) | Accepted |
+| 9 | [Use the Fetch.ai testnet for the public deployment](0009-fetchai-testnet-for-the-public-deployment.md) | Accepted |

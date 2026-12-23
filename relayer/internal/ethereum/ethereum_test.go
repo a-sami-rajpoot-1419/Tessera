@@ -181,3 +181,41 @@ func TestProveSlotVerifiesAgainstTheStateRoot(t *testing.T) {
 		t.Fatal("tampered storage proof accepted")
 	}
 }
+
+func TestFinalizedCheckpointBuildsTheInstantiateMsg(t *testing.T) {
+	root := "0x" + strings.Repeat("ab", 32)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, ok := map[string]string{
+			"/eth/v1/beacon/genesis":                        `{"data":{"genesis_time":"1655733600","genesis_validators_root":"0xd8ea"}}`,
+			"/eth/v1/config/fork_schedule":                  `{"data":[{"previous_version":"0x01","current_version":"0x90000076","epoch":"353024"}]}`,
+			"/eth/v1/beacon/headers/finalized":              `{"data":{"root":"` + root + `","header":{"message":{"slot":"11857024"}}}}`,
+			"/eth/v1/beacon/light_client/bootstrap/" + root: `{"version":"gloas","data":{"header":{"execution_block_hash":"0xcc"}}}`,
+		}[r.URL.Path]
+		if !ok {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		_, _ = io.WriteString(w, body)
+	}))
+	defer srv.Close()
+	b, err := NewBeacon(srv.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := b.FinalizedCheckpoint(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.Slot != 11857024 || c.BlockRoot != root {
+		t.Fatalf("checkpoint %d %s", c.Slot, c.BlockRoot)
+	}
+	msg, err := c.InstantiateMsg("fetch1owner")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `{"bootstrap":{"header":{"execution_block_hash":"cc"}},"fork_schedule":[{"epoch":"353024","version":"90000076"}],` +
+		`"genesis_time":"1655733600","genesis_validators_root":"d8ea","owner":"fetch1owner","trusted_block_root":"` + root[2:] + `"}`
+	if string(msg) != want {
+		t.Fatalf("got  %s\nwant %s", msg, want)
+	}
+}

@@ -22,6 +22,11 @@ remappings       = [
     "@openzeppelin/=lib/openzeppelin-contracts/",
 ]
 
+# `--rpc-url sepolia` reads the endpoint from the environment, so a URL that holds an API key
+# is never on a command line. Only used when named.
+[rpc_endpoints]
+sepolia = "${SEPOLIA_RPC_URL}"
+
 [profile.default.fuzz]
 runs = 256
 seed = "0x3141592653589793"

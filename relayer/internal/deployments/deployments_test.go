@@ -35,11 +35,19 @@ func validManifest() map[string]any {
 		"neutron": map[string]any{
 			"chain_id": "tessera-local-1", "domain": "0x680d87c9ef30e72f2b07db463c368915636b2aa4f9e559aa1caea1b9ab9d4da1",
 			"start_height": 1,
+			"chain": map[string]any{
+				"name": "Neutron", "bech32_prefix": "neutron", "fee_denom": "untrn", "fee_symbol": "NTRN",
+				"fee_decimals": 6, "gas_price": "0.01",
+			},
 			"contracts": map[string]any{
 				"outbox": devOutbox, "inbox": devEthClient, "eth_light_client": devEthClient, "bridge_mint": devBridgeMint,
 			},
 		},
 	}
+}
+
+func chainOf(m map[string]any) map[string]any {
+	return m["neutron"].(map[string]any)["chain"].(map[string]any)
 }
 
 func encode(t *testing.T, m map[string]any) []byte {
@@ -103,6 +111,14 @@ func TestManifestValidation(t *testing.T) {
 			m["neutron"].(map[string]any)["contracts"].(map[string]any)["inbox"] = "cosmos1hzz0s0ucrhdp6tue2lxk3c03nj6f60qy463we7lgx0wudd72ctmsw8xeng"
 		}, "neutron.contracts.inbox"},
 		"zero start height": {func(m map[string]any) { m["neutron"].(map[string]any)["start_height"] = 0 }, "start_height"},
+		"no chain section":  {func(m map[string]any) { delete(m["neutron"].(map[string]any), "chain") }, "bech32_prefix"},
+		"another prefix":    {func(m map[string]any) { chainOf(m)["bech32_prefix"] = "fetch" }, "expected \"fetch\""},
+		"zero gas price":    {func(m map[string]any) { chainOf(m)["gas_price"] = "0.0" }, "out of range"},
+		"signed gas price":  {func(m map[string]any) { chainOf(m)["gas_price"] = "-1" }, "not a decimal"},
+		"huge gas price":    {func(m map[string]any) { chainOf(m)["gas_price"] = "1000000000001" }, "out of range"},
+		"bad fee denom":     {func(m map[string]any) { chainOf(m)["fee_denom"] = "a b" }, "fee_denom"},
+		"rpc without rest":  {func(m map[string]any) { chainOf(m)["rpc"] = "https://rpc.example" }, "both rpc and rest"},
+		"plain http wallet": {func(m map[string]any) { chainOf(m)["rpc"], chainOf(m)["rest"] = "http://a", "https://b" }, "https URL"},
 	}
 	for name, c := range cases {
 		m := validManifest()
@@ -114,9 +130,30 @@ func TestManifestValidation(t *testing.T) {
 }
 
 func TestNeutronAddresses(t *testing.T) {
-	b, err := NeutronContract(devOutbox)
+	n := Neutron{Chain: CosmosChain{Bech32Prefix: "neutron"}}
+	b, err := n.Contract(devOutbox)
 	require.NoError(t, err)
 	require.Len(t, b, 32)
-	_, err = NeutronAccount("neutron1hzz0s0ucrhdp6tue2lxk3c03nj6f60qy463we7lgx0wudd72ctmsw8xenh") // checksum broken
+	_, err = n.Account("neutron1hzz0s0ucrhdp6tue2lxk3c03nj6f60qy463we7lgx0wudd72ctmsw8xenh") // checksum broken
 	require.Error(t, err)
+}
+
+func TestGasPriceFee(t *testing.T) {
+	for _, c := range []struct {
+		price     string
+		gas, want uint64
+	}{
+		{"0.01", 100, 1},
+		{"0.01", 101, 2}, // rounded up, never below the chain's minimum
+		{"0.0055", 1_000_000, 5500},
+		{"1000000000", 10_000_000, 10_000_000_000_000_000}, // 18-decimal denoms
+		{"1000000000000", 10_000_000, 10_000_000_000_000_000_000},
+	} {
+		var g GasPrice
+		require.NoError(t, g.UnmarshalText([]byte(c.price)), c.price)
+		require.Equal(t, c.want, g.Fee(c.gas), c.price)
+		text, err := g.MarshalText()
+		require.NoError(t, err)
+		require.Equal(t, c.price, string(text))
+	}
 }

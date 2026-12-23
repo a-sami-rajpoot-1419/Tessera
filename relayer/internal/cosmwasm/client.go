@@ -21,6 +21,7 @@ import (
 	abci "github.com/cometbft/cometbft/abci/types"
 	cmtsecp256k1 "github.com/cometbft/cometbft/crypto/secp256k1"
 	"github.com/tessera-bridge/tessera/internal/chains/cosmos"
+	"github.com/tessera-bridge/tessera/internal/deployments"
 	"google.golang.org/protobuf/encoding/protowire"
 )
 
@@ -33,8 +34,6 @@ type Node interface {
 }
 
 const (
-	// gasPrice is the fee per unit of gas, in untrn (Neutron's minimum is about 0.0053).
-	gasPriceNum, gasPriceDen = 1, 100
 	// gasAdjustment multiplies the simulated gas: execution can differ slightly from simulation.
 	gasAdjustNum, gasAdjustDen = 13, 10
 	// maxGas bounds one transaction (a sync-committee rotation measured 2.46M).
@@ -47,13 +46,15 @@ const (
 // Signer are serialized, so their sequence numbers never collide.
 type Signer struct {
 	node    Node
+	chain   deployments.CosmosChain // address prefix, fee denom and gas price
 	privKey *btcec.PrivateKey
 	address string
 	mu      sync.Mutex
 }
 
-// NewSigner loads a hex-encoded 32-byte secp256k1 private key (with or without 0x).
-func NewSigner(node Node, privKeyHex string) (*Signer, error) {
+// NewSigner loads a hex-encoded 32-byte secp256k1 private key (with or without 0x) for an
+// account on chain.
+func NewSigner(node Node, chain deployments.CosmosChain, privKeyHex string) (*Signer, error) {
 	if len(privKeyHex) > 2 && privKeyHex[:2] == "0x" {
 		privKeyHex = privKeyHex[2:]
 	}
@@ -62,11 +63,11 @@ func NewSigner(node Node, privKeyHex string) (*Signer, error) {
 		return nil, errors.New("neutron key: expected 32 bytes of hex") // never echo the key
 	}
 	priv, pub := btcec.PrivKeyFromBytes(b)
-	addr, err := cosmosAddress(pub.SerializeCompressed(), "neutron")
+	addr, err := cosmosAddress(pub.SerializeCompressed(), chain.Bech32Prefix)
 	if err != nil {
 		return nil, err
 	}
-	return &Signer{node: node, privKey: priv, address: addr}, nil
+	return &Signer{node: node, chain: chain, privKey: priv, address: addr}, nil
 }
 
 // Address is the signer's bech32 account address.
@@ -76,33 +77,38 @@ func (s *Signer) Address() string { return s.address }
 // gas (a contract error surfaces here, before anything is broadcast), signs, broadcasts
 // and waits for inclusion. It returns the included transaction.
 func (s *Signer) Execute(ctx context.Context, contract string, msg []byte) (cosmos.Tx, error) {
+	return s.submit(ctx, "/cosmwasm.wasm.v1.MsgExecuteContract", encodeMsgExecuteContract(s.address, contract, msg))
+}
+
+// submit sends one message in a transaction of its own.
+func (s *Signer) submit(ctx context.Context, typeURL string, msg []byte) (cosmos.Tx, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	accNum, seq, err := s.account(ctx)
 	if err != nil {
 		return cosmos.Tx{}, err
 	}
-	body := encodeTxBody(encodeMsgExecuteContract(s.address, contract, msg))
+	body := encodeTxBody(typeURL, msg)
 	used, err := s.simulate(ctx, body, accNum, seq)
 	if err != nil {
 		return cosmos.Tx{}, err
 	}
 	gas := used * gasAdjustNum / gasAdjustDen
 	if gas > maxGas {
-		return cosmos.Tx{}, fmt.Errorf("neutron execute needs %d gas, above the %d limit", gas, maxGas)
+		return cosmos.Tx{}, fmt.Errorf("neutron transaction needs %d gas, above the %d limit", gas, maxGas)
 	}
 	raw := s.sign(body, accNum, seq, gas)
 	hash, err := s.node.BroadcastTxSync(ctx, raw)
 	if err != nil {
 		return cosmos.Tx{}, err
 	}
-	slog.Debug("neutron tx broadcast", "hash", fmt.Sprintf("%X", hash), "contract", contract, "gas", gas)
+	slog.Debug("neutron tx broadcast", "hash", fmt.Sprintf("%X", hash), "type", typeURL, "gas", gas)
 	return s.node.WaitTx(ctx, hash, inclusionTimeout)
 }
 
 func (s *Signer) sign(body []byte, accNum, seq, gas uint64) []byte {
 	pubAny := encodeAny("/cosmos.crypto.secp256k1.PubKey", encodeSecp256k1PubKey(s.privKey.PubKey().SerializeCompressed()))
-	authInfo := encodeAuthInfo(pubAny, seq, gas)
+	authInfo := encodeAuthInfo(pubAny, seq, encodeFee(s.chain, gas))
 	doc := encodeSignDoc(body, authInfo, s.node.ChainID(), accNum, seq)
 	h := sha256.Sum256(doc)
 	return encodeTxRaw(body, authInfo, compactSig(btcecdsa.Sign(s.privKey, h[:])))
@@ -224,8 +230,8 @@ func encodeAny(typeURL string, value []byte) []byte {
 }
 
 // encodeTxBody encodes a cosmos.tx.v1beta1.TxBody with a single Any message.
-func encodeTxBody(msgBytes []byte) []byte {
-	anyBytes := encodeAny("/cosmwasm.wasm.v1.MsgExecuteContract", msgBytes)
+func encodeTxBody(typeURL string, msgBytes []byte) []byte {
+	anyBytes := encodeAny(typeURL, msgBytes)
 	var b []byte
 	b = appendField(b, 1, anyBytes) // messages field
 	return b
@@ -257,12 +263,11 @@ func encodeSignerInfo(pubKeyAny []byte, seq uint64) []byte {
 	return b
 }
 
-// encodeFee encodes a Fee of gas × gasPrice untrn (rounded up) and the gas limit.
-func encodeFee(gasLimit uint64) []byte {
-	amount := (gasLimit*gasPriceNum + gasPriceDen - 1) / gasPriceDen
+// encodeFee encodes a Fee: the gas limit, and its price in the chain's fee denom.
+func encodeFee(chain deployments.CosmosChain, gasLimit uint64) []byte {
 	var coin []byte
-	coin = appendField(coin, 1, []byte("untrn"))
-	coin = appendField(coin, 2, []byte(strconv.FormatUint(amount, 10)))
+	coin = appendField(coin, 1, []byte(chain.FeeDenom))
+	coin = appendField(coin, 2, []byte(strconv.FormatUint(chain.GasPrice.Fee(gasLimit), 10)))
 	var b []byte
 	b = appendField(b, 1, coin)
 	b = appendVarintField(b, 2, gasLimit)
@@ -270,10 +275,10 @@ func encodeFee(gasLimit uint64) []byte {
 }
 
 // encodeAuthInfo encodes AuthInfo with one signer and a fee.
-func encodeAuthInfo(pubKeyAny []byte, seq, gasLimit uint64) []byte {
+func encodeAuthInfo(pubKeyAny []byte, seq uint64, fee []byte) []byte {
 	var b []byte
 	b = appendField(b, 1, encodeSignerInfo(pubKeyAny, seq))
-	b = appendField(b, 2, encodeFee(gasLimit))
+	b = appendField(b, 2, fee)
 	return b
 }
 

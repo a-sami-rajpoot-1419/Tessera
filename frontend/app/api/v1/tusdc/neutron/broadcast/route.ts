@@ -8,6 +8,6 @@ import { wrappedDenom } from '@/lib/server/tusdc';
 export const POST = route('tusdc.neutron.broadcast', async (req, _ctx, ref) => {
   const body = (await readJson(req, MAX_TX_BYTES * 2)) as { tx?: unknown } | null;
   if (!body || typeof body !== 'object') throw new ApiError('BAD_REQUEST', 'Send {"tx": "<base64>"}.');
-  const dep = await deployment();
-  return json(await broadcastBurn(body.tx, dep.neutron.contracts.bridge_mint, await wrappedDenom()), { status: 202, ref });
+  const { neutron } = await deployment();
+  return json(await broadcastBurn(body.tx, neutron.contracts.bridge_mint, await wrappedDenom(), neutron.chain), { status: 202, ref });
 });

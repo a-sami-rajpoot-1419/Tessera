@@ -50,7 +50,7 @@ export function Overview() {
         {o?.params.lightClient.frozen && (
           <div role="alert" className="rounded-[10px] border border-red-900 bg-stone-900 p-4 text-stone-200">
             <strong>The Tendermint light client is frozen.</strong> Conflicting headers or its guardian stopped it, so
-            Neutron → Sepolia delivery is paused until the owner recovers the client.
+            {cfg.neutron.name} → Sepolia delivery is paused until the owner recovers the client.
           </div>
         )}
       </div>
@@ -129,7 +129,7 @@ export function Overview() {
       </div>
 
       <div className="mt-11">
-        <SectionRule label="NEUTRON HEADERS ON SEPOLIA">
+        <SectionRule label={`${cfg.neutron.name.toUpperCase()} HEADERS ON SEPOLIA`}>
           <Link href={appHref(cfg, 'network', '/headers')} className="font-sans text-sm">
             All headers →
           </Link>
@@ -139,7 +139,7 @@ export function Overview() {
           {hdr.loading && <div aria-hidden="true" className="skeleton h-32 rounded-[10px]" />}
           {hdr.data && hdr.data.headers.length === 0 && (
             <p className="rounded-[10px] border border-stone-800 bg-stone-900 p-6 text-stone-400">
-              No Neutron header has been submitted to Sepolia yet.
+              No {cfg.neutron.name} header has been submitted to Sepolia yet.
             </p>
           )}
           {hdr.data && hdr.data.headers.length > 0 && (

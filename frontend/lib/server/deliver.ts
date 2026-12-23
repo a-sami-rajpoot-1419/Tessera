@@ -49,7 +49,7 @@ export async function deliveryFor(rawId: string): Promise<Delivery> {
     return {
       status: 'relayer-only',
       reason:
-        'Delivering to Neutron needs an Ethereum sync-committee update from a beacon node, which a browser cannot produce. Relayers deliver this direction.',
+        'Delivering in this direction needs an Ethereum sync-committee update from a beacon node, which a browser cannot produce. Relayers deliver this direction.',
     };
   }
   if (m.stage === 'executed') return { status: 'executed' };
@@ -88,11 +88,11 @@ export async function deliveryFor(rawId: string): Promise<Delivery> {
   const cs = await chainRead('consensus state', () =>
     client.readContract({ ...lc, functionName: 'consensusState', args: [BigInt(h)] }),
   );
-  const key = commitmentKey(neutronBytes(dep.neutron.contracts.outbox), hexToBytes(id as Hex));
+  const key = commitmentKey(neutronBytes(dep.neutron.contracts.outbox, dep.neutron.chain.bech32_prefix), hexToBytes(id as Hex));
   const res = await abciQuery('/store/wasm/key', key, { height: h - 1, prove: true });
   if (res.code !== 0 || res.height !== h - 1 || res.value.length !== 1 || res.value[0] !== COMMITMENT_VALUE[0]) {
     log.warn('no commitment proof from neutron', { id, height: h - 1, code: res.code, nodeLog: res.log.slice(0, 200) });
-    throw new ApiError('CHAIN_UNAVAILABLE', `The Neutron node did not return a proof at height ${h - 1}.`, 30);
+    throw new ApiError('CHAIN_UNAVAILABLE', `The ${dep.neutron.chain.name} node did not return a proof at height ${h - 1}.`, 30);
   }
   let data: Hex;
   try {
@@ -100,7 +100,7 @@ export async function deliveryFor(rawId: string): Promise<Delivery> {
     data = executeCalldata(msg, BigInt(h), proof);
   } catch (err) {
     log.error('commitment proof does not verify', err, { id, height: h });
-    throw new ApiError('INTERNAL', 'The proof from Neutron does not match the light client.');
+    throw new ApiError('INTERNAL', `The proof from ${dep.neutron.chain.name} does not match the light client.`);
   }
   return { status: 'ready', chainId: dep.sepolia.chain_id, to: inbox.address, data, height: h };
 }

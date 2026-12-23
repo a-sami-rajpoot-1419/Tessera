@@ -1,9 +1,11 @@
+import { deployment } from '@/lib/server/deployment';
 import { AppCard } from './_components/AppCard';
 import { LiveState } from './_components/LiveState';
 
 export const metadata = { title: { absolute: 'Tessera — light-client interoperability' } };
 
-export default function LandingPage() {
+export default async function LandingPage() {
+  const cosmos = (await deployment()).neutron.chain.name;
   return (
     <>
       <section className="mx-auto max-w-[1232px] px-6 pt-24 pb-14 text-center">
@@ -14,8 +16,8 @@ export default function LandingPage() {
           <span className="text-stone-400 italic">Nobody to trust in between.</span>
         </h1>
         <p className="mx-auto mt-7 max-w-[680px] text-lg leading-relaxed text-stone-300">
-          Tessera carries messages between Sepolia and Neutron. Sepolia verifies Neutron&apos;s validator signatures,
-          Neutron verifies Ethereum&apos;s sync committee, and every message is proven against the other chain&apos;s
+          Tessera carries messages between Sepolia and {cosmos}. Sepolia verifies {cosmos}&apos;s validator signatures,{' '}
+          {cosmos} verifies Ethereum&apos;s sync committee, and every message is proven against the other chain&apos;s
           state.
         </p>
       </section>
@@ -32,7 +34,7 @@ export default function LandingPage() {
           app="tusdc"
           eyebrow="THE FIRST APP"
           title="tUSDC bridge"
-          body="Lock tUSDC on Sepolia, receive it on Neutron, and back. Track each transfer stage by stage, or deliver it yourself from your own wallet."
+          body={`Lock tUSDC on Sepolia, receive it on ${cosmos}, and back. Track each transfer stage by stage, or deliver it yourself from your own wallet.`}
           points={['Bridge both directions', 'Live transfer tracker', 'Self-delivery', 'Test-token faucet']}
           cta="Launch the app"
         />

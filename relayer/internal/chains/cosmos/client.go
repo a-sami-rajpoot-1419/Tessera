@@ -46,6 +46,7 @@ type Tx struct {
 	Height int64
 	Index  uint32
 	Code   uint32
+	Gas    int64 // gas used; set by WaitTx
 	Events []Event
 }
 
@@ -298,7 +299,7 @@ func (c *Client) WaitTx(ctx context.Context, hash [32]byte, timeout time.Duratio
 	for {
 		res, err := c.rpc.Tx(ctx, hash[:], false)
 		if err == nil {
-			tx := Tx{Hash: hash, Height: res.Height, Index: res.Index, Code: res.TxResult.Code}
+			tx := Tx{Hash: hash, Height: res.Height, Index: res.Index, Code: res.TxResult.Code, Gas: res.TxResult.GasUsed}
 			for _, e := range res.TxResult.Events {
 				ev := Event{Type: e.Type}
 				for _, a := range e.Attributes {

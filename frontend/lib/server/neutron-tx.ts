@@ -6,7 +6,7 @@ import { SimulateRequest, SimulateResponse } from 'cosmjs-types/cosmos/tx/v1beta
 import { AuthInfo, TxBody, TxRaw } from 'cosmjs-types/cosmos/tx/v1beta1/tx';
 import { MsgExecuteContract } from 'cosmjs-types/cosmwasm/wasm/v1/tx';
 import { ApiError } from './errors';
-import { neutronBytes } from './manifest';
+import { gasFee, neutronBytes, type Deployment } from './manifest';
 import { abciQuery, broadcastTxSync, txByHash } from './neutron';
 import { FEE_CAP_DIVISOR } from './tusdc';
 
@@ -15,8 +15,6 @@ import { FEE_CAP_DIVISOR } from './tusdc';
 // broadcasts for it. Broadcasting is limited to one BridgeMint Burn of this deployment:
 // the route is not a general relay for Neutron transactions.
 
-/** Fee per unit of gas, in untrn, as the relayer pays (relayer/internal/cosmwasm/client.go). */
-export const GAS_PRICE = { numerator: 1n, denominator: 100n, denom: 'untrn' } as const;
 /** Simulated gas × 13/10: execution can use slightly more than simulation. */
 export const GAS_ADJUSTMENT = { numerator: 13n, denominator: 10n } as const;
 /** Gas above this is not a burn; the relayer uses the same bound for its largest call. */
@@ -33,27 +31,29 @@ const TX_HASH = /^[0-9A-Fa-f]{64}$/;
 
 const short = (log: string) => (log.length > 300 ? `${log.slice(0, 300)}…` : log);
 
-function neutronAddress(raw: string): string {
+type CosmosChain = Deployment['neutron']['chain'];
+
+function neutronAddress(raw: string, prefix: string): string {
   try {
-    neutronBytes(raw);
+    neutronBytes(raw, prefix);
     return raw;
   } catch {
-    throw new ApiError('BAD_REQUEST', 'This is not a neutron1 address.');
+    throw new ApiError('BAD_REQUEST', `This is not a ${prefix}1 address.`);
   }
 }
 
 /** Account number, sequence and the two balances a burn needs. */
-export async function neutronAccount(address: string, wrappedDenom: string) {
-  const addr = neutronAddress(address);
+export async function neutronAccount(address: string, wrappedDenom: string, chain: CosmosChain) {
+  const addr = neutronAddress(address, chain.bech32_prefix);
   const balance = async (denom: string) => {
     const r = await abciQuery('/cosmos.bank.v1beta1.Query/Balance', QueryBalanceRequest.encode({ address: addr, denom }).finish());
-    if (r.code !== 0) throw new ApiError('CHAIN_UNAVAILABLE', 'Neutron did not return the balance.', 15);
+    if (r.code !== 0) throw new ApiError('CHAIN_UNAVAILABLE', `${chain.name} did not return the balance.`, 15);
     return QueryBalanceResponse.decode(r.value).balance?.amount ?? '0';
   };
-  const [acc, wrapped, untrn] = await Promise.all([
+  const [acc, wrapped, gas] = await Promise.all([
     abciQuery('/cosmos.auth.v1beta1.Query/Account', QueryAccountRequest.encode({ address: addr }).finish()),
     balance(wrappedDenom),
-    balance(GAS_PRICE.denom),
+    balance(chain.fee_denom),
   ]);
   let account: { number: string; sequence: string } | null = null;
   if (acc.code === 0) {
@@ -64,10 +64,10 @@ export async function neutronAccount(address: string, wrappedDenom: string) {
     const b = BaseAccount.decode(any.value);
     account = { number: b.accountNumber.toString(), sequence: b.sequence.toString() };
   } else if (!/not found/i.test(acc.log)) {
-    throw new ApiError('CHAIN_UNAVAILABLE', 'Neutron did not return the account.', 15);
+    throw new ApiError('CHAIN_UNAVAILABLE', `${chain.name} did not return the account.`, 15);
   }
   // An address that never received funds has no account yet, and cannot pay gas.
-  return { address: addr, account, balances: { wrapped, untrn }, gasPrice: GAS_PRICE };
+  return { address: addr, account, balances: { wrapped, gas }, feeDenom: chain.fee_denom };
 }
 
 export type BurnTx = { sender: string; recipient: string; amount: bigint; fee: bigint; gasLimit: bigint };
@@ -148,23 +148,23 @@ export function parseBurnTx(raw: unknown, bridgeMint: string, wrappedDenom: stri
 }
 
 /** Gas the burn would use, and the gas limit and fee to sign with. A contract error is thrown. */
-export async function simulateBurn(raw: unknown, bridgeMint: string, wrappedDenom: string) {
+export async function simulateBurn(raw: unknown, bridgeMint: string, wrappedDenom: string, chain: CosmosChain) {
   const { bytes } = parseBurnTx(raw, bridgeMint, wrappedDenom);
   const r = await abciQuery('/cosmos.tx.v1beta1.Service/Simulate', SimulateRequest.encode({ txBytes: bytes }).finish());
-  if (r.code !== 0) throw new ApiError('TX_REJECTED', `Neutron rejected the burn in simulation: ${short(r.log)}`);
+  if (r.code !== 0) throw new ApiError('TX_REJECTED', `${chain.name} rejected the burn in simulation: ${short(r.log)}`);
   const used = SimulateResponse.decode(r.value).gasInfo?.gasUsed ?? 0n;
-  if (used === 0n) throw new ApiError('CHAIN_UNAVAILABLE', 'Neutron returned no gas estimate.', 15);
+  if (used === 0n) throw new ApiError('CHAIN_UNAVAILABLE', `${chain.name} returned no gas estimate.`, 15);
   const gasLimit = (used * GAS_ADJUSTMENT.numerator + GAS_ADJUSTMENT.denominator - 1n) / GAS_ADJUSTMENT.denominator;
   if (gasLimit > MAX_GAS) throw new ApiError('TX_REJECTED', `The burn needs ${gasLimit} gas, above the ${MAX_GAS} limit.`);
-  const fee = (gasLimit * GAS_PRICE.numerator + GAS_PRICE.denominator - 1n) / GAS_PRICE.denominator;
-  return { gasUsed: used.toString(), gasLimit: gasLimit.toString(), fee: { denom: GAS_PRICE.denom, amount: fee.toString() } };
+  const fee = gasFee(chain.gas_price, gasLimit);
+  return { gasUsed: used.toString(), gasLimit: gasLimit.toString(), fee: { denom: chain.fee_denom, amount: fee.toString() } };
 }
 
 /** Broadcasts a signed burn; the hash once a node accepted it. */
-export async function broadcastBurn(raw: unknown, bridgeMint: string, wrappedDenom: string) {
+export async function broadcastBurn(raw: unknown, bridgeMint: string, wrappedDenom: string, chain: CosmosChain) {
   const { bytes } = parseBurnTx(raw, bridgeMint, wrappedDenom);
   const r = await broadcastTxSync(bytes);
-  if (r.code !== 0) throw new ApiError('TX_REJECTED', `Neutron rejected the burn: ${short(r.log)}`);
+  if (r.code !== 0) throw new ApiError('TX_REJECTED', `${chain.name} rejected the burn: ${short(r.log)}`);
   return { hash: r.hash };
 }
 

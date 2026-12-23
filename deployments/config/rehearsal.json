@@ -1,0 +1,23 @@
+{
+  "network": "rehearsal",
+  "sepolia_chain_id": 11155111,
+  "cosmos_chain_id": "tessera-local-1",
+  "chain": {
+    "name": "Neutron",
+    "bech32_prefix": "neutron",
+    "fee_denom": "untrn",
+    "fee_symbol": "NTRN",
+    "fee_decimals": 6,
+    "gas_price": "0.01"
+  },
+  "denom_creation_fee": "1000",
+  "tendermint_light_client": {
+    "trusting_period_seconds": 1200,
+    "max_clock_drift_seconds": 10,
+    "challenge_window_seconds": 60,
+    "min_bond_wei": "10000000000000000"
+  },
+  "rate_limit": "100000000000000000000000",
+  "min_deployer_wei": "0",
+  "min_deployer_fees": "0"
+}

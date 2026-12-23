@@ -8,9 +8,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math/big"
+	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 
 	"github.com/btcsuite/btcd/btcutil/bech32"
@@ -20,9 +23,6 @@ import (
 
 // FormatVersion is the manifest format this package reads.
 const FormatVersion = 2
-
-// NeutronPrefix is the bech32 prefix of Neutron accounts and contracts.
-const NeutronPrefix = "neutron"
 
 // Deployment is one network's manifest.
 type Deployment struct {
@@ -47,17 +47,114 @@ type Sepolia struct {
 	} `json:"contracts"`
 }
 
-// Neutron is the CosmWasm side.
+// Neutron is the CosmWasm side: a Neutron chain, or another chain that meets SPEC §2.1.
+// Chain says which one it is; code and storage call the side "neutron" either way.
 type Neutron struct {
 	ChainID     string      `json:"chain_id"`
 	Domain      common.Hash `json:"domain"`
 	StartHeight uint64      `json:"start_height"`
+	Chain       CosmosChain `json:"chain"`
 	Contracts   struct {
 		Outbox         string `json:"outbox"`
 		Inbox          string `json:"inbox"`
 		EthLightClient string `json:"eth_light_client"`
 		BridgeMint     string `json:"bridge_mint"`
 	} `json:"contracts"`
+}
+
+// CosmosChain is what differs between the chains that can host the CosmWasm side.
+type CosmosChain struct {
+	Name         string   `json:"name"`          // shown to people, e.g. "Neutron"
+	Bech32Prefix string   `json:"bech32_prefix"` // of accounts and contracts
+	FeeDenom     string   `json:"fee_denom"`     // base denom that pays gas
+	FeeSymbol    string   `json:"fee_symbol"`    // its display name
+	FeeDecimals  int      `json:"fee_decimals"`
+	GasPrice     GasPrice `json:"gas_price"` // fee_denom per unit of gas
+	// Public endpoints a wallet that does not know the chain can add it with. Optional: the
+	// relayer and the website use their own configured endpoints, never these.
+	RPC  string `json:"rpc,omitempty"`
+	REST string `json:"rest,omitempty"`
+	// ExplorerTx plus a transaction hash is that transaction's page. Optional.
+	ExplorerTx string `json:"explorer_tx,omitempty"`
+}
+
+// GasPrice is a decimal price per unit of gas, kept exact as Num/Den.
+type GasPrice struct{ Num, Den uint64 }
+
+// maxGasPriceNum keeps Num × gas inside a uint64 for any transaction the relayer sends.
+const maxGasPriceNum = 1_000_000_000_000
+
+var gasPriceFormat = regexp.MustCompile(`^(0|[1-9][0-9]{0,12})(\.[0-9]{1,9})?$`)
+
+// UnmarshalText parses "0.01" or "1000000000".
+func (g *GasPrice) UnmarshalText(b []byte) error {
+	s := string(b)
+	if !gasPriceFormat.MatchString(s) {
+		return fmt.Errorf("gas price %q is not a decimal number", s)
+	}
+	whole, frac, _ := strings.Cut(s, ".")
+	num, err := strconv.ParseUint(whole+frac, 10, 64)
+	if err != nil {
+		return fmt.Errorf("gas price %q: %w", s, err)
+	}
+	if num == 0 || num > maxGasPriceNum {
+		return fmt.Errorf("gas price %q is out of range", s)
+	}
+	g.Num, g.Den = num, 1
+	for range frac {
+		g.Den *= 10
+	}
+	return nil
+}
+
+// MarshalText writes the price as UnmarshalText reads it.
+func (g GasPrice) MarshalText() ([]byte, error) {
+	if g.Den == 0 {
+		return nil, errors.New("gas price is not set")
+	}
+	places := len(strconv.FormatUint(g.Den, 10)) - 1
+	return []byte(new(big.Rat).SetFrac(new(big.Int).SetUint64(g.Num), new(big.Int).SetUint64(g.Den)).FloatString(places)), nil
+}
+
+// Fee is the fee for gas units, rounded up.
+func (g GasPrice) Fee(gas uint64) uint64 { return (gas*g.Num + g.Den - 1) / g.Den }
+
+var (
+	bech32Prefix = regexp.MustCompile(`^[a-z]{1,20}$`)
+	denomFormat  = regexp.MustCompile(`^[a-zA-Z][a-zA-Z0-9/:._-]{2,127}$`) // the Cosmos SDK's rule
+	symbolFormat = regexp.MustCompile(`^[A-Z0-9]{1,16}$`)
+	chainName    = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9 .-]{0,31}$`)
+)
+
+func (c CosmosChain) validate() []error {
+	var errs []error
+	if !chainName.MatchString(c.Name) {
+		errs = append(errs, fmt.Errorf("neutron.chain.name %q must match %s", c.Name, chainName))
+	}
+	if !bech32Prefix.MatchString(c.Bech32Prefix) {
+		errs = append(errs, fmt.Errorf("neutron.chain.bech32_prefix %q must match %s", c.Bech32Prefix, bech32Prefix))
+	}
+	if !denomFormat.MatchString(c.FeeDenom) {
+		errs = append(errs, fmt.Errorf("neutron.chain.fee_denom %q is not a denom", c.FeeDenom))
+	}
+	if !symbolFormat.MatchString(c.FeeSymbol) {
+		errs = append(errs, fmt.Errorf("neutron.chain.fee_symbol %q must match %s", c.FeeSymbol, symbolFormat))
+	}
+	if c.FeeDecimals < 0 || c.FeeDecimals > 18 {
+		errs = append(errs, fmt.Errorf("neutron.chain.fee_decimals is %d, expected 0 to 18", c.FeeDecimals))
+	}
+	if c.GasPrice.Den == 0 {
+		errs = append(errs, errors.New("neutron.chain.gas_price is missing"))
+	}
+	if (c.RPC == "") != (c.REST == "") {
+		errs = append(errs, errors.New("neutron.chain needs both rpc and rest, or neither"))
+	}
+	for name, v := range map[string]string{"rpc": c.RPC, "rest": c.REST, "explorer_tx": c.ExplorerTx} {
+		if u, err := url.Parse(v); v != "" && (err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil) {
+			errs = append(errs, fmt.Errorf("neutron.chain.%s must be a public https URL", name))
+		}
+	}
+	return errs
 }
 
 var networkName = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,31}$`)
@@ -132,6 +229,7 @@ func (d *Deployment) validate() error {
 	}
 
 	n := d.Neutron
+	errs = append(errs, n.Chain.validate()...)
 	if n.ChainID == "" || strings.ContainsAny(n.ChainID, " \t\n") {
 		errs = append(errs, fmt.Errorf("neutron.chain_id %q is invalid", n.ChainID))
 	} else if want := Domain("cosmos:" + n.ChainID); n.Domain != want {
@@ -144,21 +242,21 @@ func (d *Deployment) validate() error {
 		"outbox": n.Contracts.Outbox, "inbox": n.Contracts.Inbox,
 		"eth_light_client": n.Contracts.EthLightClient, "bridge_mint": n.Contracts.BridgeMint,
 	} {
-		if _, err := NeutronContract(a); err != nil {
+		if _, err := n.Contract(a); err != nil {
 			errs = append(errs, fmt.Errorf("neutron.contracts.%s: %w", name, err))
 		}
 	}
 	return errors.Join(errs...)
 }
 
-// NeutronAccount decodes a neutron1… address to its bytes: 20 for accounts, 32 for contracts.
-func NeutronAccount(addr string) ([]byte, error) {
+// Account decodes an address of this chain to its bytes: 20 for accounts, 32 for contracts.
+func (n *Neutron) Account(addr string) ([]byte, error) {
 	hrp, data, err := bech32.Decode(addr)
 	if err != nil {
 		return nil, fmt.Errorf("address %q is not bech32: %w", addr, err)
 	}
-	if hrp != NeutronPrefix {
-		return nil, fmt.Errorf("address %q has prefix %q, expected %q", addr, hrp, NeutronPrefix)
+	if hrp != n.Chain.Bech32Prefix {
+		return nil, fmt.Errorf("address %q has prefix %q, expected %q", addr, hrp, n.Chain.Bech32Prefix)
 	}
 	b, err := bech32.ConvertBits(data, 5, 8, false)
 	if err != nil {
@@ -170,9 +268,9 @@ func NeutronAccount(addr string) ([]byte, error) {
 	return b, nil
 }
 
-// NeutronContract decodes a contract address, which is always 32 bytes (SPEC §4.2).
-func NeutronContract(addr string) ([]byte, error) {
-	b, err := NeutronAccount(addr)
+// Contract decodes a contract address, which is always 32 bytes (SPEC §4.2).
+func (n *Neutron) Contract(addr string) ([]byte, error) {
+	b, err := n.Account(addr)
 	if err != nil {
 		return nil, err
 	}

@@ -17,7 +17,7 @@ export const metadata: Metadata = {
     template: '%s · Tessera',
   },
   description:
-    'Tessera carries messages between Sepolia and Neutron. Each chain verifies the other with a light client, and every message is proven against the other chain’s state.',
+    'Tessera carries messages between an Ethereum and a Cosmos testnet. Each chain verifies the other with a light client, and every message is proven against the other chain’s state.',
   openGraph: {
     type: 'website',
     locale: 'en_US',

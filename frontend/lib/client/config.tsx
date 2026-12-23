@@ -14,7 +14,21 @@ export type PublicConfig = {
     explorer: string | null;
     contracts: { bondManager: `0x${string}`; tendermintLightClient: `0x${string}`; bridgeVault: `0x${string}`; tusdc: `0x${string}` };
   };
-  neutron: { chainId: string; explorer: string | null; contracts: { bridgeMint: string } };
+  /** The CosmWasm side: a Neutron chain or another that can host it (`name` says which). */
+  neutron: {
+    chainId: string;
+    name: string;
+    prefix: string;
+    feeDenom: string;
+    feeSymbol: string;
+    feeDecimals: number;
+    gasPrice: number;
+    /** Public endpoints Keplr adds the chain with; this site never calls them. */
+    rpc: string | null;
+    rest: string | null;
+    explorerTx: string | null;
+    contracts: { bridgeMint: string };
+  };
   /**
    * Prefix of each app's links as seen from the host serving this request: '' on the app's
    * own host, its origin from another host when it has one, else its path ('/network').
@@ -35,6 +49,9 @@ export function usePublicConfig(): PublicConfig {
   return v;
 }
 
+/** The CosmWasm chain's name, as shown to people. */
+export const useCosmosName = () => usePublicConfig().neutron.name;
+
 /** A link into an app, right for the host serving this page. */
 export function appHref(cfg: PublicConfig, app: 'network' | 'tusdc', path = ''): string {
   const prefix = cfg.links[app];
@@ -50,7 +67,7 @@ export function sepoliaAddressUrl(cfg: PublicConfig, addr: string): string | nul
 }
 
 export function neutronTxUrl(cfg: PublicConfig, tx: string): string | null {
-  return cfg.neutron.explorer ? `${cfg.neutron.explorer}/txs/${tx.replace(/^0x/, '')}` : null;
+  return cfg.neutron.explorerTx ? `${cfg.neutron.explorerTx}${tx.replace(/^0x/, '').toUpperCase()}` : null;
 }
 
 /** The path inside an app of a URL path, whether served at /<app>/… or on the app's own host. */

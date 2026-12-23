@@ -31,7 +31,7 @@ type neutronDecoder struct {
 
 func newNeutronDecoder(dep *deployments.Deployment) (*neutronDecoder, error) {
 	c := dep.Neutron.Contracts
-	mint, err := deployments.NeutronContract(c.BridgeMint)
+	mint, err := dep.Neutron.Contract(c.BridgeMint)
 	if err != nil {
 		return nil, err
 	}
@@ -74,7 +74,7 @@ func (d *neutronDecoder) decode(txs []cosmos.Tx, blockTime func(int64) (time.Tim
 				if err != nil {
 					return nil, fmt.Errorf("%s: %w", at, err)
 				}
-				exec, err := account(e, "executor")
+				exec, err := d.account(e, "executor")
 				if err != nil {
 					return nil, fmt.Errorf("%s: %w", at, err)
 				}
@@ -162,7 +162,7 @@ func (d *neutronDecoder) burnSender(tx cosmos.Tx, sent cosmos.Event) ([]byte, er
 	if len(found) != 1 {
 		return nil, nil
 	}
-	return account(found[0], "sender")
+	return d.account(found[0], "sender")
 }
 
 func (d *neutronDecoder) lightClient(tx cosmos.Tx, index int, e cosmos.Event, hash store.Hash, block uint64, bt time.Time) (*op, error) {
@@ -228,7 +228,7 @@ func (d *neutronDecoder) signer(tx cosmos.Tx, e cosmos.Event) ([]byte, error) {
 			continue
 		}
 		if _, ok := m.Get("sender"); ok {
-			return account(m, "sender")
+			return d.account(m, "sender")
 		}
 	}
 	return nil, fmt.Errorf("no signer for message %s", idx)
@@ -248,12 +248,12 @@ func hash32(e cosmos.Event, key string) ([32]byte, error) {
 	return out, nil
 }
 
-func account(e cosmos.Event, key string) ([]byte, error) {
+func (d *neutronDecoder) account(e cosmos.Event, key string) ([]byte, error) {
 	v, ok := e.Get(key)
 	if !ok {
 		return nil, fmt.Errorf("%s: missing %s", e.Type, key)
 	}
-	b, err := deployments.NeutronAccount(v)
+	b, err := d.dep.Neutron.Account(v)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %s: %w", e.Type, key, err)
 	}

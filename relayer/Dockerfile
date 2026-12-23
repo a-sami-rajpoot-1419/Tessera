@@ -11,7 +11,7 @@
 # for running the binary directly. With no arguments it prints its help: roles are always
 # the operator's explicit choice.
 
-FROM golang:1.26-alpine AS builder
+FROM golang:1.27.5-alpine AS builder
 
 WORKDIR /build
 

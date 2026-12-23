@@ -15,7 +15,6 @@ import type { TransfersResponse, TransferSummary, TusdcOverview } from '@/lib/cl
 import { useWallet } from '@/lib/client/wallet';
 
 const TRANSFER_ID = /^0x[0-9a-fA-F]{64}$/;
-const NEUTRON_ADDRESS = /^neutron1[02-9ac-hj-np-z]{38,58}$/;
 
 const STAGE: Record<string, { label: string; cls: string }> = {
   sent: { label: '◷ IN FLIGHT', cls: 'text-amber-400' },
@@ -30,12 +29,14 @@ function useAccountTransfers(account: string | null) {
 
 export function TransfersPage({ watch }: { watch: string | null }) {
   const cfg = usePublicConfig();
+  const { name: cosmos, prefix } = cfg.neutron;
+  const isCosmosAddress = (a: string) => a.startsWith(`${prefix}1`) && /^[02-9ac-hj-np-z]{38,58}$/.test(a.slice(prefix.length + 1));
   const router = useRouter();
   const now = useNow(5_000);
   const evm = useWallet();
   const keplr = useNeutronWallet();
   const ov = useLive<TusdcOverview>('/api/v1/tusdc/overview', 0);
-  const watched = watch && (isAddress(watch, { strict: false }) || NEUTRON_ADDRESS.test(watch)) ? watch : null;
+  const watched = watch && (isAddress(watch, { strict: false }) || isCosmosAddress(watch)) ? watch : null;
   const a = useAccountTransfers(watched ?? evm.account);
   const b = useAccountTransfers(watched ? null : keplr.address);
   const [lookup, setLookup] = useState('');
@@ -53,8 +54,8 @@ export function TransfersPage({ watch }: { watch: string | null }) {
     const v = lookup.trim();
     setLookupError(null);
     if (TRANSFER_ID.test(v)) router.push(appHref(cfg, 'tusdc', `/transfers/${v.toLowerCase()}`));
-    else if (isAddress(v, { strict: false }) || NEUTRON_ADDRESS.test(v)) router.push(appHref(cfg, 'tusdc', `/transfers?account=${v}`));
-    else setLookupError('Enter a transfer ID (0x + 64 hex digits), a 0x address or a neutron1 address.');
+    else if (isAddress(v, { strict: false }) || isCosmosAddress(v)) router.push(appHref(cfg, 'tusdc', `/transfers?account=${v}`));
+    else setLookupError(`Enter a transfer ID (0x + 64 hex digits), a 0x address or a ${prefix}1 address.`);
   };
 
   return (
@@ -84,7 +85,7 @@ export function TransfersPage({ watch }: { watch: string | null }) {
             onChange={(e) => setLookup(e.target.value)}
             spellCheck={false}
             autoComplete="off"
-            placeholder="0x… transfer ID, 0x… or neutron1… address"
+            placeholder={`0x… transfer ID, 0x… or ${prefix}1… address`}
             aria-invalid={lookupError !== null}
             aria-describedby={lookupError ? `${inputId}-err` : undefined}
             className="mt-1.5 min-h-11 w-full rounded-lg border border-stone-700 bg-stone-950 px-3 font-mono text-sm text-stone-200 outline-none focus-visible:border-orange-400"
@@ -102,7 +103,7 @@ export function TransfersPage({ watch }: { watch: string | null }) {
 
       <div className="mt-8 space-y-3">
         <LiveError live={a} what="transfers" />
-        <LiveError live={b} what="Neutron transfers" />
+        <LiveError live={b} what={`${cosmos} transfers`} />
       </div>
 
       {accounts.length === 0 ? (
@@ -137,7 +138,7 @@ export function TransfersPage({ watch }: { watch: string | null }) {
                 const s = STAGE[t.stage] ?? { label: t.stage.toUpperCase(), cls: 'text-stone-400' };
                 return (
                   <tr key={t.id}>
-                    <td>{t.direction === 'sepolia-to-neutron' ? 'Sepolia → Neutron' : 'Neutron → Sepolia'}</td>
+                    <td>{t.direction === 'sepolia-to-neutron' ? `Sepolia → ${cosmos}` : `${cosmos} → Sepolia`}</td>
                     <td className="font-mono">{decimals === null || t.amount === null ? '—' : units(t.amount, decimals)} tUSDC</td>
                     <td className={`font-mono text-xs ${s.cls}`}>{s.label}</td>
                     <td title={t.sent.at}>{ago(t.sent.at, now)}</td>

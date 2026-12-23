@@ -43,7 +43,7 @@ type Executor struct {
 
 // NewExecutor builds an executor for one deployment.
 func NewExecutor(dep *deployments.Deployment, st *store.Store, m *Metrics, sender *evm.Sender, neu *cosmos.Client, signer *cosmwasm.Signer) (*Executor, error) {
-	outbox, err := deployments.NeutronContract(dep.Neutron.Contracts.Outbox)
+	outbox, err := dep.Neutron.Contract(dep.Neutron.Contracts.Outbox)
 	if err != nil {
 		return nil, err
 	}

@@ -8,7 +8,7 @@ import { Notice } from '@/components/ui/Notice';
 import { TxStatus } from '@/components/ui/TxStatus';
 import { BridgeVaultAbi } from '@/lib/abi/BridgeVault';
 import { TUSDCAbi } from '@/lib/abi/TUSDC';
-import { appHref, usePublicConfig } from '@/lib/client/config';
+import { appHref, useCosmosName, usePublicConfig } from '@/lib/client/config';
 import { short, units } from '@/lib/client/format';
 import { useNeutronWallet } from '@/lib/client/keplr';
 import { useLive } from '@/lib/client/live';
@@ -21,16 +21,14 @@ import { useNeutronBurn } from './useNeutronBurn';
 
 export type Direction = 'sepolia-to-neutron' | 'neutron-to-sepolia';
 
-const CHAINS = {
-  sepolia: { name: 'Sepolia', dot: 'bg-blue-500' },
-  neutron: { name: 'Neutron', dot: 'bg-red-500' },
-} as const;
+const DOTS = { sepolia: 'bg-blue-500', neutron: 'bg-red-500' } as const;
 
-function ChainChip({ chain }: { chain: keyof typeof CHAINS }) {
+function ChainChip({ chain }: { chain: keyof typeof DOTS }) {
+  const cosmos = useCosmosName();
   return (
     <span className="flex items-center gap-2 rounded-lg border border-stone-700 bg-stone-900 px-3 py-2 text-[15px] text-stone-100">
-      <span aria-hidden="true" className={cn('size-3 rounded-full', CHAINS[chain].dot)} />
-      {CHAINS[chain].name}
+      <span aria-hidden="true" className={cn('size-3 rounded-full', DOTS[chain])} />
+      {chain === 'sepolia' ? 'Sepolia' : cosmos}
     </span>
   );
 }
@@ -61,6 +59,7 @@ export function BridgeCard({
   onDirection: (d: Direction) => void;
 }) {
   const cfg = usePublicConfig();
+  const cosmos = cfg.neutron.name;
   const router = useRouter();
   const evm = useWallet();
   const keplr = useNeutronWallet();
@@ -87,7 +86,7 @@ export function BridgeCard({
   const receive = amount !== null && fee !== null ? amount - fee : null;
   const recipientDefault = (s2n ? keplr.address : evm.account) ?? '';
   const recipientValue = recipientText ?? recipientDefault;
-  const recipient = recipientValue ? parseRecipient(recipientValue, to) : null;
+  const recipient = recipientValue ? parseRecipient(recipientValue, to, cfg.neutron) : null;
   const allowance = sepAcct.data ? BigInt(sepAcct.data.allowance) : null;
   const needsApproval = s2n && amount !== null && allowance !== null && allowance < amount;
   const dest = overview ? (s2n ? overview.limits.neutron : overview.limits.sepolia) : null;
@@ -100,7 +99,7 @@ export function BridgeCard({
   let blocker: string | null = null;
   if (!overview) blocker = 'Loading the bridge…';
   else if (paused) blocker = 'The bridge is paused';
-  else if (frozen && !s2n) blocker = 'The Neutron light client is frozen';
+  else if (frozen && !s2n) blocker = `The ${cosmos} light client is frozen`;
   else if (!amountText.trim()) blocker = 'Enter an amount';
   else if (amount === null || amount === 0n) blocker = 'Enter a positive amount';
   else if ((s2n ? evm.account : keplr.address) && (fromBalance === null || (s2n && allowance === null)))
@@ -168,13 +167,13 @@ export function BridgeCard({
     label = `Approve ${fmt(amount)} tUSDC`;
     action = () => void submit();
   } else {
-    label = s2n ? `Lock ${fmt(amount)} tUSDC on Sepolia` : `Burn ${fmt(amount)} tUSDC on Neutron`;
+    label = s2n ? `Lock ${fmt(amount)} tUSDC on Sepolia` : `Burn ${fmt(amount)} tUSDC on ${cosmos}`;
     action = () => void submit();
   }
 
   const health = network
     ? network.params.lightClient.frozen
-      ? { text: '● Neutron light client frozen', cls: 'text-red-400' }
+      ? { text: `● ${cosmos} light client frozen`, cls: 'text-red-400' }
       : { text: '● both light clients healthy', cls: 'text-emerald-400' }
     : null;
 
@@ -262,7 +261,7 @@ export function BridgeCard({
           id={recipientId}
           autoComplete="off"
           spellCheck={false}
-          placeholder={s2n ? 'neutron1…' : '0x…'}
+          placeholder={s2n ? `${cfg.neutron.prefix}1…` : '0x…'}
           value={recipientValue}
           onChange={(e) => setRecipientText(e.target.value)}
           aria-invalid={recipient !== null && !recipient.ok}
@@ -313,7 +312,7 @@ export function BridgeCard({
           </Notice>
         )}
         <LiveError live={sepAcct} what="your Sepolia balance" />
-        <LiveError live={ntrAcct} what="your Neutron balance" />
+        <LiveError live={ntrAcct} what={`your ${cosmos} balance`} />
         <TxStatus state={tx.state} done={lastAction} />
         <BurnStatusNotice state={burn.state} />
       </div>

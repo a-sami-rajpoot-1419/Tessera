@@ -61,10 +61,10 @@ It checks its whole configuration first. If anything is missing or malformed, it
 | `TESSERA_HTTP_ADDR` | Always | Address for health checks and metrics. Keep it private. |
 | `TESSERA_POLL_INTERVAL` | Always | How often each role runs, from `1s` to `5m` |
 | `SEPOLIA_RPC_URL` | Always | Ethereum RPC. The executor needs `eth_getProof` for recent blocks. |
-| `NEUTRON_RPC_URL` | Always | CometBFT RPC |
+| `NEUTRON_RPC_URL` | Always | CometBFT RPC of the chain that hosts the Neutron side |
 | `TESSERA_DATABASE_URL` | Always | Connection as `tessera_relayer` |
 | `RELAYER_EVM_PRIVATE_KEY` | `header-relay`, `watcher`, `executor`, or reports | Sends Sepolia transactions |
-| `RELAYER_NEUTRON_MNEMONIC` | `executor`, `eth-updater` | Sends Neutron transactions |
+| `RELAYER_NEUTRON_MNEMONIC` | `executor`, `eth-updater` | Sends that chain's transactions. The address prefix and gas price come from the deployment file. |
 | `SEPOLIA_BEACON_URL` | `eth-updater` | Beacon API with the light-client endpoints |
 | `TESSERA_REPORT_URL` | Never | Website that should list this relayer. Reports are signed with the Sepolia key. |
 

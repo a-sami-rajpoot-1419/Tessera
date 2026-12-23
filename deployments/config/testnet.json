@@ -1,0 +1,26 @@
+{
+  "network": "testnet",
+  "sepolia_chain_id": 11155111,
+  "cosmos_chain_id": "dorado-1",
+  "chain": {
+    "name": "Fetch.ai",
+    "bech32_prefix": "fetch",
+    "fee_denom": "atestfet",
+    "fee_symbol": "TESTFET",
+    "fee_decimals": 18,
+    "gas_price": "1000000000",
+    "rpc": "https://rpc-dorado.fetch.ai",
+    "rest": "https://rest-dorado.fetch.ai",
+    "explorer_tx": "https://companion.fetch.ai/dorado-1/transactions/"
+  },
+  "denom_creation_fee": "1000000000000000000",
+  "tendermint_light_client": {
+    "trusting_period_seconds": 1209600,
+    "max_clock_drift_seconds": 10,
+    "challenge_window_seconds": 60,
+    "min_bond_wei": "10000000000000000"
+  },
+  "rate_limit": "100000000000000000000000",
+  "min_deployer_wei": "10000000000000000",
+  "min_deployer_fees": "1100000000000000000"
+}

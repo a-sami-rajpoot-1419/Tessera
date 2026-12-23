@@ -1,7 +1,7 @@
 'use client';
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { usePublicConfig } from './config';
+import { usePublicConfig, type PublicConfig } from './config';
 
 // The visitor's Neutron wallet (Keplr, or a wallet that injects the same window.keplr API).
 // Only what a burn needs: the account's address and public key, and a SIGN_MODE_DIRECT
@@ -9,6 +9,43 @@ import { usePublicConfig } from './config';
 // accepts only a tUSDC burn (lib/server/neutron-tx.ts).
 
 type KeplrKey = { bech32Address: string; pubKey: Uint8Array; algo: string; isNanoLedger: boolean };
+type Currency = { coinDenom: string; coinMinimalDenom: string; coinDecimals: number };
+export type KeplrChainInfo = {
+  chainId: string;
+  chainName: string;
+  rpc: string;
+  rest: string;
+  bip44: { coinType: number };
+  bech32Config: Record<string, string>;
+  currencies: Currency[];
+  feeCurrencies: (Currency & { gasPriceStep: { low: number; average: number; high: number } })[];
+  stakeCurrency: Currency;
+};
+
+/** The chain as Keplr's experimentalSuggestChain takes it, or null without public endpoints. */
+export function keplrChainInfo(c: PublicConfig['neutron']): KeplrChainInfo | null {
+  if (!c.rpc || !c.rest) return null;
+  const fee = { coinDenom: c.feeSymbol, coinMinimalDenom: c.feeDenom, coinDecimals: c.feeDecimals };
+  const p = c.prefix;
+  return {
+    chainId: c.chainId,
+    chainName: c.name,
+    rpc: c.rpc,
+    rest: c.rest,
+    bip44: { coinType: 118 }, // the Cosmos default, and what secp256k1 accounts use
+    bech32Config: {
+      bech32PrefixAccAddr: p,
+      bech32PrefixAccPub: `${p}pub`,
+      bech32PrefixValAddr: `${p}valoper`,
+      bech32PrefixValPub: `${p}valoperpub`,
+      bech32PrefixConsAddr: `${p}valcons`,
+      bech32PrefixConsPub: `${p}valconspub`,
+    },
+    currencies: [fee],
+    feeCurrencies: [{ ...fee, gasPriceStep: { low: c.gasPrice, average: c.gasPrice, high: c.gasPrice } }],
+    stakeCurrency: fee,
+  };
+}
 type SignDoc = { bodyBytes: Uint8Array; authInfoBytes: Uint8Array; chainId: string; accountNumber: bigint };
 type DirectSignResponse = {
   signed: { bodyBytes: Uint8Array; authInfoBytes: Uint8Array };
@@ -16,6 +53,8 @@ type DirectSignResponse = {
 };
 export type KeplrApi = {
   enable(chainId: string): Promise<void>;
+  /** Asks the visitor to add a chain Keplr does not know; resolves at once for one it does. */
+  experimentalSuggestChain?(info: KeplrChainInfo): Promise<void>;
   getKey(chainId: string): Promise<KeplrKey>;
   signDirect(chainId: string, signer: string, doc: SignDoc): Promise<DirectSignResponse>;
 };
@@ -46,7 +85,8 @@ function keplrMessage(err: unknown, chainId: string): string {
 }
 
 export function NeutronWalletProvider({ children }: { children: React.ReactNode }) {
-  const chainId = usePublicConfig().neutron.chainId;
+  const chain = usePublicConfig().neutron;
+  const { chainId } = chain;
   const [available, setAvailable] = useState(false);
   const [key, setKey] = useState<KeplrKey | null>(null);
   const [connecting, setConnecting] = useState(false);
@@ -84,10 +124,12 @@ export function NeutronWalletProvider({ children }: { children: React.ReactNode 
     }
     setConnecting(true);
     try {
+      const info = keplrChainInfo(chain);
+      if (info && k.experimentalSuggestChain) await k.experimentalSuggestChain(info);
       await k.enable(chainId);
       const got = await k.getKey(chainId);
       if (got.algo !== 'secp256k1') {
-        setError(`This Keplr account uses ${got.algo} keys; a Neutron burn needs a secp256k1 account.`);
+        setError(`This Keplr account uses ${got.algo} keys; a burn needs a secp256k1 account.`);
         return;
       }
       setKey(got);
@@ -96,7 +138,7 @@ export function NeutronWalletProvider({ children }: { children: React.ReactNode 
     } finally {
       setConnecting(false);
     }
-  }, [chainId]);
+  }, [chain, chainId]);
 
   const disconnect = useCallback(() => setKey(null), []);
 

@@ -54,8 +54,12 @@ contract Deploy is Script {
         bytes32 local = keccak256(abi.encodePacked("eip155:", vm.toString(block.chainid)));
         bytes32 remote = keccak256(abi.encodePacked("cosmos:", p.neutronChainId));
 
-        vm.startBroadcast();
-        address owner = msg.sender;
+        // A key in the environment never appears in the process list; without one, forge's own
+        // wallet options (--private-key, --account) choose the sender.
+        uint256 key = vm.envOr("SEPOLIA_DEPLOYER_PRIVATE_KEY", uint256(0));
+        address owner = key == 0 ? msg.sender : vm.addr(key);
+        if (key == 0) vm.startBroadcast();
+        else vm.startBroadcast(key);
         TUSDC token = new TUSDC();
         TendermintLightClient lc = new TendermintLightClient(
             bytes(p.neutronChainId),

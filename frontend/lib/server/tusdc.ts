@@ -220,18 +220,18 @@ async function proofOf(m: MessageRow) {
     : null;
 }
 
-/** An EVM address, or a neutron bech32 address, as the index's 0x-hex form. */
-export function accountHex(raw: string): string {
+/** An EVM address, or an address with the CosmWasm chain's prefix, as the index's 0x-hex form. */
+export function accountHex(raw: string, prefix: string): string {
   if (isAddress(raw, { strict: false })) return raw.toLowerCase();
   try {
-    return `0x${Buffer.from(neutronBytes(raw)).toString('hex')}`;
+    return `0x${Buffer.from(neutronBytes(raw, prefix)).toString('hex')}`;
   } catch {
-    throw new ApiError('BAD_REQUEST', 'account must be a 0x EVM address or a neutron1 address.');
+    throw new ApiError('BAD_REQUEST', `account must be a 0x EVM address or a ${prefix}1 address.`);
   }
 }
 
 export async function transfersOf(account: string, limit: number) {
-  const hex = accountHex(account);
+  const hex = accountHex(account, (await deployment()).neutron.chain.bech32_prefix);
   const rows = await query<MessageRow>((db) => db`select * from public.account_transfers(${hex}, ${limit})`);
   return rows.map(transferView);
 }

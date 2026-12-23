@@ -18,6 +18,7 @@ export const POST = route('network.reports', async (req, _ctx, ref) => {
   const body = await readJson(req, MAX_BODY_BYTES);
   const v = await verifyEnvelope(body, {
     network: serverEnv().network,
+    bech32Prefix: dep.neutron.chain.bech32_prefix,
     chainId: dep.sepolia.chain_id,
     bondManager: dep.sepolia.contracts.bond_manager,
     nowSeconds: Math.floor(Date.now() / 1000),

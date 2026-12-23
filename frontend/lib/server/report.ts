@@ -67,7 +67,7 @@ export function reportDomain(chainId: number, bondManager: Address) {
 /** Parses, checks freshness and recovers the signer. Throws ApiError on any failure. */
 export async function verifyEnvelope(
   body: unknown,
-  ctx: { network: string; chainId: number; bondManager: Address; nowSeconds: number },
+  ctx: { network: string; bech32Prefix: string; chainId: number; bondManager: Address; nowSeconds: number },
 ): Promise<Verified> {
   const parsed = envelopeSchema.safeParse(body);
   if (!parsed.success) {
@@ -80,9 +80,9 @@ export async function verifyEnvelope(
   let neutronAddress: Uint8Array | null = null;
   if (e.report.neutronAddress !== '') {
     try {
-      neutronAddress = neutronBytes(e.report.neutronAddress);
+      neutronAddress = neutronBytes(e.report.neutronAddress, ctx.bech32Prefix);
     } catch {
-      throw new ApiError('BAD_REQUEST', 'Invalid report: report.neutronAddress is not a neutron address');
+      throw new ApiError('BAD_REQUEST', 'Invalid report: report.neutronAddress is not an address on the Cosmos chain');
     }
   }
   const age = ctx.nowSeconds - e.report.issuedAt;

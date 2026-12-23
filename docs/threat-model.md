@@ -21,10 +21,10 @@ Status labels:
 
 | ID | Assumption | If it fails |
 |---|---|---|
-| A-1 | Less than 1/3 of Neutron voting power is Byzantine, within the trusting period | Two conflicting headers can both carry valid quorums. The client freezes (I-8), but a forged-yet-validly-signed header can be finalized before the conflict appears. |
+| A-1 | Less than 1/3 of Neutron voting power is Byzantine, within the trusting period | Two conflicting headers can both carry valid quorums. The client freezes (I-8), but a forged-yet-validly-signed header can be finalized before the conflict appears. The public testnet, `dorado-1`, had 4 validators on 2026-12-23, so this rests on very few parties there. |
 | A-2 | Fewer than 342 of the 512 sync-committee members (2/3) sign a false header | Forged Sepolia → Neutron messages. The same assumption is made by every Ethereum light client. |
 | A-3 | At least **one** honest watcher is live and can land a transaction on Sepolia within W | A header with a forged signature finalizes. Forged Neutron → Sepolia messages can then execute, up to the vault's rate limit, until the guardian freezes the light client or pauses the vault. The forger can also name its own key as the next validator set and keep submitting validly signed headers. A freeze stops this, and the owner's recovery drops every state it finalized (SPEC §10). |
-| A-4 | The deployment checkpoints (Tendermint consensus state, Ethereum bootstrap root) are correct | Both light clients would follow a fake chain. Each checkpoint's source is published in `deployments/<network>.json` so anyone can check it. |
+| A-4 | The deployment checkpoints (Tendermint consensus state, Ethereum bootstrap root) are correct | Both light clients would follow a fake chain. Each checkpoint's block hash or root is published in `deployments/records/<network>.json` so anyone can check it. |
 | A-5 | Owner and guardian keys are not compromised | The owner can recover the client to an arbitrary state, which is effectively a trusted reset. A guardian can only stop the client and the vault, and the owner can replace it. Testnet only; mainnet would need a timelock and multisig. |
 | A-6 | The Ed25519 verifier is exactly ZIP-215 | If it is stricter, honest relayers can be slashed; if looser, forgeries survive a challenge (SPEC §6.5). |
 | A-7 | Sepolia and Neutron are live and do not reorganize finalized blocks | Standard finality assumption. Neither light client ever accepts non-final state. |

@@ -12,7 +12,7 @@ import { useLive } from '@/lib/client/live';
 import type { SepoliaAccount, TusdcOverview } from '@/lib/client/types';
 import { useSepoliaWrite, useWallet } from '@/lib/client/wallet';
 
-// Free test ETH for Sepolia gas. Neutron testnet NTRN comes from the network's own faucet,
+// Free test ETH for Sepolia gas. The Cosmos chain's fee token comes from the network's own faucet,
 // named in its docs; on a local devnet both are funded at genesis.
 const SEPOLIA_ETH_FAUCETS = [
   { name: 'Google Cloud Web3 faucet', href: 'https://cloud.google.com/application/web3/faucet/ethereum/sepolia' },
@@ -41,9 +41,9 @@ export function FaucetPage() {
       <Eyebrow>FAUCET</Eyebrow>
       <h1 className="mt-2.5 font-display text-4xl text-stone-100 sm:text-[52px]">Test tUSDC, free.</h1>
       <p className="mt-2.5 max-w-2xl text-stone-300">
-        tUSDC is a test token on Sepolia with no value. Claim it here, then bridge it to Neutron and back. {cfg.env === 'devnet'
+        tUSDC is a test token on Sepolia with no value. Claim it here, then bridge it to {cfg.neutron.name} and back. {cfg.env === 'devnet'
           ? 'This is a local devnet: accounts are funded with gas at genesis.'
-          : 'You also need a little Sepolia ETH for gas, and testnet NTRN for burns on Neutron.'}
+          : `You also need a little Sepolia ETH for gas, and testnet ${cfg.neutron.feeSymbol} for burns on ${cfg.neutron.name}.`}
       </p>
 
       <div className="mt-8 flex flex-wrap items-start gap-6">
@@ -107,7 +107,7 @@ export function FaucetPage() {
                 </li>
               ))}
             </ul>
-            <p className="mt-3 text-sm text-stone-400">For Neutron, use the testnet faucet listed in the Neutron documentation.</p>
+            <p className="mt-3 text-sm text-stone-400">For {cfg.neutron.feeSymbol}, use the testnet faucet listed in the {cfg.neutron.name} documentation.</p>
           </section>
         )}
       </div>

@@ -2,13 +2,17 @@ import type { Metadata } from 'next';
 import { AppProviders } from '@/components/ui/AppProviders';
 import { SiteFooter } from '@/components/ui/SiteChrome';
 import { NeutronWalletProvider } from '@/lib/client/keplr';
+import { deployment } from '@/lib/server/deployment';
 import { publicConfig } from '@/lib/server/public-config';
 import { TusdcHeader } from './_components/TusdcHeader';
 
-export const metadata: Metadata = {
-  title: { default: 'tUSDC bridge', template: '%s · tUSDC on Tessera' },
-  description: 'Move test USDC between Sepolia and Neutron, proven against each chain’s consensus.',
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { name } = (await deployment()).neutron.chain;
+  return {
+    title: { default: 'tUSDC bridge', template: '%s · tUSDC on Tessera' },
+    description: `Move test USDC between Sepolia and ${name}, proven against each chain’s consensus.`,
+  };
+}
 
 export default async function TusdcLayout({ children }: { children: React.ReactNode }) {
   const config = await publicConfig();

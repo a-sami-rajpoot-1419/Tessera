@@ -94,7 +94,7 @@ BROADCAST="$ROOT/contracts-evm/broadcast/Deploy.s.sol/$EVM_CHAIN_ID/run-latest.j
     TM_TRUSTED_HEIGHT=$TRUSTED TM_TRUSTED_APP_HASH=0x$(jq -r .app_hash <<<"$H") \
     TM_TRUSTED_VALIDATORS_HASH=0x$(jq -r .validators_hash <<<"$H") \
     TM_TRUSTED_NEXT_VALIDATORS_HASH=0x$(jq -r .next_validators_hash <<<"$H") TM_TRUSTED_TIMESTAMP_NS=$TIME_NS \
-    forge script script/Deploy.s.sol --rpc-url "$EVM_RPC" --private-key "$EVM_DEPLOYER_KEY" --broadcast --slow >&2
+    env -u SEPOLIA_DEPLOYER_PRIVATE_KEY forge script script/Deploy.s.sol --rpc-url "$EVM_RPC" --private-key "$EVM_DEPLOYER_KEY" --broadcast --slow >&2
 )
 created() { jq -r --arg n "$1" '[.transactions[] | select(.transactionType == "CREATE" and .contractName == $n) | .contractAddress][0]' "$BROADCAST"; }
 TUSDC=$(created TUSDC)
@@ -138,7 +138,9 @@ jq -n --arg net "$NETWORK" --argjson cid "$EVM_CHAIN_ID" --arg sd "$SEPOLIA_DOMA
     network: $net, version: 2,
     sepolia: {chain_id: $cid, domain: $sd, start_block: $sb, contracts: {
       outbox: $ob, inbox: $ib, tendermint_light_client: $lc, bond_manager: $bm, bridge_vault: $v, tusdc: $t}},
-    neutron: {chain_id: $ncid, domain: $nd, start_height: $sh, contracts: {
+    neutron: {chain_id: $ncid, domain: $nd, start_height: $sh,
+      chain: {name: "Neutron", bech32_prefix: "neutron", fee_denom: "untrn", fee_symbol: "NTRN",
+        fee_decimals: 6, gas_price: "0.01"}, contracts: {
       outbox: $nob, inbox: $nib, eth_light_client: $elc, bridge_mint: $nbm}}
   }' >"$OUT"
 echo "wrote $OUT" >&2
