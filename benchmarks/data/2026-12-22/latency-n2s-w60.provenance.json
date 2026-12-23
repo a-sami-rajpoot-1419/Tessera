@@ -8,9 +8,9 @@
     "neutron_side": "4-validator Neutron v11.1.0 localnet tessera-local-1 (docker, one host)"
   },
   "rpc": "local nodes on the same host",
-  "commit": "107f2b264a4a379c960fecde1e48d28fb904f2c9",
-  "started_at": "2026-12-22T22:43:45Z",
-  "finished_at": "2026-12-22T23:32:33Z",
+  "commit": "141e90f7385d7247e96f5d860582c9651a061a51",
+  "started_at": "2026-12-23T01:22:58Z",
+  "finished_at": "2026-12-23T02:08:28Z",
   "params": {
     "challenge_window_s": 60,
     "transfers": 30,
@@ -25,7 +25,7 @@
   "sequencing": "one transfer at a time; the next is sent after the recipient is paid",
   "wall_clock": "broadcast = before the neutrond CLI call; paid = first 0.25 s poll of the recipient balance on anvil that shows the payment",
   "tools": {
-    "anvil": "anvil Version: 1.8.1",
+    "anvil": "anvil Version: 1.10.1",
     "neutrond": "11.1.0",
     "go": "go version go1.27.5 linux/amd64",
     "node": "v26.15.1",
@@ -35,6 +35,10 @@
     "cpu": "Intel(R) Core(TM) i5-10310U CPU @ 1.70GHz",
     "cores": 8,
     "memory_gb": 30,
-    "kernel": "Linux 7.2.15-76070215-generic"
+    "kernel": "Linux 7.2.15-76070215-generic",
+    "load_average_1_5_15m": {
+      "start": "1.47 1.24 2.93",
+      "end": "1.51 0.96 0.97"
+    }
   }
 }
