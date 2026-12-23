@@ -58,6 +58,23 @@ func New(t *testing.T) *Env {
 		}
 	}
 
+	// The devnet end-to-end run migrates this server as its superuser, so Tessera's roles may
+	// exist without the migrator having created them. Give it what Postgres gives a creator:
+	// the admin option, without inheriting or assuming the role. The lock covers test
+	// packages that run at the same time.
+	_, err = root.Exec(ctx, `do $$
+		declare r name;
+		begin
+			perform pg_advisory_xact_lock(hashtext('tessera testdb roles'));
+			for r in select rolname from pg_roles
+				where rolname in ('tessera_writer', 'tessera_relayer', 'tessera_web')
+				and not pg_has_role('`+MigratorRole+`', oid, 'MEMBER WITH ADMIN OPTION')
+			loop
+				execute format('grant %I to `+MigratorRole+` with admin true, inherit false, set false', r);
+			end loop;
+		end $$`)
+	require.NoError(t, err)
+
 	buf := make([]byte, 6)
 	_, err = rand.Read(buf)
 	require.NoError(t, err)
