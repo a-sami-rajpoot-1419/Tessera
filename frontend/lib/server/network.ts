@@ -430,6 +430,17 @@ export function overlayHeaders(rows: HeaderRow[], live: Unfinalized | null, stat
     .slice(0, limit);
 }
 
+/** One header by its pending ID, up to Sepolia's newest block; null when nothing knows it yet. */
+export async function headerByPendingId(id: string): Promise<HeaderView | null> {
+  const live = await unfinalized();
+  const rows = await query<HeaderRow>(
+    (db) => db`select pending_id, height, trusted_height, submitter, deadline, status, challenger,
+                      challenged_index, submitted_tx, submitted_block_time, resolved_tx, resolved_block_time
+                 from public.tm_headers where pending_id = ${id}`,
+  );
+  return overlayHeaders(rows, live, null, Infinity).find((h) => h.pendingId === id) ?? null;
+}
+
 export async function headerList(status: HeaderStatus | null, limit: number) {
   const live = await unfinalized();
   // Headers that ended above the index may have any status in it, so they are read whatever

@@ -2,7 +2,8 @@
 """Keeps the documentation true to the code and the benchmark data.
 
 It fills in every tagged figure, table and diagram, writes versions.txt and
-frontend/data/docs.json (the pages the website serves at /docs), and checks links, anchors
+frontend/data/docs.json (the pages the website serves at /docs), copies the public deployment
+into frontend/data/deployment.json, which the website is built with, and checks links, anchors
 and coverage: each API route, relayer setting, role, alert and table must be documented.
 
   python3 scripts/docs.py           write the outputs, then run the checks
@@ -29,6 +30,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SITE = ROOT / "frontend" / "data" / "docs.json"
 VERSIONS = ROOT / "versions.txt"
+DEPLOYMENT = "deployments/testnet.json"
+SITE_DEPLOYMENT = "frontend/data/deployment.json"
 
 # The website's pages, in sidebar order: (group, [(slug, title, file, description)]).
 # The overview is served at /docs itself.
@@ -250,6 +253,8 @@ API_ERRORS = {
     "INTERNAL": "An unexpected failure. Quote the `ref` when reporting it.",
     "CHAIN_UNAVAILABLE": "A chain's RPC is not answering",
     "INDEX_UNAVAILABLE": "The database is not answering",
+    "NOT_HUMAN": "The Turnstile check did not pass",
+    "DEMO_UNAVAILABLE": "The attack demonstration is off, or its attacker cannot act now",
     "NOT_CONFIGURED": "The website is not configured for this deployment yet",
     "UPSTREAM_TIMEOUT": "A chain took too long to answer",
 }
@@ -514,7 +519,8 @@ def main() -> None:
         "api_errors": md_api_errors(),
     }
     docs = {p: render(p, read(p), vals, tabs) for p in paths}
-    outputs = {**docs, SITE.relative_to(ROOT).as_posix(): site_json(docs), VERSIONS.name: versions_txt()}
+    outputs = {**docs, SITE.relative_to(ROOT).as_posix(): site_json(docs), VERSIONS.name: versions_txt(),
+               SITE_DEPLOYMENT: read(DEPLOYMENT)}
     stale = [p for p, text in outputs.items() if not (ROOT / p).is_file() or read(p) != text]
 
     problems = check_links(docs) + check_figures(docs) + check_diagrams(docs) + check_coverage(docs) + check_parameters(docs)

@@ -1,6 +1,6 @@
 import { toBech32 } from '@cosmjs/encoding';
 import { describe, expect, it } from 'vitest';
-import { domainOf, gasFee, neutronBytes, parseDeployment } from './manifest';
+import { domainOf, gasFee, loadDeployment, neutronBytes, parseDeployment } from './manifest';
 
 const contract = (b: number) => toBech32('neutron', new Uint8Array(32).fill(b));
 const evm = (b: number) => `0x${b.toString(16).padStart(2, '0').repeat(20)}`;
@@ -129,4 +129,9 @@ describe('neutronBytes', () => {
     expect(neutronBytes(toBech32('neutron', new Uint8Array(32).fill(7)), 'neutron')).toHaveLength(32);
     expect(() => neutronBytes(toBech32('neutron', new Uint8Array(64), 200), 'neutron')).toThrow(/length|limit/i);
   });
+});
+
+it('uses the bundled deployment without a directory, and only for its own network', async () => {
+  expect((await loadDeployment(null, 'testnet')).sepolia.chain_id).toBe(11155111);
+  await expect(loadDeployment(null, 'devnet')).rejects.toThrow(/the bundled deployment: network is testnet, expected devnet/);
 });

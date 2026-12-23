@@ -55,7 +55,7 @@ With `ETHERSCAN_API_KEY` and `SEPOLIA_RPC_URL` set, `scripts/testnet/verify.sh` 
 
 [`deploy/relayers/compose.yml`](../deploy/relayers/compose.yml) runs both operators in containers that restart after a crash or a reboot. It needs Docker with the Compose plugin and about 1 GB of memory.
 
-1. **Copy the settings.** Next to `compose.yml`, copy `network.env.example` to `network.env` and fill in the database login. Add `testnet-operator-a.env` and `testnet-operator-b.env` from `.secrets/`. Run `chmod 600` on all three. The deployer's and adversary's keys stay off the server.
+1. **Copy the settings.** Next to `compose.yml`, copy `network.env.example` to `network.env` and fill in the database login. Add `testnet-operator-a.env` and `testnet-operator-b.env` from `.secrets/`. Run `chmod 600` on all three. The deployer's key stays off the server, and so does the adversary's unless you run the [attack demonstration](#run-the-attack-demonstration).
 
 2. **Bond** each operator, once. See [Run a relayer](run-a-relayer.md).
 
@@ -71,7 +71,36 @@ With `ETHERSCAN_API_KEY` and `SEPOLIA_RPC_URL` set, `scripts/testnet/verify.sh` 
    docker compose -f deploy/relayers/compose.yml ps
    ```
 
-Health and metrics listen on the server's own loopback address only, so the firewall needs no open port except SSH.
+Health and metrics listen on the server's own loopback address only, so the firewall needs no open port except SSH. The images build for x86-64 and ARM64.
+
+A new version may need a newer database. Run `tessera migrate` first: running relayers accept a newer schema, but a relayer refuses to start on an older one.
+
+## Publish the website
+
+The site in `frontend/` runs on Vercel, or in the container from [`frontend/Dockerfile`](../frontend/Dockerfile).
+
+1. **Create the project** with `frontend` as its root directory. The framework and the Node.js version are detected.
+2. **Set the variables** of the website section in [`.env.example`](../.env.example), with `TESSERA_ENV` and `TESSERA_NETWORK` set to `testnet`. On Vercel, `TESSERA_CLIENT_IP_HEADER` is `x-real-ip`. Leave `TESSERA_DEPLOYMENTS_DIR` unset: the build carries the public deployment.
+3. **Deploy and check** that `/api/v1/health` answers `"ok": true`.
+4. **List the operators:** set `TESSERA_REPORT_URL` to the site's address in `network.env` and restart the relayers.
+
+A missing or invalid variable stops the server at start, and its log names the variable.
+
+## Run the attack demonstration
+
+Visitors of `/network/attack` can have a header forged. The website queues the request in the database and a separate service, `tessera-adversary -serve`, submits the header with its own key and bond. The service needs no open port, and the website holds no key.
+
+1. Create a Turnstile widget for the site's host name in the Cloudflare dashboard. Set `TESSERA_TURNSTILE_SITE_KEY` and `TESSERA_TURNSTILE_SECRET` on the website.
+2. Copy `.secrets/testnet-adversary.env` next to `compose.yml` and run `chmod 600` on it.
+3. Start it with the operators:
+
+   ```bash
+   docker compose -f deploy/relayers/compose.yml --profile demo up -d --build
+   ```
+
+**It costs test ETH.** Each attack loses one minimum bond: half is burned and half goes to the watcher that caught it. The database allows one attack every 10 minutes and 5 a day, for all visitors together. When the attacker cannot pay for another bond, the page says so and accepts no request.
+
+**It cannot harm the bridge.** The header is the chain's own, with one signature broken. If every watcher were down, it would finalize a true state.
 
 ## Alerts
 

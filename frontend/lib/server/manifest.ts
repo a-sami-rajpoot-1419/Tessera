@@ -1,4 +1,5 @@
 import 'server-only';
+import bundled from '@/data/deployment.json';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fromBech32 } from '@cosmjs/encoding';
@@ -141,10 +142,14 @@ export function parseDeployment(text: string): Deployment {
 }
 
 /** Reads and validates dir/<network>.json. */
-export async function loadDeployment(dir: string, network: string): Promise<Deployment> {
+/**
+ * The network's manifest from `dir`, or the one bundled with the site when `dir` is null: a
+ * serverless host ships only the site's own files.
+ */
+export async function loadDeployment(dir: string | null, network: string): Promise<Deployment> {
   if (!NETWORK_NAME.test(network)) throw new Error('network name is invalid');
-  const file = path.join(dir, `${network}.json`);
-  const d = parseDeployment(await readFile(file, 'utf8'));
+  const file = dir === null ? 'the bundled deployment' : path.join(dir, `${network}.json`);
+  const d = parseDeployment(dir === null ? JSON.stringify(bundled) : await readFile(file, 'utf8'));
   if (d.network !== network) throw new Error(`${file}: network is ${d.network}, expected ${network}`);
   return d;
 }

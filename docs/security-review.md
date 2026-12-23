@@ -253,5 +253,5 @@ No High or Medium finding is open.
 
 ### Residual risk
 
-- A full Sepolia → Neutron message through the real light client needs a commitment written by a deployed Sepolia outbox in a finalized block. That runs at testnet deployment (phase 10). Until then, the inbox is tested with real MPT proofs and a stand-in client (§2), and the light client with real Sepolia data and a real storage proof.
+- A full Sepolia → Neutron message through the real light client needs a commitment written by a deployed Sepolia outbox in a finalized block. It cannot run on local chains, where the inbox is tested with real MPT proofs and a stand-in client (§2), and the light client with real Sepolia data and a real storage proof. On the public testnets it has run ([transactions](demo-evidence.md)).
 - The BLS host functions are trusted as part of wasmvm (cosmwasm-crypto 3.0.12).

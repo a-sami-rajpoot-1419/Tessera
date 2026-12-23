@@ -3,7 +3,9 @@
 # that submitted it. Setup: docs/operations.md, "Run the relayers on a server".
 #
 # Files beside this one, chmod 600, never committed: network.env (from network.env.example),
-# testnet-operator-a.env and testnet-operator-b.env (from relayer/cmd/tessera-keys).
+# testnet-operator-a.env and testnet-operator-b.env (from relayer/cmd/tessera-keys). The
+# adversary, which forges a header when a website visitor asks for one, starts only with
+# `--profile demo` and needs testnet-adversary.env.
 name: tessera
 
 x-operator: &operator
@@ -34,3 +36,10 @@ services:
     env_file: [network.env, testnet-operator-b.env]
     environment: { TESSERA_OPERATOR: operator-b }
     ports: ["127.0.0.1:9302:9090"]
+
+  adversary:
+    <<: *operator
+    profiles: [demo]
+    build: { context: ../../relayer, target: adversary }
+    image: tessera-adversary
+    env_file: [network.env, testnet-adversary.env]

@@ -40,7 +40,8 @@ export function checkEndpoint(env: EnvName, raw: string, schemes: string[]): str
 const raw = z.object({
   TESSERA_ENV: envName,
   TESSERA_NETWORK: z.string().regex(/^[a-z0-9][a-z0-9-]{0,31}$/, 'must be a network name'),
-  TESSERA_DEPLOYMENTS_DIR: z.string().min(1),
+  // Unset: the public deployment this site was built with (data/deployment.json).
+  TESSERA_DEPLOYMENTS_DIR: z.string().min(1).optional(),
   SEPOLIA_RPC_URLS: z.string().min(1),
   NEUTRON_RPC_URLS: z.string().min(1),
   TESSERA_WEB_DATABASE_URL: z.string().min(1),
@@ -50,18 +51,22 @@ const raw = z.object({
   TESSERA_CLIENT_IP_HEADER: z.enum(['x-real-ip', 'cf-connecting-ip', 'x-forwarded-for', 'none']),
   TESSERA_NETWORK_HOST: hostname.optional(),
   TESSERA_TUSDC_HOST: hostname.optional(),
+  // Cloudflare Turnstile: both turn the public forged-header demonstration on.
+  TESSERA_TURNSTILE_SITE_KEY: z.string().min(1).optional(),
+  TESSERA_TURNSTILE_SECRET: z.string().min(1).optional(),
 });
 
 export type ServerEnv = {
   env: EnvName;
   network: string;
-  deploymentsDir: string;
+  deploymentsDir: string | null;
   sepoliaRpcUrls: string[];
   neutronRpcUrls: string[];
   databaseUrl: string;
   rateLimitSecret: string;
   clientIpHeader: z.infer<typeof raw>['TESSERA_CLIENT_IP_HEADER'];
   hosts: { network?: string; tusdc?: string };
+  turnstile: { siteKey: string; secret: string } | null;
 };
 
 export class ConfigError extends Error {
@@ -72,6 +77,9 @@ export class ConfigError extends Error {
 }
 
 const MAX_ENDPOINTS = 5;
+
+// Cloudflare's published test keys pass or fail every visitor alike.
+const TURNSTILE_TEST_KEY = /^[123]x0{8}/;
 
 function endpointList(env: EnvName, name: string, value: string, schemes: string[], problems: string[]) {
   const list = value.split(',').map((s) => s.trim()).filter(Boolean);
@@ -103,17 +111,26 @@ export function parseServerEnv(source: Record<string, string | undefined>): Serv
   if (e.TESSERA_ENV !== 'devnet' && e.TESSERA_CLIENT_IP_HEADER === 'none') {
     problems.push('TESSERA_CLIENT_IP_HEADER: a testnet deployment must name the proxy header that carries the client address');
   }
+  const siteKey = e.TESSERA_TURNSTILE_SITE_KEY;
+  const secret = e.TESSERA_TURNSTILE_SECRET;
+  if (!siteKey !== !secret) {
+    problems.push('TESSERA_TURNSTILE_SITE_KEY, TESSERA_TURNSTILE_SECRET: set both, or neither');
+  }
+  if (e.TESSERA_ENV !== 'devnet' && [siteKey, secret].some((k) => k && TURNSTILE_TEST_KEY.test(k))) {
+    problems.push('TESSERA_TURNSTILE_*: a testnet deployment must not use Turnstile’s test keys');
+  }
   if (problems.length) throw new ConfigError(problems);
   return {
     env: e.TESSERA_ENV,
     network: e.TESSERA_NETWORK,
-    deploymentsDir: e.TESSERA_DEPLOYMENTS_DIR,
+    deploymentsDir: e.TESSERA_DEPLOYMENTS_DIR ?? null,
     sepoliaRpcUrls: sepolia,
     neutronRpcUrls: neutron,
     databaseUrl: e.TESSERA_WEB_DATABASE_URL,
     rateLimitSecret: e.TESSERA_RATE_LIMIT_SECRET,
     clientIpHeader: e.TESSERA_CLIENT_IP_HEADER,
     hosts: { network: e.TESSERA_NETWORK_HOST, tusdc: e.TESSERA_TUSDC_HOST },
+    turnstile: siteKey && secret ? { siteKey, secret } : null,
   };
 }
 

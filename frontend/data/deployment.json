@@ -1,0 +1,39 @@
+{
+  "network": "testnet",
+  "version": 2,
+  "sepolia": {
+    "chain_id": 11155111,
+    "domain": "0xafa90c317deacd3d68f330a30f96e4fa7736e35e8d1426b2e1b2c04bce1c2fb7",
+    "start_block": 12396802,
+    "contracts": {
+      "outbox": "0xfb0e2f592823e489d90886b5b8dcb755bdad1c2f",
+      "inbox": "0x7d34e93ccb16f9e5afbf01321ae31cd575b0adb4",
+      "tendermint_light_client": "0xf86ca753d6de9e0cd766e4920f2d3ac4ee1f3f53",
+      "bond_manager": "0xaf7820a7547cb9bac50cb7da356cb3c83eb0504c",
+      "bridge_vault": "0xdc3649002bdd698a4ba70ef4ae5783aea58a9a4e",
+      "tusdc": "0x11514d883505c14cda17d0f2b6bbbc5a4773d842"
+    }
+  },
+  "neutron": {
+    "chain_id": "dorado-1",
+    "domain": "0x378c54eb5a2ea69ef0d84b322224d5face2ec6348a49d0960d9e8e92b97d1562",
+    "start_height": 26767786,
+    "chain": {
+      "name": "Fetch.ai",
+      "bech32_prefix": "fetch",
+      "fee_denom": "atestfet",
+      "fee_symbol": "TESTFET",
+      "fee_decimals": 18,
+      "gas_price": "1000000000",
+      "rpc": "https://rpc-dorado.fetch.ai",
+      "rest": "https://rest-dorado.fetch.ai",
+      "explorer_tx": "https://companion.fetch.ai/dorado-1/transactions/"
+    },
+    "contracts": {
+      "outbox": "fetch1drml357yrgcrskscn4m7shmx0vlw7xzyc9m2x7p7hvzsqra7dy2q36k39m",
+      "inbox": "fetch15m0shmms5pay5hvpj9va4axm9alwkegeky383dvtljaumt6j0pkq5a54y0",
+      "eth_light_client": "fetch13r96vt8jw02xqzcwd35lu8w4n5jkcp9k3f0l35zjvmd0g7gkkz7s09rvyv",
+      "bridge_mint": "fetch1rrle0rm3sqjzackqt578ysg0mw0szcg34qd3s2jnu7xmtlml0wvqazpwty"
+    }
+  }
+}

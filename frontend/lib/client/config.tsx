@@ -34,6 +34,8 @@ export type PublicConfig = {
    * own host, its origin from another host when it has one, else its path ('/network').
    */
   links: { network: string; tusdc: string };
+  /** The public forged-header demonstration is set up on this site. */
+  attackDemo: boolean;
   source: string;
 };
 

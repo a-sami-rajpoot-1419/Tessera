@@ -21,6 +21,8 @@ All tables are in the `tessera` schema.
 | `relayer_reports` | Signed reports from relayers run by anyone |
 | `cursors` | How far each chain has been indexed |
 | `rate_limits` | Request counters for the website, under hashed keys |
+| `attack_requests` | Forged headers visitors asked for, and what each led to |
+| `attacker` | Whether the demonstration's attacker is running and holds a bond |
 | `benchmark_runs` | Reserved for testnet measurements. The benchmark page does not read it. |
 
 Views in the `public` schema expose this data for reading. The `messages` view works out each transfer's stage and duration. Headers dropped by a light-client recovery stay as history, and the `tm_headers` view marks them `superseded`; they never make a transfer deliverable.
@@ -38,7 +40,7 @@ Views in the `public` schema expose this data for reading. The `messages` view w
 | Role | Can do |
 |---|---|
 | Administrator | Apply migrations |
-| `tessera_relayer` | Call the relayer's write functions |
-| `tessera_web` | Read the public views, store verified reports and count requests |
+| `tessera_relayer` | Call the write functions of the relayer and of the demonstration's attacker |
+| `tessera_web` | Read the public views, store verified reports, count requests and queue a forged header |
 
 After each migration, an audit compares the actual permissions with this model and fails if anything extra is allowed.
