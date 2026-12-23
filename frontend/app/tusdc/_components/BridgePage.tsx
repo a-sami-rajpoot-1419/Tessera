@@ -51,7 +51,7 @@ export function BridgePage() {
           <Tile label="CHALLENGE WINDOW" source={n?.params.source ?? 'sepolia'} loading={net.loading}>
             {n ? duration(n.params.lightClient.challengeWindowSeconds) : '—'}
           </Tile>
-          <Tile label="MEASURED N → S" source={o?.latency.source ?? 'index'} loading={ov.loading}>
+          <Tile label={`MEASURED ${cosmos.toUpperCase()} → SEPOLIA`} source={o?.latency.source ?? 'index'} loading={ov.loading}>
             {n2s && n2s.p50Seconds !== null ? (
               <>
                 {duration(n2s.p50Seconds)} <span className="text-xs text-stone-400">median, n={count(n2s.samples)}</span>

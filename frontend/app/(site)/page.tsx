@@ -16,7 +16,7 @@ export default async function LandingPage() {
           <span className="text-stone-400 italic">Nobody to trust in between.</span>
         </h1>
         <p className="mx-auto mt-7 max-w-[680px] text-lg leading-relaxed text-stone-300">
-          Tessera carries messages between Sepolia and {cosmos}. Sepolia verifies {cosmos}&apos;s validator signatures,
+          Tessera carries messages between Sepolia and {cosmos}. Sepolia verifies {cosmos}&apos;s validator signatures,{' '}
           {cosmos} verifies Ethereum&apos;s sync committee, and every message is proven against the other chain&apos;s
           state.
         </p>

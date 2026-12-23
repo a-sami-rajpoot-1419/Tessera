@@ -34,7 +34,7 @@ export function DeliverYourself({ transfer, onDelivered }: { transfer: TransferD
       <section className={panel}>
         <h2 className={title}>DELIVER IT YOURSELF</h2>
         <p className="mt-2.5 text-sm leading-relaxed text-stone-300">
-          Transfers to {cosmos} are delivered by executors with a Merkle-Patricia proof of the lock. Delivery from this page covers
+          Transfers to {cosmos} are delivered by executors with a Merkle-Patricia proof of the lock. Delivery from this page covers{' '}
           {cosmos} → Sepolia; anyone can run an executor for this direction.
         </p>
         <a href={appHref(cfg, 'network', '/onboard')} className="mt-2.5 inline-block text-sm">
