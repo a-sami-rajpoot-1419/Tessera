@@ -2,6 +2,9 @@ stateDiagram-v2
   [*] --> Pending: submitHeader (cheap checks pass, bond locked)
   Pending --> Rejected: challengeSignature finds an invalid signature (bond slashed 50/50)
   Pending --> Finalized: finalize after deadline (bond unlocked)
-  Finalized --> Frozen: a different header finalizes at the same height
+  Pending --> Discarded: finalize while frozen or after a recovery (bond unlocked)
+  Finalized --> Frozen: a conflicting header finalizes, or the guardian or owner freezes
   Rejected --> [*]
-  Frozen --> Finalized: owner recover (trusted action)
+  Discarded --> [*]
+  Frozen --> Recovered: owner recover (trusted action, new epoch)
+  Recovered --> Pending: submitHeader against the recovered state only

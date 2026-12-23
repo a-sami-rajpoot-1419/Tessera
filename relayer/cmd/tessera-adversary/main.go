@@ -1,7 +1,9 @@
 // Command tessera-adversary attacks a Tessera deployment the one way an optimistic light
 // client invites: it submits a real Neutron header with one corrupted validator signature,
 // bonded with its own key, so the deployment's watchers can be seen catching it (SPEC §6.4,
-// E3). It is a separate binary so the relayer never carries attack code.
+// E3). With -app-hash the header also claims that state root, which is what a watcher
+// compares once such a header is finalized (E12). It is a separate binary so the relayer
+// never carries attack code.
 //
 // Configuration comes from the environment, like the relayer's: TESSERA_DEPLOYMENTS_DIR,
 // TESSERA_NETWORK, SEPOLIA_RPC_URL, NEUTRON_RPC_URL and ADVERSARY_EVM_PRIVATE_KEY.
@@ -20,6 +22,7 @@ import (
 
 	"github.com/cometbft/cometbft/types"
 	"github.com/ethereum/go-ethereum/common"
+	"github.com/ethereum/go-ethereum/common/hexutil"
 	"github.com/tessera-bridge/tessera/internal/chains/cosmos"
 	"github.com/tessera-bridge/tessera/internal/chains/evm"
 	"github.com/tessera-bridge/tessera/internal/contracts"
@@ -30,10 +33,11 @@ import (
 func main() {
 	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stderr, nil)))
 	wait := flag.Duration("wait", 0, "after submitting, wait up to this long for the header to be resolved and report how")
+	appHash := flag.String("app-hash", "", "claim this app hash (32 bytes of hex) instead of the block's own")
 	flag.Parse()
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
-	if err := run(ctx, *wait); err != nil {
+	if err := run(ctx, *wait, *appHash); err != nil {
 		slog.Error("adversary failed", "err", err)
 		os.Exit(1)
 	}
@@ -47,7 +51,7 @@ func env(key string) (string, error) {
 	return v, nil
 }
 
-func run(ctx context.Context, wait time.Duration) error {
+func run(ctx context.Context, wait time.Duration, appHash string) error {
 	var vals [5]string
 	for i, k := range []string{"TESSERA_DEPLOYMENTS_DIR", "TESSERA_NETWORK", "SEPOLIA_RPC_URL", "NEUTRON_RPC_URL", "ADVERSARY_EVM_PRIVATE_KEY"} {
 		v, err := env(k)
@@ -88,6 +92,14 @@ func run(ctx context.Context, wait time.Duration) error {
 	sh, err := neu.SignedHeader(ctx, int64(head)) // #nosec G115 -- heights fit
 	if err != nil {
 		return err
+	}
+	if appHash != "" {
+		b, err := hexutil.Decode(appHash)
+		if err != nil || len(b) != common.HashLength {
+			return errors.New("-app-hash must be 0x and 32 bytes of hex")
+		}
+		sh.AppHash = b
+		sh.Commit.BlockID.Hash = sh.Header.Hash()
 	}
 	set, err := neu.ValidatorSet(ctx, int64(head)) // #nosec G115
 	if err != nil {

@@ -49,8 +49,8 @@ export function Overview() {
         <LiveError live={ov} what="the network overview" />
         {o?.params.lightClient.frozen && (
           <div role="alert" className="rounded-[10px] border border-red-900 bg-stone-900 p-4 text-stone-200">
-            <strong>The Tendermint light client is frozen.</strong> Two different headers were finalized at one height,
-            so Neutron → Sepolia delivery is paused until the owner recovers the client.
+            <strong>The Tendermint light client is frozen.</strong> Conflicting headers or its guardian stopped it, so
+            Neutron → Sepolia delivery is paused until the owner recovers the client.
           </div>
         )}
       </div>

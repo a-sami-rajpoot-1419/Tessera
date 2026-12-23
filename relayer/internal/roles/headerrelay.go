@@ -85,7 +85,9 @@ func (r *HeaderRelay) Step(ctx context.Context) error {
 		return err
 	} else if frozen {
 		r.m.alerts.WithLabelValues(r.Name(), "client_frozen").Inc()
-		return errors.New("light client is frozen: misbehaviour was proven; owner recovery is required")
+		// A recovery drops every header in flight, so none of them covers a height any more.
+		clear(r.inflight)
+		return errors.New("light client is frozen, by conflicting headers or by its guardian: owner recovery is required")
 	}
 	pending, err := pendingHeaders(ctx, r.st)
 	if err != nil {

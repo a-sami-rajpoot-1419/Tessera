@@ -65,6 +65,7 @@ contract Deploy is Script {
             p.minBond,
             p.trustedHeight,
             p.trusted,
+            owner,
             owner
         );
         TesseraOutbox outbox = new TesseraOutbox(local, owner);

@@ -122,7 +122,7 @@ func (d *sepoliaDecoder) decode(logs []types.Log, blockTime func(uint64) (time.T
 				return err
 			}})
 		case addr == d.dep.Sepolia.Contracts.TendermintLightClient:
-			o, err := d.header(ev, f, tx, l.BlockNumber, bt)
+			o, err := d.header(ev, f, tx, l.BlockNumber, l.Index, bt)
 			if err != nil {
 				return nil, fmt.Errorf("%s: %w", at, err)
 			}
@@ -175,7 +175,7 @@ func (d *sepoliaDecoder) messageSent(id [32]byte, m Message, senders map[[32]byt
 	}}, nil
 }
 
-func (d *sepoliaDecoder) header(ev string, f map[string]any, tx store.Hash, block uint64, bt time.Time) (*op, error) {
+func (d *sepoliaDecoder) header(ev string, f map[string]any, tx store.Hash, block uint64, index uint, bt time.Time) (*op, error) {
 	pid, _ := f["pendingId"].([32]byte)
 	resolve := func(status string, challenger []byte, index *int32) *op {
 		r := store.HeaderResolved{PendingID: pid, Status: status, Challenger: challenger, ChallengedIndex: index,
@@ -198,6 +198,13 @@ func (d *sepoliaDecoder) header(ev string, f map[string]any, tx store.Hash, bloc
 			_, err := w.RecordHeaderSubmitted(ctx, s)
 			return err
 		}}, nil
+	case "Recovered":
+		r := store.ClientRecovered{Tx: tx, LogIndex: int32(index), Block: block, BlockTime: bt, // #nosec G115 -- log index in a block
+			Height: f["height"].(uint64), AppHash: f["appHash"].([32]byte)}
+		return &op{apply: func(ctx context.Context, w store.Writer) error {
+			_, err := w.RecordClientRecovered(ctx, r)
+			return err
+		}}, nil
 	case "HeaderFinalized":
 		return resolve(store.HeaderFinalized, nil, nil), nil
 	case "HeaderDiscarded":
@@ -212,7 +219,7 @@ func (d *sepoliaDecoder) header(ev string, f map[string]any, tx store.Hash, bloc
 		i := int32(idx.Int64())
 		return resolve(store.HeaderRejected, f["challenger"].(common.Address).Bytes(), &i), nil
 	}
-	return nil, nil // Recovered, ownership: not indexed
+	return nil, nil // Frozen, GuardianSet, ownership: not indexed
 }
 
 // unpack decodes a log of one of the deployment's contracts into its event name and
