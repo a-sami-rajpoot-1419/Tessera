@@ -37,7 +37,7 @@ this file, the charts or the website summary no longer match the data.
 - the method (the script that produced it);
 - the commit;
 - the network and RPC;
-- tool versions and hardware;
+- tool versions and hardware, and for latency runs the host's load average at the start and end (other work on the host slows every stage);
 - the date;
 - the sample count.
 

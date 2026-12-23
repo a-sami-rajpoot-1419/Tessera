@@ -20,6 +20,8 @@ mkdir -p "$OUT"
 BASE="$OUT/latency-n2s-w$W"
 STARTED=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 COMMIT=$(git rev-parse HEAD) # read now: HEAD may move during a run of an hour or more
+# Other work on the host slows every stage; the load averages put that on record.
+LOAD_START=$(cut -d' ' -f1-3 /proc/loadavg)
 
 TM_CHALLENGE_WINDOW=$W E2E_BENCH_TRANSFERS=$N E2E_BENCH_OUT="$BASE.jsonl" scripts/devnet/e2e.sh
 
@@ -29,6 +31,7 @@ jq -n --arg commit "$COMMIT" --arg started "$STARTED" --arg finished "$(date -u 
   --arg go "$(go version)" --arg node "$(cd frontend && node --version)" --arg postgres "$(docker exec "${TESSERA_TEST_DB_CONTAINER:-tessera-test-db}" postgres --version)" \
   --arg cpu "$(lscpu | sed -n 's/^Model name: *//p')" --argjson cores "$(nproc)" \
   --argjson mem_gb "$(free -g | awk '/^Mem:/{print $2}')" --arg kernel "$(uname -sr)" \
+  --arg load_start "$LOAD_START" --arg load_end "$(cut -d' ' -f1-3 /proc/loadavg)" \
   '{
     method: "scripts/bench/latency-devnet.sh (scripts/devnet/e2e.sh, E2E_BENCH_TRANSFERS)",
     kind: "latency", direction: "neutron-to-sepolia", network: "devnet",
@@ -46,6 +49,7 @@ jq -n --arg commit "$COMMIT" --arg started "$STARTED" --arg finished "$(date -u 
     sequencing: "one transfer at a time; the next is sent after the recipient is paid",
     wall_clock: "broadcast = before the neutrond CLI call; paid = first 0.25 s poll of the recipient balance on anvil that shows the payment",
     tools: {anvil: $anvil, neutrond: $neutrond, go: $go, node: $node, postgres: $postgres},
-    hardware: {cpu: $cpu, cores: $cores, memory_gb: $mem_gb, kernel: $kernel}
+    hardware: {cpu: $cpu, cores: $cores, memory_gb: $mem_gb, kernel: $kernel,
+      load_average_1_5_15m: {start: $load_start, end: $load_end}}
   }' >"$BASE.provenance.json"
 echo "wrote $BASE.jsonl and $BASE.provenance.json" >&2
