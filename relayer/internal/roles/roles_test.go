@@ -2,6 +2,7 @@ package roles
 
 import (
 	"bytes"
+	"errors"
 	"math/big"
 	"testing"
 	"time"
@@ -175,5 +176,25 @@ func TestSameState(t *testing.T) {
 		if m, k := sameState(tc.cs, 100, tc.h); m != tc.matches || k != tc.known {
 			t.Errorf("%s: matches %v known %v", tc.name, m, k)
 		}
+	}
+}
+
+func TestLostRaceIsNotAFailure(t *testing.T) {
+	reverted := errors.New("execute: transaction 0x1 reverted on-chain")
+	down := errors.New("rpc down")
+	inbox := func(done bool, err error) func() (bool, error) { return func() (bool, error) { return done, err } }
+
+	if err := lostRace(reverted, inbox(true, nil)); err != nil {
+		t.Fatalf("delivered by another executor, got %v", err)
+	}
+	if err := lostRace(reverted, inbox(false, nil)); !errors.Is(err, reverted) {
+		t.Fatalf("a real failure must stay one, got %v", err)
+	}
+	if err := lostRace(reverted, inbox(false, down)); !errors.Is(err, reverted) || !errors.Is(err, down) {
+		t.Fatalf("both failures must be kept, got %v", err)
+	}
+	refused := &contracts.RevertError{Name: "AlreadyExecuted"}
+	if err := lostRace(refused, func() (bool, error) { t.Fatal("needs no second read"); return false, nil }); err != nil {
+		t.Fatalf("refused as already executed, got %v", err)
 	}
 }

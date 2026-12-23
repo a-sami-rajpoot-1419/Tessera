@@ -32,7 +32,7 @@ function appForHost(host: string | null, env: ServerEnv | null): (typeof APPS)[n
   return null;
 }
 
-function pageCsp(nonce: string, dev: boolean, https: boolean): string {
+function pageCsp(nonce: string, dev: boolean, https: boolean, turnstile: boolean): string {
   return [
     `default-src 'self'`,
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${dev ? ` 'unsafe-eval'` : ''}`,
@@ -42,6 +42,9 @@ function pageCsp(nonce: string, dev: boolean, https: boolean): string {
     `font-src 'self'`,
     // The browser reads through this site's /api; wallets inject their own providers.
     `connect-src 'self'${dev ? ' ws:' : ''}`,
+    // Turnstile's widget, on the attack page. Its script is loaded by one of ours, which
+    // 'strict-dynamic' allows.
+    `frame-src ${turnstile ? 'https://challenges.cloudflare.com' : `'none'`}`,
     `object-src 'none'`,
     `base-uri 'self'`,
     `form-action 'self'`,
@@ -93,7 +96,7 @@ export async function proxy(req: NextRequest) {
   }
 
   const nonce = Buffer.from(crypto.randomUUID()).toString('base64');
-  const csp = pageCsp(nonce, dev, https);
+  const csp = pageCsp(nonce, dev, https, !!env?.turnstile);
   headers.set('x-nonce', nonce);
   headers.set('content-security-policy', csp);
 

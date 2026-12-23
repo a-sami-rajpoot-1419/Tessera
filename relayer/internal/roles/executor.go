@@ -119,11 +119,9 @@ func (e *Executor) toSepolia(ctx context.Context) error {
 
 func (e *Executor) executeOnSepolia(ctx context.Context, p store.PendingMessage, h uint64, cs contracts.ConsensusState) error {
 	inbox := e.dep.Sepolia.Contracts.Inbox
-	out, err := e.sender.Client().Call(ctx, inbox, e.inbox, "executed", [32]byte(p.ID))
-	if err != nil {
+	if done, err := e.executedOnSepolia(ctx, p.ID); err != nil {
 		return err
-	}
-	if done, _ := out[0].(bool); done {
+	} else if done {
 		e.retries.done(p.ID)
 		return nil // executed by someone; the indexer records it
 	}
@@ -144,17 +142,49 @@ func (e *Executor) executeOnSepolia(ctx context.Context, p store.PendingMessage,
 		return err
 	}
 	rcpt, err := e.sender.Send(ctx, inbox, e.inbox, nil, "execute", msg, h, proof)
-	if contracts.IsRevert(err, "AlreadyExecuted") {
-		e.retries.done(p.ID)
-		return nil
-	}
 	if err != nil {
-		return err
+		if err := lostRace(err, func() (bool, error) { return e.executedOnSepolia(ctx, p.ID) }); err != nil {
+			return err
+		}
+		e.retries.done(p.ID)
+		slog.Info("message already executed by another executor", "id", common.Hash(p.ID), "to", "sepolia")
+		return nil
 	}
 	e.retries.done(p.ID)
 	e.m.actions.WithLabelValues(e.Name(), "execute_on_sepolia").Inc()
 	slog.Info("message executed", "id", common.Hash(p.ID), "to", "sepolia", "height", h, "tx", rcpt.TxHash, "gas", rcpt.GasUsed)
 	return nil
+}
+
+// lostRace clears the error of an execution that failed because another executor was first.
+// Two of them estimating in the same block both pass; the second one's transaction then
+// reverts on-chain, without a reason, so the inbox having the message settles it.
+func lostRace(sendErr error, executed func() (bool, error)) error {
+	if contracts.IsRevert(sendErr, "AlreadyExecuted") {
+		return nil
+	}
+	done, err := executed()
+	switch {
+	case err != nil:
+		return errors.Join(sendErr, err)
+	case done:
+		return nil
+	default:
+		return sendErr
+	}
+}
+
+// executedOnSepolia reads whether the Sepolia inbox has executed the message.
+func (e *Executor) executedOnSepolia(ctx context.Context, id [32]byte) (bool, error) {
+	out, err := e.sender.Client().Call(ctx, e.dep.Sepolia.Contracts.Inbox, e.inbox, "executed", id)
+	if err != nil {
+		return false, err
+	}
+	done, ok := out[0].(bool)
+	if !ok {
+		return false, errors.New("unexpected result of TesseraInbox.executed")
+	}
+	return done, nil
 }
 
 // neutronMessage is tessera_types::Message in JSON (hex without 0x, nonce as a string).

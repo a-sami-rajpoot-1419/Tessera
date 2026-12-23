@@ -11,7 +11,11 @@
 # for running the binary directly. With no arguments it prints its help: roles are always
 # the operator's explicit choice.
 
-FROM golang:1.27.5-alpine AS builder
+# Compiled on the build machine for the target platform, so an ARM64 server image
+# (docker buildx build --platform linux/arm64) needs no emulation.
+FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine AS builder
+
+ARG TARGETOS TARGETARCH
 
 WORKDIR /build
 
@@ -20,11 +24,25 @@ RUN go mod download
 
 COPY . .
 ARG VERSION=2.0.0-dev
-RUN CGO_ENABLED=0 GOOS=linux go build \
+RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build \
     -trimpath \
     -ldflags="-s -w -X github.com/tessera-bridge/tessera/internal/cli.Version=${VERSION}" \
     -o /tessera \
     ./cmd/tessera
+
+# ─── Attack demonstration ─────────────────────────────────────────────────────
+# docker build --target adversary: its own image, so the relayer's never holds attack code.
+
+FROM builder AS adversary-builder
+RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w" -o /tessera-adversary ./cmd/tessera-adversary
+
+FROM alpine:3.22 AS adversary
+COPY --from=builder /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
+COPY --from=adversary-builder /tessera-adversary /usr/local/bin/tessera-adversary
+ENV TESSERA_DEPLOYMENTS_DIR=/etc/tessera/deployments
+USER 10001:10001
+ENTRYPOINT ["/usr/local/bin/tessera-adversary"]
+CMD ["-serve"]
 
 # ─── Runtime ──────────────────────────────────────────────────────────────────
 

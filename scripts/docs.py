@@ -2,7 +2,8 @@
 """Keeps the documentation true to the code and the benchmark data.
 
 It fills in every tagged figure, table and diagram, writes versions.txt and
-frontend/data/docs.json (the pages the website serves at /docs), and checks links, anchors
+frontend/data/docs.json (the pages the website serves at /docs), copies the public deployment
+into frontend/data/deployment.json, which the website is built with, and checks links, anchors
 and coverage: each API route, relayer setting, role, alert and table must be documented.
 
   python3 scripts/docs.py           write the outputs, then run the checks
@@ -29,6 +30,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SITE = ROOT / "frontend" / "data" / "docs.json"
 VERSIONS = ROOT / "versions.txt"
+DEPLOYMENT = "deployments/testnet.json"
+SITE_DEPLOYMENT = "frontend/data/deployment.json"
 
 # The website's pages, in sidebar order: (group, [(slug, title, file, description)]).
 # The overview is served at /docs itself.
@@ -145,6 +148,7 @@ def values() -> dict[str, str]:
     at150 = only(sep["validators"], "n", 150)
     w60 = only(b["latency"]["neutronToSepolia"], "window", 60)
     model = b["latency"]["model"]
+    live = b["testnet"]
     cases = json.loads(read("test-vectors/ed25519.json"))["cases"]
     neutron_gas = {o["id"]: o["gas"] for o in neu["operations"]}
     return {
@@ -163,6 +167,11 @@ def values() -> dict[str, str]:
         "model_intercept": f"{model['intercept']:.1f}",
         "model_slope": f"{model['slope']:.2f}",
         "model_samples": str(model["samples"]),
+        "live_samples": str(live["provenance"]["samples"]),
+        "live_n2s": f"{live['n2s']['total']['median']:.0f}",
+        "live_s2n_min": f"{live['s2n']['total']['median'] / 60:.0f}",
+        "live_n2s_gas": num(sum(g["median"] for g in live["n2s"]["gas"] if g["chain"] == "sepolia")),
+        "live_s2n_gas": num(sum(g["median"] for g in live["s2n"]["gas"] if g["chain"] == "sepolia")),
         "n2s_gas": num(b["cost"]["neutronToSepolia"]["sepoliaGas"]),
         "s2n_gas": num(b["cost"]["sepoliaToNeutron"]["sepoliaGas"]),
         "neutron_update_finality": num(neutron_gas["update_finality_only"]),
@@ -208,7 +217,9 @@ def md_parameters() -> str:
 
 
 def md_transfer_cost() -> str:
-    c = benchmarks()["cost"]
+    b = benchmarks()
+    c, live = b["cost"], b["testnet"]
+    delivery = sum(g["median"] for g in live["s2n"]["gas"] if g["chain"] == "neutron")
     n2s, s2n = c["neutronToSepolia"], c["sepoliaToNeutron"]
     gwei = c["priceWei"]["median"] / 1e9
     return (
@@ -220,8 +231,10 @@ def md_transfer_cost() -> str:
             ],
             "llrr",
         )
+        + "\n\nThese are local figures under Ethereum's Osaka rules. On Sepolia today, the first row takes a median of "
+        + f"{values()['live_n2s_gas']} gas and a lock takes {values()['live_s2n_gas']}."
         + f"\n\nAt {gwei:g} gwei, the median Sepolia price on {c['provenance']['measured_at'][:10]}. The burn on Neutron used "
-        + f"{num(n2s['neutronBurnGas'])} gas. Delivery gas on Neutron has not been measured. "
+        + f"{num(n2s['neutronBurnGas'])} gas. On `dorado-1`, proving a Sepolia block and delivering a transfer used {num(delivery)}. "
         + "Details are in [Benchmarks](../BENCHMARKS.md#cost-per-transfer)."
     )
 
@@ -246,10 +259,12 @@ API_ERRORS = {
     "UNSUPPORTED_MEDIA_TYPE": "The body is not JSON",
     "STALE_REPORT": "The report is too old, or a newer one is stored",
     "TX_REJECTED": "Neutron refused the transaction",
-    "RATE_LIMITED": "Too many requests in this minute",
+    "RATE_LIMITED": "Too many requests; the `Retry-After` header says when to try again",
     "INTERNAL": "An unexpected failure. Quote the `ref` when reporting it.",
     "CHAIN_UNAVAILABLE": "A chain's RPC is not answering",
     "INDEX_UNAVAILABLE": "The database is not answering",
+    "NOT_HUMAN": "The Turnstile check did not pass",
+    "DEMO_UNAVAILABLE": "The attack demonstration is off, or its attacker cannot act now",
     "NOT_CONFIGURED": "The website is not configured for this deployment yet",
     "UPSTREAM_TIMEOUT": "A chain took too long to answer",
 }
@@ -514,7 +529,8 @@ def main() -> None:
         "api_errors": md_api_errors(),
     }
     docs = {p: render(p, read(p), vals, tabs) for p in paths}
-    outputs = {**docs, SITE.relative_to(ROOT).as_posix(): site_json(docs), VERSIONS.name: versions_txt()}
+    outputs = {**docs, SITE.relative_to(ROOT).as_posix(): site_json(docs), VERSIONS.name: versions_txt(),
+               SITE_DEPLOYMENT: read(DEPLOYMENT)}
     stale = [p for p, text in outputs.items() if not (ROOT / p).is_file() or read(p) != text]
 
     problems = check_links(docs) + check_figures(docs) + check_diagrams(docs) + check_coverage(docs) + check_parameters(docs)

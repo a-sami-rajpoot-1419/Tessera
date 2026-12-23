@@ -9,6 +9,7 @@ import { appHref, sepoliaTxUrl, usePublicConfig } from '@/lib/client/config';
 import { count, dateTime, duration, eth, short } from '@/lib/client/format';
 import { useLive } from '@/lib/client/live';
 import type { NetworkOverview, SlashesResponse } from '@/lib/client/types';
+import { historyLabel, SepoliaUnread } from './history';
 import { operatorName, useRelayers } from './operators';
 
 export function BondsPage() {
@@ -60,7 +61,7 @@ export function BondsPage() {
             label="BURNED BY SLASHES"
             loading={ov.loading}
             value={b ? eth(b.totalBurnedWei) : null}
-            note={ov.data ? `${count(ov.data.slashing.count)} slash(es) indexed` : undefined}
+            note={ov.data ? `${count(ov.data.slashing.count)} slash(es)` : undefined}
             source="sepolia:BondManager.totalBurned"
           />
         </StatRow>
@@ -68,10 +69,11 @@ export function BondsPage() {
 
       <div className="mt-11">
         <SectionRule label="SLASH HISTORY · NEWEST FIRST">
-          <Freshness live={sl} source="index" />
+          <Freshness live={sl} source={historyLabel(sl.data?.sepoliaLive)} />
         </SectionRule>
         <div className="mt-4 space-y-3">
           <LiveError live={sl} what="the slash history" />
+          <SepoliaUnread sepoliaLive={sl.data?.sepoliaLive} />
           {sl.loading && <div aria-hidden="true" className="skeleton h-32 rounded-[10px]" />}
           {sl.data && sl.data.slashes.length === 0 && (
             <p className="rounded-[10px] border border-stone-800 bg-stone-900 p-6 text-stone-400">
@@ -95,7 +97,10 @@ export function BondsPage() {
                 <tbody>
                   {sl.data.slashes.map((s) => (
                     <tr key={s.tx}>
-                      <td className="font-mono text-xs whitespace-nowrap">{dateTime(s.blockTime)}</td>
+                      <td className="font-mono text-xs whitespace-nowrap">
+                        {dateTime(s.blockTime)}
+                        {!s.final && <div className="text-stone-500">block not final yet</div>}
+                      </td>
                       <td className="font-mono">{s.headerHeight === null ? '—' : `#${count(s.headerHeight)}`}</td>
                       <td>
                         <Link href={appHref(cfg, 'network', `/relayers/${s.relayer}`)} className="font-mono">

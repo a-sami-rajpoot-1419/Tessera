@@ -56,6 +56,7 @@ export async function publicConfig(): Promise<PublicConfig> {
       contracts: { bridgeMint: dep.neutron.contracts.bridge_mint },
     },
     links: linkPrefixes(host, env.hosts, scheme),
+    attackDemo: env.turnstile !== null,
     source: `deployments/${dep.network}.json`,
   };
 }

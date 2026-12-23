@@ -50,6 +50,18 @@ describe('parseServerEnv', () => {
     expect(p).not.toMatch(/sEcReTkEy|pA55w0rd/);
   });
 
+  it('takes Turnstile keys together, and real ones outside devnet', () => {
+    expect(parseServerEnv(testnet).turnstile).toBeNull();
+    const real = { TESSERA_TURNSTILE_SITE_KEY: '0x4AAAAAAAsite', TESSERA_TURNSTILE_SECRET: '0x4AAAAAAAsEcReT' };
+    expect(parseServerEnv({ ...testnet, ...real }).turnstile).toEqual({ siteKey: '0x4AAAAAAAsite', secret: '0x4AAAAAAAsEcReT' });
+    const half = problems({ TESSERA_TURNSTILE_SECRET: real.TESSERA_TURNSTILE_SECRET }).join();
+    expect(half).toMatch(/set both, or neither/);
+    expect(half).not.toMatch(/sEcReT/);
+    const test = { TESSERA_TURNSTILE_SITE_KEY: '1x00000000000000000000AA', TESSERA_TURNSTILE_SECRET: `1x${'0'.repeat(31)}AA` };
+    expect(problems(test).join()).toMatch(/test keys/);
+    expect(problems({ ...test, TESSERA_ENV: 'devnet' })).toEqual([]);
+  });
+
   it('lets a devnet use local endpoints', () => {
     const e = parseServerEnv({
       ...testnet,

@@ -8,7 +8,7 @@ import { ApiError } from './errors';
 import { neutronBytes } from './manifest';
 import { smartQuery } from './neutron';
 import { chainRead, sepolia } from './sepolia';
-import { unfinalized, type LiveMessage, type Unfinalized } from './unfinalized';
+import { resolutionOf, unfinalized, type LiveMessage, type Unfinalized } from './unfinalized';
 
 // The tUSDC app: lock-and-mint backing, limits and transfers.
 
@@ -172,7 +172,7 @@ export function withLive(m: MessageRow, live: Unfinalized | null): MessageRow {
     (m.stage === 'provable' && !live.recovered) ||
     (live.recovered !== null && live.recovered.height > sent) ||
     [...live.headers.values()].some((h) => h.status === 'finalized' && h.height > sent && h.submitted.block >= after) ||
-    (!live.recovered && [...live.resolved.values()].some((h) => h.status === 'finalized' && h.height > sent));
+    (!live.recovered && [...live.resolved.values()].some((h) => h.status === 'finalized' && h.height !== null && h.height > sent));
   return { ...m, stage: provable ? 'provable' : 'sent' };
 }
 
@@ -265,8 +265,8 @@ export function mergeHeaders(indexed: HeaderRow[], live: Unfinalized | null, sen
   for (const h of indexed) {
     seen.add(h.pending_id);
     const row = { ...h, superseded: h.superseded || live.recovered !== null };
-    const r = h.status === 'pending' ? live.resolved.get(h.pending_id) : undefined;
-    if (r?.status === 'dropped') continue;
+    const r = h.status === 'pending' ? resolutionOf(live, h.pending_id) : null;
+    if (r && r.status !== 'finalized') continue;
     out.push(
       r
         ? { ...row, status: 'finalized', resolved_tx: r.resolved.tx, resolved_block: String(r.resolved.block), resolved_block_time: r.resolved.at }
@@ -274,7 +274,7 @@ export function mergeHeaders(indexed: HeaderRow[], live: Unfinalized | null, sen
     );
   }
   for (const [id, h] of live.headers) {
-    if (seen.has(id) || h.height <= sentBlock) continue;
+    if (seen.has(id) || h.height <= sentBlock || (h.status !== 'pending' && h.status !== 'finalized')) continue;
     out.push({
       pending_id: id,
       height: String(h.height),

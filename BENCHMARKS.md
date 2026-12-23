@@ -8,8 +8,12 @@ No figure here is typed by hand. Where something has not been measured, this fil
 Status of the numbers:
 
 - **Gas**: measured, deterministic.
-- **Latency**: measured on the local devnet (anvil and a 4-validator Neutron localnet), not on
-  the public testnets. Testnet campaigns are part of the Phase 10 deployment.
+- **Latency**: measured twice. Runs on the local devnet (anvil and a 4-validator Neutron
+  localnet) show the protocol's own delays. A campaign on Sepolia and Fetch.ai's `dorado-1`
+  testnet shows what a user of the public deployment sees, in both directions.
+
+"Neutron" is the protocol's name for the Cosmos side; the public deployment runs it on
+`dorado-1`.
 
 ## Reproduce
 
@@ -23,6 +27,7 @@ make bench-latency-devnet BENCH_WINDOW=60 BENCH_TRANSFERS=30
 make bench-latency-devnet BENCH_WINDOW=30 BENCH_TRANSFERS=10
 make bench-latency-devnet BENCH_WINDOW=300 BENCH_TRANSFERS=5
 scripts/bench/sepolia-gas-price.sh benchmarks/data/$(date -u +%F)
+scripts/bench/latency-testnet.sh WEB_URL 30 benchmarks/data/$(date -u +%F)   # needs funded testnet keys
 make bench-report                                    # tables, charts, website summary
 ```
 
@@ -61,7 +66,8 @@ one sample. Each figure is the gas used by the transaction: base cost, calldata 
     22 KB full-commit check. They are equal.
 - **Not modelled: Sepolia's Amsterdam rules.** Sepolia now runs Amsterdam: its blocks carry
   `blockAccessListHash`. Foundry and anvil price Amsterdam differently from each other, so
-  neither is used. Testnet receipts (Phase 10) will be the authoritative Amsterdam figures.
+  neither is used. Receipts from the live deployment show the current cost; they are in
+  [Latency and gas on the public testnets](#latency-and-gas-on-the-public-testnets).
 - **Neutron side.** `gas_used` from the transaction results of the local Neutron v11.1.0
   devnet.
 
@@ -180,9 +186,9 @@ Source: `benchmarks/data/2026-12-22/eth-light-client-gas.json` · commit `107f2b
   06:41 UTC had the same wasm hash. It is kept in git at commit `a1ea47f` (made with
   uncommitted contract files). It recorded every transaction 159–223 gas lower than above.
   The cause is not established.
-- **Not measured: Inbox `Execute`.** The Sepolia → Neutron step with the MPT proof needs a
-  Sepolia state root carrying the Outbox commitment, proven to the light client. The devnet
-  has no beacon chain, so it runs on the testnet.
+- **Inbox `Execute`.** The Sepolia → Neutron step with the MPT proof needs a Sepolia state root
+  carrying the Outbox commitment, proven to the light client. The devnet has no beacon chain,
+  so it is measured [on the public testnets](#latency-and-gas-on-the-public-testnets).
 
 ## Latency, Neutron → Sepolia
 
@@ -240,9 +246,61 @@ its own column.
 - The latency here is therefore close to the protocol's floor: the window plus a few polling
   intervals.
 
-**Not measured: Sepolia → Neutron.** That direction needs Ethereum finality (two epochs) and a
-light-client update. Both exist only against a real beacon chain, so it is measured on the
-testnet.
+**Sepolia → Neutron** needs Ethereum finality (two epochs) and a light-client update. Both exist
+only against a real beacon chain, so it is measured on the testnet, below.
+
+## Latency and gas on the public testnets
+
+<!-- generated:testnet -->
+Ethereum Sepolia and Fetch.ai dorado-1 · 30 transfers per direction · W = 60 s
+
+**Neutron side → Sepolia**
+
+| Stage | n | Median (95% CI) | p90 | Min | Max |
+|:---|---:|---:|---:|---:|---:|
+| Total, sent → executed | 30 | 127.2 s (124.1 s–137.3 s) | 149.3 s | 113.4 s | 183.8 s |
+|   burn block → header submitted | 30 | 38.0 s (33.0 s–41.0 s) | 53.0 s | 26.9 s | 57.2 s |
+|   header submitted → finalized | 30 | 72.0 s (72.0 s–72.0 s) | 84.0 s | 72.0 s | 108.0 s |
+|   finalized → executed | 30 | 12.0 s (12.0 s–12.0 s) | 25.2 s | 12.0 s | 60.0 s |
+
+| Gas used, from receipts | Median | Min | Max |
+|:---|---:|---:|---:|
+| `burn` on Fetch.ai dorado-1 | 276,793 | 276,757 | 276,871 |
+| `submitHeader` on Sepolia | 1,078,429 | 1,078,169 | 1,081,633 |
+| `finalize` on Sepolia | 484,854 | 484,830 | 484,854 |
+| `execute` on Sepolia | 494,488 | 463,768 | 498,584 |
+
+Source: `benchmarks/data/2026-12-23/testnet-latency-n2s.jsonl` · commit `924781d6bfff` · 2026-12-23T16:37:19Z
+
+**Sepolia → Neutron side**
+
+| Stage | n | Median (95% CI) | p90 | Min | Max |
+|:---|---:|---:|---:|---:|---:|
+| Total, sent → executed | 30 | 1028.5 s (967.7 s–1094.1 s) | 1166.1 s | 856.3 s | 1199.8 s |
+|   lock block → block proven to the light client | 30 | 1014.6 s (948.4 s–1080.2 s) | 1160.0 s | 839.7 s | 1188.5 s |
+|   proven → executed | 30 | 16.7 s (11.2 s–16.8 s) | 22.4 s | 5.5 s | 27.9 s |
+
+| Gas used, from receipts | Median | Min | Max |
+|:---|---:|---:|---:|
+| `lock` on Sepolia | 202,199 | 190,583 | 202,199 |
+| `prove` on Fetch.ai dorado-1 | 145,739 | 145,434 | 145,894 |
+| `execute` on Fetch.ai dorado-1 | 459,204 | 454,702 | 464,103 |
+
+Source: `benchmarks/data/2026-12-23/testnet-latency-s2n.jsonl` · commit `924781d6bfff` · 2026-12-23T16:37:19Z
+<!-- /generated:testnet -->
+
+- **Stages** are measured between block timestamps of the two chains, so any disagreement between
+  the chains' clocks is part of the figures.
+- **Sepolia → the Neutron side is mostly Ethereum finality.** A lock is proven only after its block
+  is finalized, so the wait depends on where in the finality cycle it falls. Locks were sent one
+  every 137 s for that reason. Neighbours can share one finality update, so the transfers are not
+  independent and the interval of the median is narrower than it should be.
+- **The other direction** ran one transfer at a time, so no header served two. Both directions
+  ran at once.
+- **Conditions.** One campaign on one day, two operators run by this project on one machine, public RPC
+  endpoints. The relayers were already running, so there was no warm-up, and no transfer is left out.
+- **Gas** is what Sepolia charged under its current rules. It is higher than the Osaka figures
+  above, mainly for writing new state.
 
 ## The challenge window
 
@@ -257,8 +315,7 @@ three windows to about a second. The base is made of:
   deadline block;
 - **delivery:** the executor proves and executes the message on its next poll.
 
-On a public testnet each of these grows with block times and RPC latency; the window itself
-does not.
+On the public testnets each of these grows with block times and RPC latency.
 
 **What W buys.** A forged header is caught only if an honest watcher both sees it and gets a
 challenge included before the window closes. W must therefore cover:

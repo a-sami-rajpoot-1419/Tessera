@@ -11,6 +11,9 @@
 #   E7  A visitor delivers their own transfer with no executor running: a burn through the
 #       website's API (signed as Keplr signs), then the website's execute call from the
 #       visitor's own Sepolia wallet.
+#   Demo The website's forged-header demonstration: refused while the attacker's service is
+#       off, then one request through a real Turnstile check (Cloudflare's test keys, so this
+#       needs the internet) is forged, caught and shown, and a second one has to wait.
 #   E12 With every watcher down, a forged header claiming a false state root outlives its
 #       window and is finalized. A restarted watcher reports it, the guardian freezes the
 #       client, the owner recovers it from a real Neutron header, the forged state is gone and
@@ -110,6 +113,9 @@ sql "$DB_NAME" "alter role tessera_web login password '$WEB_DB_PASS'" >/dev/null
   export SEPOLIA_RPC_URLS=$RPC NEUTRON_RPC_URLS=http://127.0.0.1:26657
   export TESSERA_WEB_DATABASE_URL="postgres://tessera_web:$WEB_DB_PASS@$DB_HOST/$DB_NAME?sslmode=disable"
   TESSERA_RATE_LIMIT_SECRET=$(openssl rand -hex 32)
+  # Cloudflare's published test keys, which pass every visitor.
+  # nosemgrep: generic.secrets.security.detected-generic-secret.detected-generic-secret
+  export TESSERA_TURNSTILE_SITE_KEY=1x00000000000000000000AA TESSERA_TURNSTILE_SECRET=1x0000000000000000000000000000000AA
   export TESSERA_RATE_LIMIT_SECRET TESSERA_CLIENT_IP_HEADER=x-forwarded-for PORT=$WEB_PORT HOSTNAME=127.0.0.1
   cd "$ROOT/frontend/.next/standalone" && exec node server.js) >"$WORK/web.log" 2>&1 &
 PIDS+=($!)
@@ -304,7 +310,7 @@ page() { curl -sS -w '\n%{http_code}' -H 'x-forwarded-for: 198.51.100.5' "$WEB$1
 for p in "/|Each chain checks the other." "/network|Who is keeping the bridge honest." \
   "/network/relayers|Every relayer that reports" "/network/relayers/$A_ADDR|All relayers" \
   "/network/headers|Every header, and what became of it." "/network/bonds|What a forged header costs." \
-  "/network/onboard|Run a relayer in five steps." "/tusdc|Move tUSDC between" \
+  "/network/attack|Forge a header. Watch it get caught." "/network/onboard|Run a relayer in five steps." "/tusdc|Move tUSDC between" \
   "/tusdc/transfers|Your transfers, both directions." "/tusdc/transfers/$ID|← My transfers" \
   "/tusdc/faucet|Test tUSDC, free." "/docs|did this really happen on the source chain?" \
   "/docs/run-a-relayer|Anyone can run a relayer." "/benchmark|Benchmarks"; do
@@ -378,6 +384,32 @@ executed_by_user() { [ "$(lc "$(api7 "tusdc/transfers/$ID3" | jq -r 'select(.exe
 wait_for "$INDEX_WAIT" "E7 execution indexed with the visitor as executor" executed_by_user
 eq "$(api7 "tusdc/transfers/$ID3/delivery" | jq -r .status)" executed "E7 delivery after execution"
 pass "E7 self-delivery: burn via the website API, header finalized, execute from the visitor's wallet; recipient 49.5, visitor fee 0.5, vault 650"
+
+# The forged-header demonstration, as a visitor runs it. Requests that must be refused come
+# first, while the attacker's service has never reported.
+apid() { curl -sS -H 'x-forwarded-for: 198.51.100.13' "$@"; }
+ask() { apid -X POST -H 'content-type: application/json' -d '{"token":"XXXX.DUMMY.TOKEN.XXXX"}' "$WEB/api/v1/network/attack"; }
+eq "$(ask | jq -r .error.code)" DEMO_UNAVAILABLE "demo with no attacker service"
+eq "$(apid -X POST -H 'content-type: application/json' -d '{}' "$WEB/api/v1/network/attack" | jq -r .error.code)" BAD_REQUEST "demo without a token"
+# shellcheck disable=SC2030,SC2031
+(common; export ADVERSARY_EVM_PRIVATE_KEY=$ADVERSARY_KEY
+  exec "$WORK/tessera-adversary" -serve) >"$WORK/adversary-demo.log" 2>&1 &
+PID_DEMO=$!
+PIDS+=("$PID_DEMO")
+demo() { apid "$WEB/api/v1/network/attack" | jq -r "$1"; }
+demo_ready() { [ "$(demo '.online and .funded')" = true ]; }
+wait_for 30 "demo attacker ready" demo_ready
+eq "$(ask | jq -r .queued)" true "demo request"
+eq "$(ask | jq -r .error.code)" RATE_LIMITED "second demo request inside the cooldown"
+demo_caught() { [ "$(demo .latest.header.status)" = rejected ]; }
+wait_for "$W" "demo header rejected inside the window" demo_caught
+eq "$(demo '.latest.header.submittedTx == .latest.tx')" true "demo header transaction"
+eq "$(demo .latest.header.submitter)" "$(lc "$ADV")" "demo submitter"
+case $(demo .latest.header.challenger) in "$(lc "$A_ADDR")" | "$(lc "$B_ADDR")") ;; *) fail "demo challenger" ;; esac
+kill "$PID_DEMO"
+wait "$PID_DEMO" 2>/dev/null || true
+grep -q '"level":"ERROR"' "$WORK/adversary-demo.log" && { cat "$WORK/adversary-demo.log" >&2; fail "demo attacker logged errors"; }
+pass "demo: a visitor's forged header was submitted and rejected by a watcher; the next request has to wait"
 
 if grep -q '"level":"error"' "$WORK/web.log"; then
   grep '"level":"error"' "$WORK/web.log" | head -5 >&2

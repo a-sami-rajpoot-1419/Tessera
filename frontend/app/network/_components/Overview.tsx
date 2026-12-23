@@ -10,6 +10,7 @@ import { count, countdown, duration, eth } from '@/lib/client/format';
 import { useLive } from '@/lib/client/live';
 import type { HeadersResponse, NetworkOverview } from '@/lib/client/types';
 import { HeadersTable } from './HeadersTable';
+import { SepoliaUnread } from './history';
 import { useRelayers } from './operators';
 import { RelayersTable } from './RelayersTable';
 
@@ -47,6 +48,7 @@ export function Overview() {
 
       <div className="mt-6 space-y-3">
         <LiveError live={ov} what="the network overview" />
+        <SepoliaUnread sepoliaLive={o?.sepoliaLive} />
         {o?.params.lightClient.frozen && (
           <div role="alert" className="rounded-[10px] border border-red-900 bg-stone-900 p-4 text-stone-200">
             <strong>The Tendermint light client is frozen.</strong> Conflicting headers or its guardian stopped it, so
@@ -166,8 +168,8 @@ function IndexLag({ o }: { o: NetworkOverview }) {
   });
   return (
     <p className="mt-8 font-mono text-xs text-stone-500" data-source="index cursors vs chain heads">
-      Index: {parts.length ? parts.join(' · ') : 'at the chain heads'}. Counts and history come from the index;
-      parameters and bonds are read from the chains.
+      Index: {parts.length ? parts.join(' · ') : 'at the chain heads'}. Counts and history come from the index
+      {o.sepoliaLive && ' and the Sepolia blocks above it'}; parameters and bonds are read from the chains.
     </p>
   );
 }

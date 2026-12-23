@@ -9,6 +9,7 @@ import { useLive } from '@/lib/client/live';
 import type { HeadersResponse, NetworkOverview } from '@/lib/client/types';
 import { cn } from '@/lib/utils';
 import { HeadersTable } from './HeadersTable';
+import { historyLabel, SepoliaUnread } from './history';
 import { useRelayers } from './operators';
 
 const FILTERS = [
@@ -55,10 +56,11 @@ export function HeadersPage() {
       </div>
       <div className="mt-8">
         <SectionRule label="HEADERS · NEWEST FIRST">
-          <Freshness live={live} source="index" />
+          <Freshness live={live} source={historyLabel(live.data?.sepoliaLive)} />
         </SectionRule>
         <div className="mt-4 space-y-3">
           <LiveError live={live} what="the headers" />
+          <SepoliaUnread sepoliaLive={live.data?.sepoliaLive} />
           {live.loading && <div aria-hidden="true" className="skeleton h-40 rounded-[10px]" />}
           {live.data && live.data.headers.length === 0 && (
             <p className="rounded-[10px] border border-stone-800 bg-stone-900 p-6 text-stone-400">

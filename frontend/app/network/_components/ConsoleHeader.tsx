@@ -11,6 +11,7 @@ export const CONSOLE_NAV = [
   { path: '/relayers', label: 'Relayers' },
   { path: '/headers', label: 'Headers' },
   { path: '/bonds', label: 'Bonds & slashing' },
+  { path: '/attack', label: 'Attack demo' },
   { path: '/onboard', label: 'Onboard' },
 ] as const;
 
@@ -28,7 +29,7 @@ export function ConsoleHeader() {
           <span className="font-mono text-[11px] tracking-[0.2em] text-orange-400">NETWORK</span>
         </Link>
         <nav aria-label="Console" className="flex flex-wrap gap-1 text-[15px]">
-          {CONSOLE_NAV.map((n) => {
+          {CONSOLE_NAV.filter((n) => n.path !== '/attack' || cfg.attackDemo).map((n) => {
             const active = n.path === '' ? here === '' : here === n.path || here.startsWith(`${n.path}/`);
             return (
               <Link

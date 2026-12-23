@@ -9,6 +9,7 @@ import type {
   relayerList,
   slashList,
 } from '@/lib/server/network';
+import type { attackState } from '@/lib/server/attack';
 import type { deliveryFor } from '@/lib/server/deliver';
 import type { burnStatus, neutronAccount, simulateBurn } from '@/lib/server/neutron-tx';
 import type { sepoliaAccount, transferById, transfersOf, tusdcOverview } from '@/lib/server/tusdc';
@@ -19,13 +20,14 @@ export type NetworkOverview = Out<typeof networkOverview>;
 export type EthLightClientState = Out<typeof ethLightClientState>;
 export type RelayerSummary = Out<typeof relayerList>[number];
 export type RelayerDetail = Out<typeof relayerDetail>;
-export type Header = Out<typeof headerList>[number];
-export type Slash = Out<typeof slashList>[number];
+export type Header = HeadersResponse['headers'][number];
+export type Slash = SlashesResponse['slashes'][number];
 export type TusdcOverview = Out<typeof tusdcOverview>;
 
 export type RelayersResponse = { relayers: RelayerSummary[] };
-export type HeadersResponse = { headers: Header[] };
-export type SlashesResponse = { source: string; slashes: Slash[] };
+export type HeadersResponse = Out<typeof headerList>;
+export type SlashesResponse = Out<typeof slashList>;
+export type AttackState = Out<typeof attackState>;
 export type TransferDetail = Out<typeof transferById>;
 export type TransfersResponse = Out<typeof transfersOf>;
 export type TransferSummary = TransfersResponse['transfers'][number];

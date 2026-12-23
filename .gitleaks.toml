@@ -1,4 +1,4 @@
-# gitleaks configuration: the default rules, plus one narrow allowlist.
+# gitleaks configuration: the default rules, plus two narrow allowlists.
 [extend]
 useDefault = true
 
@@ -13,4 +13,18 @@ targetRules = ["generic-api-key"]
 paths = [
   '''(^|/)test-vectors/[^/]+\.json$''',
   '''(^|/)tests?/fixtures/.+\.json$''',
+  '''(^|/)contracts-evm/lib/[^/]+/test/''', # the pinned submodules' own test data
+]
+
+# Ignored build output, dependencies and local chain data: gigabytes that git never tracks,
+# which a scan of the working directory would otherwise read. Files that can hold secrets
+# (.env, .secrets, deploy/relayers/*.env) are not listed.
+[[allowlists]]
+description = "Untracked build output and devnet chain data"
+paths = [
+  '''(^|/)node_modules/''',
+  '''(^|/)frontend/\.next/''',
+  '''(^|/)(contracts-cosmwasm|tools/spikes/[^/]+)/target/''',
+  '''(^|/)contracts-evm/(out|cache|crytic-export)/''',
+  '''(^|/)devnet/neutron/\.data/''',
 ]

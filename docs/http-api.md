@@ -12,7 +12,7 @@ The website serves a read API under `/api/v1`. It is what the site itself uses. 
   { "error": { "code": "NOT_FOUND", "message": "…", "retryable": false, "ref": "…" } }
   ```
 
-- Each client may make <!-- v:api_read_limit -->120<!-- /v --> read requests per calendar minute. Reports, transactions and delivery proofs have lower limits. After that, requests return `429`.
+- Each client may make <!-- v:api_read_limit -->120<!-- /v --> read requests per calendar minute. Reports, transactions, delivery proofs and attack requests have lower limits. After that, requests return `429`.
 
 ## Routes
 
@@ -26,6 +26,8 @@ The website serves a read API under `/api/v1`. It is what the site itself uses. 
 | `GET /api/v1/network/headers` | Submitted Neutron headers. Filter with `status`. |
 | `GET /api/v1/network/slashes` | Slashed bonds |
 | `POST /api/v1/network/reports` | Accepts a relayer's signed report |
+| `GET /api/v1/network/attack` | The forged-header demonstration: whether it can run now, and what became of the latest one |
+| `POST /api/v1/network/attack` | Asks for a forged header. Needs a Turnstile `token`, and all visitors share one limit. |
 | `GET /api/v1/tusdc/overview` | Supply on both chains, and transfer limits |
 | `GET /api/v1/tusdc/transfers` | Transfers of one `account`, which is required |
 | `GET /api/v1/tusdc/transfers/[id]` | One transfer and its stage |
@@ -40,12 +42,13 @@ The two Neutron `POST` routes accept only a tUSDC burn on this deployment, so th
 
 ## Finality
 
-The index holds Sepolia only up to its last finalized block. The transfer routes add what happened since, read from Sepolia's newest blocks:
+The index holds Sepolia only up to its last finalized block. The transfer and network routes add what happened since, read from Sepolia's newest blocks:
 
-- `sent.final` and `executed.final` are `false` while Ethereum has not finalized that transaction. A reorganization could still undo it.
+- `sent.final` and `executed.final` of a transfer are `false` while Ethereum has not finalized that transaction. A reorganization could still undo it. Headers, slashes and a relayer's activity carry the same mark as `final`.
+- The network overview's header and slashing totals include these newest blocks.
 - `sepoliaLive` is `false` when Sepolia could not be read. The answer then comes from the index alone and can trail the chain by the time finality takes.
 
-Every other figure from the index, including latency, counts finalized Sepolia blocks only.
+The latency figures count finalized Sepolia blocks only.
 
 ## Errors
 
@@ -55,15 +58,17 @@ Every other figure from the index, including latency, counts finalized Sepolia b
 | `BAD_REQUEST` | 400 | A parameter or the body is malformed |
 | `INVALID_SIGNATURE` | 401 | A relayer report's signature does not verify |
 | `NOT_BONDED` | 403 | The reporting relayer holds less than the minimum bond |
+| `NOT_HUMAN` | 403 | The Turnstile check did not pass |
 | `NOT_FOUND` | 404 | No such transfer, transaction or relayer |
 | `STALE_REPORT` | 409 | The report is too old, or a newer one is stored |
 | `PAYLOAD_TOO_LARGE` | 413 | The body is over the limit |
 | `UNSUPPORTED_MEDIA_TYPE` | 415 | The body is not JSON |
 | `TX_REJECTED` | 422 | Neutron refused the transaction |
-| `RATE_LIMITED` | 429 | Too many requests in this minute |
+| `RATE_LIMITED` | 429 | Too many requests; the `Retry-After` header says when to try again |
 | `INTERNAL` | 500 | An unexpected failure. Quote the `ref` when reporting it. |
 | `CHAIN_UNAVAILABLE` | 503 | A chain's RPC is not answering |
 | `INDEX_UNAVAILABLE` | 503 | The database is not answering |
 | `NOT_CONFIGURED` | 503 | The website is not configured for this deployment yet |
+| `DEMO_UNAVAILABLE` | 503 | The attack demonstration is off, or its attacker cannot act now |
 | `UPSTREAM_TIMEOUT` | 504 | A chain took too long to answer |
 <!-- /generated:api_errors -->

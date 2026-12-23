@@ -5,7 +5,7 @@ import { motion } from 'framer-motion';
 import Card from '@/components/Card';
 import SectionLabel from '@/components/SectionLabel';
 import { Stat } from '@/components/ui/Stat';
-import { type BenchmarkSummary, type ChainReadProvenance, type LatencyRun, type Provenance, type Spread, measuredAt } from '@/lib/benchmarks';
+import { type BenchmarkSummary, type ChainReadProvenance, type LatencyRun, type Provenance, type Spread, type TestnetRun, measuredAt } from '@/lib/benchmarks';
 import { count } from '@/lib/client/format';
 import { REPO_URL } from '@/lib/client/links';
 import { cn } from '@/lib/utils';
@@ -112,6 +112,42 @@ function StageBar({ run }: { run: LatencyRun }) {
   );
 }
 
+const RUN_HEAD = (
+  <>
+    <Th>Measure</Th>
+    <Th right>Median · 95% CI</Th>
+    <Th right>p90</Th>
+    <Th right>Min</Th>
+    <Th right>Max</Th>
+  </>
+);
+
+function TestnetDirection({ title, run, prov }: { title: string; run: TestnetRun; prov: BenchmarkSummary['testnet']['provenance'] }) {
+  return (
+    <div>
+      <h3 className="mb-3 text-stone-200">
+        {title} <span className="text-stone-500 text-sm">· {run.total.n} transfers</span>
+      </h3>
+      <Table minWidth="min-w-[720px]" head={RUN_HEAD}>
+        <SpreadRow name="Sent → executed" s={run.total} source={`${run.source}:total`} accent />
+        {run.stages.map((s) => (
+          <SpreadRow key={s.id} name={s.label} s={s} source={`${run.source}:stages.${s.id}`} />
+        ))}
+      </Table>
+      <p className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-xs text-stone-400">
+        <span>Median gas from receipts:</span>
+        {run.gas.map((g) => (
+          <span key={g.id} data-source={`${run.source}:receipts.${g.id}`}>
+            {g.id} on {g.chain === 'sepolia' ? prov.networks.sepolia_side : prov.networks.neutron_side}{' '}
+            <span className="font-mono text-stone-200">{count(g.median)}</span>
+          </span>
+        ))}
+      </p>
+      <Source file={run.source} prov={prov} />
+    </div>
+  );
+}
+
 function BoldSection({
   number,
   title,
@@ -161,6 +197,8 @@ export default function BenchmarkView({ data }: { data: BenchmarkSummary }) {
   );
   const small = sepolia.validators[0];
   const cost = data.cost;
+  const live = data.testnet;
+  const liveGas = live.n2s.gas.filter((g) => g.chain === 'sepolia').reduce((sum, g) => sum + g.median, 0);
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10">
@@ -184,19 +222,25 @@ export default function BenchmarkView({ data }: { data: BenchmarkSummary }) {
         <AlertCircle size={16} className="text-amber-400 shrink-0 mt-0.5" />
         <div className="text-sm text-stone-300">
           <span className="text-amber-300 font-medium">Where these come from · </span>
-          Latency is measured on a local devnet (anvil and a 4-validator Neutron localnet), so it shows the
-          protocol&apos;s own delays without public-network conditions. Gas is the gas a transaction uses under
-          Sepolia&apos;s Osaka rules, checked against node receipts. Public-testnet campaigns follow the testnet
-          deployment.
+          Latency is measured on the live deployment, on {live.provenance.networks.sepolia_side} and{' '}
+          {live.provenance.networks.neutron_side}, and on a local devnet, which shows the protocol&apos;s own delays.
+          The protocol calls its Cosmos side Neutron on both. Gas per operation follows Sepolia&apos;s Osaka rules,
+          checked against node receipts; the live campaign shows what Sepolia charges today.
         </div>
       </motion.div>
 
-      <motion.div className="mb-16 grid gap-px overflow-hidden rounded-md border border-stone-800 bg-stone-800 sm:grid-cols-2 lg:grid-cols-4" {...fade(0.15)}>
+      <motion.div className="mb-16 grid gap-px overflow-hidden rounded-md border border-stone-800 bg-stone-800 sm:grid-cols-2 lg:grid-cols-5" {...fade(0.15)}>
         <Stat
-          label="NEUTRON → SEPOLIA, MEDIAN"
-          value={base ? secs(base.total.median) : null}
-          note={base ? `devnet · W = ${base.window} s · n = ${base.total.n}` : 'not measured yet'}
-          source={base ? `${base.source}:total.median` : 'none'}
+          label="TO SEPOLIA, MEDIAN"
+          value={secs(live.n2s.total.median)}
+          note={`testnets · W = ${live.provenance.params.challenge_window_s} s · n = ${live.n2s.total.n}`}
+          source={`${live.n2s.source}:total.median`}
+        />
+        <Stat
+          label="FROM SEPOLIA, MEDIAN"
+          value={`${(live.s2n.total.median / 60).toFixed(1)} min`}
+          note={`testnets · mostly Ethereum finality · n = ${live.s2n.total.n}`}
+          source={`${live.s2n.source}:total.median`}
         />
         <Stat
           label={`HEADER, ${small.n} VALIDATORS`}
@@ -214,14 +258,32 @@ export default function BenchmarkView({ data }: { data: BenchmarkSummary }) {
         />
         <Stat
           label="SEPOLIA GAS PER TRANSFER"
-          value={cost ? count(cost.neutronToSepolia.sepoliaGas) : null}
-          note={cost ? 'Neutron → Sepolia: header, finalize, execute' : 'not measured yet'}
-          source={cost ? `${cost.neutronToSepolia.from}:gas` : 'none'}
+          value={count(liveGas)}
+          note="testnets · to Sepolia: header, finalize, execute"
+          source={`${live.n2s.source}:receipts`}
         />
       </motion.div>
 
       {/* ── Latency ── */}
-      <SectionLabel className="mb-6">Latency · Neutron → Sepolia</SectionLabel>
+      <SectionLabel className="mb-6">Latency · public testnets</SectionLabel>
+      <motion.div className="mb-16 space-y-8" {...fade(0.2)}>
+        <TestnetDirection
+          title={`${live.provenance.networks.neutron_side} → ${live.provenance.networks.sepolia_side}`}
+          run={live.n2s}
+          prov={live.provenance}
+        />
+        <TestnetDirection
+          title={`${live.provenance.networks.sepolia_side} → ${live.provenance.networks.neutron_side}`}
+          run={live.s2n}
+          prov={live.provenance}
+        />
+        <p className="text-xs text-stone-500 max-w-3xl">
+          From block timestamps. Transfers from Sepolia wait for Ethereum to finalize the lock, and neighbouring ones can
+          share a finality update, so they are not independent samples.
+        </p>
+      </motion.div>
+
+      <SectionLabel className="mb-6">Latency · Neutron → Sepolia, local devnet</SectionLabel>
       {runs.length === 0 ? (
         <p className="mb-16 text-stone-400">Not measured yet.</p>
       ) : (
@@ -260,15 +322,7 @@ export default function BenchmarkView({ data }: { data: BenchmarkSummary }) {
               </h3>
               <Table
                 minWidth="min-w-[720px]"
-                head={
-                  <>
-                    <Th>Measure</Th>
-                    <Th right>Median · 95% CI</Th>
-                    <Th right>p90</Th>
-                    <Th right>Min</Th>
-                    <Th right>Max</Th>
-                  </>
-                }
+                head={RUN_HEAD}
               >
                 <SpreadRow name="Burn block → execute block" s={r.total} source={`${r.source}:total`} accent />
                 {STAGES.map((s) => (
@@ -326,7 +380,7 @@ export default function BenchmarkView({ data }: { data: BenchmarkSummary }) {
       {/* ── Gas per operation ── */}
       <SectionLabel className="mb-6">Gas per operation</SectionLabel>
       <motion.div className="mb-16 grid gap-8 lg:grid-cols-2" {...fade(0.3)}>
-        <div>
+        <div className="min-w-0">
           <h3 className="mb-3 text-stone-200">Sepolia</h3>
           <Table head={<><Th>Transaction</Th><Th>Sent by</Th><Th right>Gas</Th></>}>
             {sepolia.operations.map((o) => (
@@ -344,7 +398,7 @@ export default function BenchmarkView({ data }: { data: BenchmarkSummary }) {
           </Table>
           <Source file={sepolia.source} prov={sepolia.provenance} />
         </div>
-        <div>
+        <div className="min-w-0">
           <h3 className="mb-3 text-stone-200">Neutron</h3>
           <Table head={<><Th>Transaction</Th><Th right>Gas</Th></>}>
             {neutron.operations.map((o) => (
@@ -385,6 +439,8 @@ export default function BenchmarkView({ data }: { data: BenchmarkSummary }) {
               At Sepolia&apos;s median price over blocks {count(cost.provenance.first_block)}–
               {count(cost.provenance.last_block)}: {count(cost.priceWei.median)} wei per gas. Sepolia ETH has no market
               value, so no USD figure is given. A header can carry many transfers; one per transfer is the upper bound.
+              These are Osaka-rule figures from the devnet; on the live deployment, the first row takes a median of{' '}
+              <span data-source={`${live.n2s.source}:receipts`}>{count(liveGas)}</span> gas.
             </p>
             <Source file={cost.source} prov={cost.provenance} />
           </motion.div>
@@ -424,9 +480,8 @@ export default function BenchmarkView({ data }: { data: BenchmarkSummary }) {
           color="emerald"
           icon={ArrowUpRight}
           items={[
-            'Latency campaigns on the public testnets, both directions',
+            'Latency with many transfers in flight',
             'Execute cost by ICS23 proof depth',
-            'Gas under the Amsterdam rules from testnet receipts',
             'Batch fraud proofs and zero-knowledge verification as alternatives',
           ]}
         />

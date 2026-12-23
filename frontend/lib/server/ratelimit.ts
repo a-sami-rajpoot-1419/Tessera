@@ -15,6 +15,9 @@ export const LIMITS = {
   tx: { windowSeconds: 60, limit: 20 },
   // Building a self-delivery proof: several Sepolia reads and a proven Neutron query.
   proof: { windowSeconds: 60, limit: 10 },
+  // Asking for a forged header: each try costs a Turnstile check. Accepted requests are
+  // limited for all visitors together by the database (0008_attack_demo.sql).
+  attack: { windowSeconds: 3600, limit: 10 },
 } as const;
 
 export type LimitClass = keyof typeof LIMITS;
@@ -25,6 +28,7 @@ const DELIVERY_ROUTE = /^\/api\/v1\/tusdc\/transfers\/[^/]+\/delivery$/;
 /** The limit class of a request, by method and path. */
 export function limitClass(method: string, path: string): LimitClass {
   if (method === 'POST' && path === '/api/v1/network/reports') return 'report';
+  if (method === 'POST' && path === '/api/v1/network/attack') return 'attack';
   if (method === 'POST' && TX_ROUTES.has(path)) return 'tx';
   if (DELIVERY_ROUTE.test(path)) return 'proof';
   return 'read';

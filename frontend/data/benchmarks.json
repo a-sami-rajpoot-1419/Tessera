@@ -674,6 +674,199 @@
       "samples": 45
     }
   },
+  "testnet": {
+    "provenance": {
+      "method": "scripts/bench/latency-testnet.sh (frontend/scripts/bench-testnet.ts)",
+      "kind": "latency",
+      "network": "testnet",
+      "networks": {
+        "sepolia_side": "Ethereum Sepolia",
+        "neutron_side": "Fetch.ai dorado-1"
+      },
+      "rpc": "https://ethereum-sepolia-rpc.publicnode.com and https://rpc-dorado.fetch.ai",
+      "commit": "924781d6bfff3f4f2f53715a233c02a1ad998154",
+      "started_at": "2026-12-23T16:37:19Z",
+      "continued": [
+        {
+          "commit": "e422be65e07e58bd040607ad4894631c9ad813a5",
+          "at": "2026-12-23T17:55:47Z"
+        }
+      ],
+      "finished_at": "2026-12-23T18:04:13Z",
+      "params": {
+        "challenge_window_s": 60,
+        "transfers_per_direction": 30,
+        "amount_tusdc": 1,
+        "fee_tusdc": 0.01,
+        "operators": "A: indexer, header-relay, eth-updater, executor, watcher; B: watcher, executor"
+      },
+      "samples": 30,
+      "warmup": "none: the relayers were already running",
+      "outliers": "none dropped",
+      "sequencing": "both directions at once; Neutron side to Sepolia one at a time, Sepolia to the Neutron side one lock every 137 s, so neighbouring locks can share a finality update",
+      "wall_clock": "broadcast = before the transfer is signed; executed = first 2 s poll of TesseraInbox.executed on Sepolia that is true",
+      "tools": {
+        "node": "v26.15.1"
+      }
+    },
+    "n2s": {
+      "source": "benchmarks/data/2026-12-23/testnet-latency-n2s.jsonl",
+      "total": {
+        "n": 30,
+        "median": 127.24,
+        "median_ci95": [
+          124.12,
+          137.35
+        ],
+        "p90": 149.28,
+        "p99": 177.15,
+        "min": 113.41,
+        "max": 183.85
+      },
+      "stages": [
+        {
+          "id": "relay",
+          "label": "burn block → header submitted",
+          "n": 30,
+          "median": 38.0,
+          "median_ci95": [
+            33.03,
+            41.03
+          ],
+          "p90": 53.03,
+          "p99": 56.4,
+          "min": 26.91,
+          "max": 57.22
+        },
+        {
+          "id": "window",
+          "label": "header submitted → finalized",
+          "n": 30,
+          "median": 72.0,
+          "median_ci95": [
+            72.0,
+            72.0
+          ],
+          "p90": 84.0,
+          "p99": 104.52,
+          "min": 72.0,
+          "max": 108.0
+        },
+        {
+          "id": "delivery",
+          "label": "finalized → executed",
+          "n": 30,
+          "median": 12.0,
+          "median_ci95": [
+            12.0,
+            12.0
+          ],
+          "p90": 25.2,
+          "p99": 53.04,
+          "min": 12.0,
+          "max": 60.0
+        }
+      ],
+      "gas": [
+        {
+          "id": "burn",
+          "chain": "neutron",
+          "median": 276793,
+          "min": 276757,
+          "max": 276871
+        },
+        {
+          "id": "submitHeader",
+          "chain": "sepolia",
+          "median": 1078429,
+          "min": 1078169,
+          "max": 1081633
+        },
+        {
+          "id": "finalize",
+          "chain": "sepolia",
+          "median": 484854,
+          "min": 484830,
+          "max": 484854
+        },
+        {
+          "id": "execute",
+          "chain": "sepolia",
+          "median": 494488,
+          "min": 463768,
+          "max": 498584
+        }
+      ]
+    },
+    "s2n": {
+      "source": "benchmarks/data/2026-12-23/testnet-latency-s2n.jsonl",
+      "total": {
+        "n": 30,
+        "median": 1028.55,
+        "median_ci95": [
+          967.71,
+          1094.13
+        ],
+        "p90": 1166.13,
+        "p99": 1199.57,
+        "min": 856.31,
+        "max": 1199.77
+      },
+      "stages": [
+        {
+          "id": "proof",
+          "label": "lock block → block proven to the light client",
+          "n": 30,
+          "median": 1014.59,
+          "median_ci95": [
+            948.43,
+            1080.23
+          ],
+          "p90": 1160.01,
+          "p99": 1188.38,
+          "min": 839.71,
+          "max": 1188.55
+        },
+        {
+          "id": "delivery",
+          "label": "proven → executed",
+          "n": 30,
+          "median": 16.7,
+          "median_ci95": [
+            11.21,
+            16.8
+          ],
+          "p90": 22.44,
+          "p99": 27.85,
+          "min": 5.54,
+          "max": 27.87
+        }
+      ],
+      "gas": [
+        {
+          "id": "lock",
+          "chain": "sepolia",
+          "median": 202199,
+          "min": 190583,
+          "max": 202199
+        },
+        {
+          "id": "prove",
+          "chain": "neutron",
+          "median": 145739,
+          "min": 145434,
+          "max": 145894
+        },
+        {
+          "id": "execute",
+          "chain": "neutron",
+          "median": 459204,
+          "min": 454702,
+          "max": 464103
+        }
+      ]
+    }
+  },
   "cost": {
     "source": "benchmarks/data/2026-12-22/sepolia-gas-price.json",
     "provenance": {
@@ -704,16 +897,16 @@
   },
   "notMeasured": [
     {
-      "what": "Sepolia → Neutron latency",
-      "why": "needs a beacon chain with light-client updates; runs on the testnet (Phase 10)"
+      "what": "Gas by validator count under Sepolia's current rules",
+      "why": "local tools disagree on Amsterdam pricing, and the live chain has one validator set; receipts cover that set only"
     },
     {
-      "what": "Latency on the public testnets",
-      "why": "Phase 10 deployment"
+      "what": "Execute cost by proof depth",
+      "why": "each chain gives one proof depth at a time"
     },
     {
-      "what": "Gas under Sepolia's Amsterdam rules",
-      "why": "local tools disagree on Amsterdam pricing; testnet receipts (Phase 10) are authoritative"
+      "what": "Latency under load",
+      "why": "the campaigns send transfers one at a time or a few minutes apart"
     }
   ]
 }

@@ -1,10 +1,12 @@
 import { encodeAbiParameters, encodeEventTopics, getAbiItem, padHex, type Abi, type AbiEvent, type Hex, type Log } from 'viem';
 import { describe, expect, it } from 'vitest';
+import { BondManagerAbi } from '@/lib/abi/BondManager';
 import { BridgeVaultAbi } from '@/lib/abi/BridgeVault';
 import { TendermintLightClientAbi } from '@/lib/abi/TendermintLightClient';
 import { TesseraInboxAbi } from '@/lib/abi/TesseraInbox';
 import { TesseraOutboxAbi } from '@/lib/abi/TesseraOutbox';
 import type { Deployment } from './manifest';
+import { liveActivity, mergeActivity, overlayHeaders, overlaySlashes, type HeaderRow as ConsoleHeaderRow, type SlashRow } from './network';
 import { headerProof, mergeHeaders, withLive, type HeaderRow, type MessageRow } from './tusdc';
 import { decodeUnfinalized } from './unfinalized';
 
@@ -169,5 +171,87 @@ describe('the header shown for a burn', () => {
     const live = decode(recovered(40, 230));
     expect(proof([row], live)).toBeNull();
     expect(proof([row], live, { ...burn, stage: 'executed', executed_block: '220' })).toMatchObject({ height: 51 });
+  });
+});
+
+// The network console: headers, slashes and a relayer's activity brought up to Sepolia's
+// newest block.
+describe('the console', () => {
+  const RELAYER = addr(9);
+  const WATCHER = addr(11);
+  const rejected = (id: Hex, block: number) => lc('HeaderRejected', { pendingId: id, index: 2n, challenger: WATCHER }, block);
+  const bond = (name: string, args: Record<string, unknown>, block: number) =>
+    event(BondManagerAbi as Abi, contracts.bond_manager as Hex, name, args, block);
+  const slashed = (block: number) => bond('Slashed', { relayer: RELAYER, challenger: WATCHER, reward: 5n, burned: 5n }, block);
+  const row = (over: Partial<ConsoleHeaderRow> = {}): ConsoleHeaderRow => ({
+    pending_id: word(30),
+    height: '51',
+    trusted_height: '1',
+    submitter: RELAYER,
+    deadline: new Date(170_000),
+    status: 'pending',
+    challenger: null,
+    challenged_index: null,
+    submitted_tx: word(6),
+    submitted_block_time: new Date(110_000),
+    resolved_tx: null,
+    resolved_block_time: null,
+    ...over,
+  });
+  const forged = word(31);
+
+  it('lists a header submitted above the index, with how it ended', () => {
+    const [h, old] = overlayHeaders([row()], decode(submitted(forged, 60, 200), rejected(forged, 201), slashed(201)), null, 10);
+    expect(h).toMatchObject({
+      pendingId: forged, height: 60, trustedHeight: 1, status: 'rejected', challenger: WATCHER, challengedIndex: 2,
+      submittedTx: word(1200), resolvedTx: word(1201), final: false,
+    });
+    expect(old).toMatchObject({ pendingId: word(30), status: 'pending', final: true });
+  });
+
+  it('filters by the status a header has now, not the indexed one', () => {
+    const live = decode(finalized(word(30), 51, 171));
+    expect(overlayHeaders([row()], live, 'pending', 10)).toEqual([]);
+    expect(overlayHeaders([row()], live, 'finalized', 10)).toMatchObject([{ status: 'finalized', resolvedTx: word(1171), final: false }]);
+    expect(overlayHeaders([row()], null, 'pending', 10)).toMatchObject([{ status: 'pending', final: true }]);
+  });
+
+  it('lists a header once when it was indexed after the overlay was read', () => {
+    const live = decode(submitted(word(30), 51, 110), finalized(word(30), 51, 171));
+    expect(overlayHeaders([row()], live, null, 10)).toMatchObject([{ status: 'finalized' }]);
+    expect(overlayHeaders([row({ status: 'finalized', resolved_tx: word(7) })], live, null, 10)).toMatchObject([{ resolvedTx: word(7), final: true }]);
+  });
+
+  it('keeps discarded and conflicting headers apart from rejected ones', () => {
+    const live = decode(
+      submitted(word(32), 60, 200), lc('HeaderDiscarded', { pendingId: word(32) }, 262),
+      submitted(word(33), 61, 210), lc('Misbehaviour', { pendingId: word(33), height: 61n }, 272),
+    );
+    expect(overlayHeaders([], live, null, 10).map((h) => h.status)).toEqual(['misbehaviour', 'discarded']);
+  });
+
+  it('puts new slashes first, with their header, and counts none twice', () => {
+    const old: SlashRow = { tx: word(1201), block: '201', block_time: new Date(201_000), relayer: RELAYER, challenger: WATCHER, reward: '5', burned: '5', height: '60' };
+    const live = decode(rejected(word(30), 201), slashed(201));
+    const list = overlaySlashes([old, { ...old, tx: word(8), block: '100' }], live, new Map([[word(30), 51]]), 10);
+    expect(list).toMatchObject([
+      { tx: word(1201), headerHeight: 51, rewardWei: '5', burnedWei: '5', final: false },
+      { tx: word(8), headerHeight: 60, final: true },
+    ]);
+    expect(list).toHaveLength(2);
+  });
+
+  it('adds what a relayer just did, and updates the headers it submitted earlier', () => {
+    const live = decode(submitted(forged, 60, 200), bond('Locked', { relayer: RELAYER, amount: 10n }, 200), rejected(forged, 201), slashed(201), executed(ID, 202));
+    const mine = liveActivity(live, RELAYER, [], []);
+    expect(mine.map((a) => a.kind)).toEqual(['header_submitted', 'bond_locked', 'bond_slashed']);
+    expect(liveActivity(live, WATCHER, [], [])).toMatchObject([{ kind: 'challenge_won', detail: { height: 60, index: 2 } }]);
+    expect(liveActivity(live, addr(10), [], [{ id: ID, amount: '100', fee: '1' }])).toMatchObject([{ kind: 'message_executed', detail: { amount: '100', fee: '1' } }]);
+
+    const past = { kind: 'header_submitted', chain: 'sepolia', block: '110', block_time: new Date(110_000), tx: word(6), detail: { height: 51, status: 'pending' } };
+    const later = decode(finalized(word(30), 51, 171));
+    const headers = [{ pending_id: word(30), height: '51', submitted_tx: word(6) }];
+    expect(mergeActivity([past], later, headers, [], 10)).toMatchObject([{ detail: { height: 51, status: 'finalized' }, final: true }]);
+    expect(mergeActivity([past], live, [], mine, 10).map((a) => a.kind)).toEqual(['bond_slashed', 'header_submitted', 'bond_locked', 'header_submitted']);
   });
 });

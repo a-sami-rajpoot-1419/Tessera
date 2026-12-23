@@ -1,8 +1,10 @@
 package retry
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"log/slog"
 	"testing"
 	"time"
 
@@ -66,4 +68,33 @@ func TestBackoffStaysWithinBounds(t *testing.T) {
 			require.LessOrEqual(t, d, min(p.Max, p.Base<<min(attempt-1, 20)))
 		}
 	}
+}
+
+func TestExpectedErrorsAreRetriedWithoutAWarning(t *testing.T) {
+	var out bytes.Buffer
+	old := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&out, nil))) // info and above
+	t.Cleanup(func() { slog.SetDefault(old) })
+
+	run := func(wrap func(error) error) error {
+		calls := 0
+		return Do(context.Background(), fast, "op", func(context.Context) error {
+			calls++
+			if calls == 1 {
+				return wrap(errors.New("a block behind"))
+			}
+			return nil
+		})
+	}
+	require.NoError(t, run(Expected))
+	require.Empty(t, out.String())
+	require.NoError(t, run(func(e error) error { return e }))
+	require.Contains(t, out.String(), "a block behind")
+
+	// It still fails when it does not clear.
+	sentinel := errors.New("a block behind")
+	err := Do(context.Background(), fast, "op", func(context.Context) error { return Expected(sentinel) })
+	require.ErrorIs(t, err, sentinel)
+	require.ErrorContains(t, err, "giving up after 4 attempts")
+	require.NoError(t, Expected(nil))
 }

@@ -35,6 +35,20 @@ func Permanent(err error) error {
 	return permanentError{err}
 }
 
+type expectedError struct{ err error }
+
+func (e expectedError) Error() string { return e.err.Error() }
+func (e expectedError) Unwrap() error { return e.err }
+
+// Expected marks a failure that normal operation produces and the next try clears. It is
+// retried like any other, but logged at debug level, so warnings keep meaning something.
+func Expected(err error) error {
+	if err == nil {
+		return nil
+	}
+	return expectedError{err}
+}
+
 // Do calls fn until it succeeds, returns a Permanent error, the attempts run out, or ctx ends.
 func Do(ctx context.Context, p Policy, op string, fn func(ctx context.Context) error) error {
 	var err error
@@ -56,7 +70,11 @@ func Do(ctx context.Context, p Policy, op string, fn func(ctx context.Context) e
 			return fmt.Errorf("%s: giving up after %d attempts: %w", op, attempt, err)
 		}
 		wait := backoff(p, attempt)
-		slog.Warn("rpc call failed; retrying", "op", op, "attempt", attempt, "wait", wait, "err", err)
+		level := slog.LevelWarn
+		if errors.As(err, new(expectedError)) {
+			level = slog.LevelDebug
+		}
+		slog.Log(ctx, level, "rpc call failed; retrying", "op", op, "attempt", attempt, "wait", wait, "err", err)
 		select {
 		case <-ctx.Done():
 			return fmt.Errorf("%s: %w", op, ctx.Err())

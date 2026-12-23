@@ -1,6 +1,6 @@
 # Tessera protocol specification, v2
 
-Status: **implemented**, not yet deployed to a public testnet. Last changed: 2026-12-23.
+Status: **implemented** and deployed on Sepolia and Fetch.ai's `dorado-1` testnet ([evidence](docs/demo-evidence.md)). Last changed: 2026-12-23.
 
 This document is normative for the v2 contracts, relayer and frontend. The key words MUST, MUST NOT, SHOULD and MAY are used as in RFC 2119. Every byte format here is pinned by a test vector in the repository (see [§11](#11-conformance-and-test-vectors)). If this document and a test vector disagree, it is a bug in one of them, and the build fails.
 

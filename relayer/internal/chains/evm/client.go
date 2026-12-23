@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"math/big"
+	"strings"
 	"time"
 
 	"github.com/ethereum/go-ethereum"
@@ -147,9 +148,19 @@ func (c *Client) FilterLogs(ctx context.Context, q ethereum.FilterQuery) ([]type
 	err := retry.Do(ctx, c.policy, "sepolia filter logs", func(ctx context.Context) error {
 		var err error
 		logs, err = c.eth.FilterLogs(ctx, q)
+		if behindHead(err) {
+			return retry.Expected(err)
+		}
 		return err
 	})
 	return logs, err
+}
+
+// behindHead reports a node that has not seen the newest block yet. A public endpoint is many
+// nodes, so the one asked for logs can trail the one that named the head by a block. The
+// range is not shortened to what that node has: the caller would take the rest as scanned.
+func behindHead(err error) bool {
+	return err != nil && strings.Contains(err.Error(), "beyond current head block")
 }
 
 // HeaderByHash returns a block header by hash.

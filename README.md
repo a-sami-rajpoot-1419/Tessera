@@ -65,7 +65,15 @@ The [threat model](docs/threat-model.md) covers what happens if each one fails.
 
 ## Measured results
 
-These figures come from local chains, not a public testnet.
+On the public testnets, Sepolia and Fetch.ai's `dorado-1`:
+
+| Measurement | Result |
+|---|---:|
+| `dorado-1` → Sepolia, median time (<!-- v:live_samples -->30<!-- /v --> transfers) | <!-- v:live_n2s -->127<!-- /v --> s |
+| Sepolia → `dorado-1`, median time (<!-- v:live_samples -->30<!-- /v --> transfers), mostly Ethereum finality | <!-- v:live_s2n_min -->17<!-- /v --> min |
+| Sepolia gas per `dorado-1` → Sepolia transfer | <!-- v:live_n2s_gas -->2,057,771<!-- /v --> |
+
+On local chains, which use Sepolia's previous gas rules:
 
 | Measurement | Result |
 |---|---:|
@@ -100,7 +108,7 @@ This starts a four-validator Neutron network and a local Ethereum chain, deploys
 | Signature rule matches CometBFT | **Verified** on <!-- v:ed25519_cases -->1,264<!-- /v --> cases judged by CometBFT's own code |
 | Full transfer in both directions, forged-header slashing and self-delivery on public testnets | **Verified** on 2026-12-23 ([transactions](docs/demo-evidence.md)) |
 | Testnet deployment command | **Verified** on a fork of Sepolia and a local Cosmos chain |
-| Latency on public testnets | **Not benchmarked.** Single observations only. |
+| Latency on public testnets, both directions | **Measured** ([benchmarks](BENCHMARKS.md#latency-and-gas-on-the-public-testnets)) |
 | A second application on the same message layer | **By design.** Only tUSDC has been built. |
 
 More in [Limitations](docs/limitations.md).

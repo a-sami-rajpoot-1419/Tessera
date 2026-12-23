@@ -7,9 +7,12 @@ import { deployment } from './deployment';
 import type { Deployment } from './manifest';
 import { neutronStatus, smartQuery } from './neutron';
 import { chainRead, sepolia } from './sepolia';
+import { resolutionOf, unfinalized, type LiveBondEvent, type LiveHeader, type Unfinalized } from './unfinalized';
 
 // The relayer network's state: contract parameters and heads from the chains, history from
-// the index. Every figure carries where it came from.
+// the index and, above it, from Sepolia's newest blocks (unfinalized.ts). Every figure carries
+// where it came from. Rows the overlay knows are left out of the index's counts and added from
+// the overlay, so none is counted twice whenever the indexer catches up between the two reads.
 
 /** A relayer counts as online while its last accepted report is this recent. */
 export const ONLINE_WITHIN_S = 120;
@@ -48,12 +51,20 @@ export async function networkParams(dep: Deployment) {
   };
 }
 
+/** Where history comes from, for the `source` fields. */
+const historySource = (live: Unfinalized | null) => (live ? 'index, and sepolia blocks above it' : 'index');
+
+const sum = (xs: bigint[]) => xs.reduce((a, b) => a + b, 0n);
+const slashesIn = (live: Unfinalized | null) => (live?.bonds ?? []).filter((b) => b.kind === 'slashed');
+
 type HeaderCounts = { pending: string; finalized: string; rejected: string; latest_finalized: string | null };
 type SlashTotals = { slashes: string; reward_wei: string; burned_wei: string };
 type Cursor = { chain: string; block: string; updated_at: Date };
 
 export async function networkOverview() {
-  const dep = await deployment();
+  const [dep, live] = await Promise.all([deployment(), unfinalized()]);
+  const liveHeaders = [...(live?.headers.entries() ?? []), ...(live?.resolved.entries() ?? [])];
+  const liveSlashes = slashesIn(live);
   const [params, heads, ethLightClient, headers, relayers, slashes, cursors] = await Promise.all([
     networkParams(dep),
     chainHeads(dep),
@@ -63,7 +74,7 @@ export async function networkOverview() {
                        count(*) filter (where status = 'finalized') as finalized,
                        count(*) filter (where status = 'rejected')  as rejected,
                        max(height) filter (where status = 'finalized') as latest_finalized
-                  from public.tm_headers`,
+                  from public.tm_headers where pending_id <> all(${liveHeaders.map(([id]) => id)}::text[])`,
     ),
     query<{ online: string; reporting: string }>(
       (db) => db`select count(*) filter (where received_at > now() - make_interval(secs => ${ONLINE_WITHIN_S})) as online,
@@ -73,11 +84,17 @@ export async function networkOverview() {
     query<SlashTotals>(
       (db) => db`select count(*) as slashes, coalesce(sum(amount::numeric), 0)::text as reward_wei,
                        coalesce(sum(burned::numeric), 0)::text as burned_wei
-                  from public.bond_events where kind = 'slashed'`,
+                  from public.bond_events
+                 where kind = 'slashed' and tx <> all(${liveSlashes.map((x) => x.tx)}::text[])`,
     ),
     query<Cursor>((db) => db`select chain, block, updated_at from public.indexer_cursors where stream = 'events'`),
   ]);
   const h = headers[0];
+  const liveCount = (status: string) => liveHeaders.filter(([, x]) => x.status === status).length;
+  const finalizedHeights = [
+    ...(h.latest_finalized === null ? [] : [Number(h.latest_finalized)]),
+    ...liveHeaders.flatMap(([, x]) => (x.status === 'finalized' && x.height !== null ? [x.height] : [])),
+  ];
   const cursor = (chain: string) => cursors.find((c) => c.chain === chain);
   const sync = (chain: 'sepolia' | 'neutron', head: number) => {
     const c = cursor(chain);
@@ -86,14 +103,15 @@ export async function networkOverview() {
       : { indexedTo: null, head, behind: null, updatedAt: null };
   };
   return {
+    sepoliaLive: live !== null,
     params,
     ethLightClient,
     headers: {
-      source: 'index',
-      pending: Number(h.pending),
-      finalized: Number(h.finalized),
-      rejected: Number(h.rejected),
-      latestFinalizedHeight: h.latest_finalized === null ? null : Number(h.latest_finalized),
+      source: historySource(live),
+      pending: Number(h.pending) + liveCount('pending'),
+      finalized: Number(h.finalized) + liveCount('finalized'),
+      rejected: Number(h.rejected) + liveCount('rejected'),
+      latestFinalizedHeight: finalizedHeights.length ? Math.max(...finalizedHeights) : null,
     },
     relayers: {
       source: 'index (signed reports)',
@@ -102,11 +120,11 @@ export async function networkOverview() {
       reporting: Number(relayers[0].reporting),
     },
     slashing: {
-      source: 'index',
-      count: Number(slashes[0].slashes),
+      source: historySource(live),
+      count: Number(slashes[0].slashes) + liveSlashes.length,
       // A slash splits one locked minimum bond: the reward is credited to the challenger.
-      toChallengersWei: slashes[0].reward_wei,
-      burnedWei: slashes[0].burned_wei,
+      toChallengersWei: (BigInt(slashes[0].reward_wei) + sum(liveSlashes.map((x) => x.amount))).toString(),
+      burnedWei: (BigInt(slashes[0].burned_wei) + sum(liveSlashes.map((x) => x.burned ?? 0n))).toString(),
     },
     index: {
       // Indexers read Sepolia only up to its finalized block, so lag is measured from there;
@@ -219,11 +237,74 @@ export async function relayerList(limit: number) {
 }
 
 type ActivityRow = { kind: string; chain: string; block: string; block_time: Date | null; tx: string; detail: unknown };
+type ActivityItem = { kind: string; chain: string; block: number; blockTime: string | null; tx: string; detail: unknown; final: boolean };
+/** Fields of an indexed header that the overlay only has the pending ID of. */
+type IndexedHeader = { pending_id: string; height: string; submitted_tx: string };
+
+const indexedHeaders = (live: Unfinalized | null) => {
+  const ids = [...(live?.resolved.keys() ?? [])];
+  return ids.length === 0
+    ? Promise.resolve([])
+    : query<IndexedHeader>(
+        (db) => db`select pending_id, height, submitted_tx from public.tm_headers where pending_id = any(${ids}::text[])`,
+      );
+};
+
+type MessageAmounts = { id: string; amount: string | null; fee: string | null };
+
+/** What a relayer did on Sepolia above the index, as public.relayer_activity will list it. */
+export function liveActivity(live: Unfinalized, evm: string, headers: IndexedHeader[], messages: MessageAmounts[]): ActivityItem[] {
+  const items: ActivityItem[] = [];
+  const add = (kind: string, at: { tx: string; block: number; at: Date }, detail: unknown) =>
+    items.push({ kind, chain: 'sepolia', block: at.block, blockTime: at.at.toISOString(), tx: at.tx, detail, final: false });
+  for (const h of live.headers.values()) {
+    if (h.submitter === evm) add('header_submitted', h.submitted, { height: h.height, status: h.status });
+  }
+  const heights = new Map(headers.map((h) => [h.pending_id, Number(h.height)]));
+  for (const [id, h] of [...live.headers, ...live.resolved]) {
+    if (h.status === 'rejected' && h.challenger === evm) {
+      add('challenge_won', h.resolved, { height: h.height ?? heights.get(id) ?? null, index: h.challengedIndex });
+    }
+  }
+  for (const [id, x] of live.executed) {
+    if (x.executor !== evm) continue;
+    const m = messages.find((y) => y.id === id);
+    add('message_executed', x, { id, amount: m?.amount ?? null, fee: m?.fee ?? null });
+  }
+  for (const b of live.bonds) {
+    if (b.relayer !== evm) continue;
+    add(`bond_${b.kind}`, b, { amount: b.amount.toString(), burned: b.burned?.toString() ?? null, challenger: b.challenger });
+  }
+  return items;
+}
+
+/** The index's activity with the overlay's merged in, newest first. */
+export function mergeActivity(rows: ActivityRow[], live: Unfinalized | null, headers: IndexedHeader[], liveItems: ActivityItem[], limit: number) {
+  const statusOf = new Map(headers.map((h) => [h.submitted_tx, resolutionOf(live, h.pending_id)?.status]));
+  const key = (a: { tx: string; kind: string }) => `${a.tx} ${a.kind}`;
+  const fresh = new Set(liveItems.map(key));
+  const indexed = rows
+    .filter((a) => !fresh.has(key(a)))
+    .map((a): ActivityItem => {
+      const status = a.kind === 'header_submitted' ? statusOf.get(a.tx) : undefined;
+      return {
+        kind: a.kind,
+        chain: a.chain,
+        block: Number(a.block),
+        blockTime: a.block_time?.toISOString() ?? null,
+        tx: a.tx,
+        detail: status ? { ...(a.detail as object), status } : a.detail,
+        final: true,
+      };
+    });
+  return [...liveItems, ...indexed].sort((a, b) => (b.blockTime ?? '').localeCompare(a.blockTime ?? '')).slice(0, limit);
+}
 
 export async function relayerDetail(addr: Address, limit: number) {
-  const dep = await deployment();
+  const [dep, live] = await Promise.all([deployment(), unfinalized()]);
   const lower = addr.toLowerCase();
-  const [rows, bond, slashing] = await Promise.all([
+  const liveSlashes = slashesIn(live).filter((x) => x.relayer === lower || x.challenger === lower);
+  const [rows, bond, slashing, headers, messages] = await Promise.all([
     query<ReportRow>((db) => db`select * from public.relayer_reports where evm_address = ${lower}`),
     bondOf(dep, addr),
     query<{ slashed: string; lost_wei: string; won: string; earned_wei: string }>(
@@ -231,39 +312,47 @@ export async function relayerDetail(addr: Address, limit: number) {
                        coalesce(sum(amount::numeric + coalesce(burned::numeric, 0)) filter (where relayer = ${lower}), 0)::text as lost_wei,
                        count(*) filter (where challenger = ${lower}) as won,
                        coalesce(sum(amount::numeric) filter (where challenger = ${lower}), 0)::text as earned_wei
-                  from public.bond_events where kind = 'slashed' and (relayer = ${lower} or challenger = ${lower})`,
+                  from public.bond_events
+                 where kind = 'slashed' and (relayer = ${lower} or challenger = ${lower})
+                   and tx <> all(${liveSlashes.map((x) => x.tx)}::text[])`,
     ),
+    indexedHeaders(live),
+    live && live.executed.size > 0
+      ? query<MessageAmounts>((db) => db`select id, amount, fee from public.messages where id = any(${[...live.executed.keys()]}::text[])`)
+      : [],
   ]);
   const report = rows[0] ? reportView(rows[0], Date.now()) : null;
   const neutronHex = rows[0]?.neutron_address ?? null;
   const activity = await query<ActivityRow>(
     (db) => db`select * from public.relayer_activity(${lower}, ${neutronHex}, ${limit})`,
   );
+  const lost = liveSlashes.filter((x) => x.relayer === lower);
+  const won = liveSlashes.filter((x) => x.challenger === lower);
   return {
+    sepoliaLive: live !== null,
     address: addr,
     report,
     bond,
     slashing: {
-      source: 'index',
+      source: historySource(live),
       // Each slash takes one locked minimum bond: the reward to the challenger plus the burn.
-      slashed: { count: Number(slashing[0].slashed), lostWei: slashing[0].lost_wei },
-      asChallenger: { count: Number(slashing[0].won), earnedWei: slashing[0].earned_wei },
+      slashed: {
+        count: Number(slashing[0].slashed) + lost.length,
+        lostWei: (BigInt(slashing[0].lost_wei) + sum(lost.map((x) => x.amount + (x.burned ?? 0n)))).toString(),
+      },
+      asChallenger: {
+        count: Number(slashing[0].won) + won.length,
+        earnedWei: (BigInt(slashing[0].earned_wei) + sum(won.map((x) => x.amount))).toString(),
+      },
     },
     activity: {
-      source: 'index',
-      items: activity.map((a) => ({
-        kind: a.kind,
-        chain: a.chain,
-        block: Number(a.block),
-        blockTime: a.block_time?.toISOString() ?? null,
-        tx: a.tx,
-        detail: a.detail,
-      })),
+      source: historySource(live),
+      items: mergeActivity(activity, live, headers, live ? liveActivity(live, lower, headers, messages) : [], limit),
     },
   };
 }
 
-type HeaderRow = {
+export type HeaderRow = {
   pending_id: string;
   height: string;
   trusted_height: string;
@@ -280,31 +369,94 @@ type HeaderRow = {
 
 export const HEADER_STATUSES = ['pending', 'finalized', 'rejected', 'discarded', 'misbehaviour'] as const;
 
-export async function headerList(status: (typeof HEADER_STATUSES)[number] | null, limit: number) {
+type HeaderStatus = (typeof HEADER_STATUSES)[number];
+type HeaderView = ReturnType<typeof indexedHeaderView>;
+
+const indexedHeaderView = (h: HeaderRow) => ({
+  pendingId: h.pending_id,
+  height: Number(h.height),
+  trustedHeight: Number(h.trusted_height),
+  submitter: h.submitter,
+  status: h.status,
+  deadline: h.deadline.toISOString(),
+  challenger: h.challenger,
+  challengedIndex: h.challenged_index,
+  submittedTx: h.submitted_tx,
+  submittedAt: h.submitted_block_time.toISOString(),
+  resolvedTx: h.resolved_tx,
+  resolvedAt: h.resolved_block_time?.toISOString() ?? null,
+  /** False while the status comes from a block Sepolia has not finalized. */
+  final: true,
+});
+
+const liveHeaderView = (id: string, h: LiveHeader): HeaderView => ({
+  pendingId: id,
+  height: h.height,
+  trustedHeight: h.trustedHeight,
+  submitter: h.submitter,
+  status: h.status,
+  deadline: h.deadline.toISOString(),
+  challenger: h.challenger,
+  challengedIndex: h.challengedIndex,
+  submittedTx: h.submitted.tx,
+  submittedAt: h.submitted.at.toISOString(),
+  resolvedTx: h.resolved?.tx ?? null,
+  resolvedAt: h.resolved?.at.toISOString() ?? null,
+  final: false,
+});
+
+/** Indexed headers brought up to Sepolia's newest block, plus those submitted since. */
+export function overlayHeaders(rows: HeaderRow[], live: Unfinalized | null, status: HeaderStatus | null, limit: number): HeaderView[] {
+  const indexed = rows.map((row) => {
+    const h = indexedHeaderView(row);
+    const r = h.status === 'pending' ? resolutionOf(live, h.pendingId) : null;
+    return r
+      ? {
+          ...h,
+          status: r.status,
+          challenger: r.challenger,
+          challengedIndex: r.challengedIndex,
+          resolvedTx: r.resolved.tx,
+          resolvedAt: r.resolved.at.toISOString(),
+          final: false,
+        }
+      : h;
+  });
+  const seen = new Set(indexed.map((h) => h.pendingId));
+  const fresh = [...(live?.headers ?? [])].filter(([id]) => !seen.has(id)).map(([id, h]) => liveHeaderView(id, h));
+  return [...fresh, ...indexed]
+    .filter((h) => status === null || h.status === status)
+    .sort((a, b) => b.submittedAt.localeCompare(a.submittedAt))
+    .slice(0, limit);
+}
+
+/** One header by its pending ID, up to Sepolia's newest block; null when nothing knows it yet. */
+export async function headerByPendingId(id: string): Promise<HeaderView | null> {
+  const live = await unfinalized();
+  const rows = await query<HeaderRow>(
+    (db) => db`select pending_id, height, trusted_height, submitter, deadline, status, challenger,
+                      challenged_index, submitted_tx, submitted_block_time, resolved_tx, resolved_block_time
+                 from public.tm_headers where pending_id = ${id}`,
+  );
+  return overlayHeaders(rows, live, null, Infinity).find((h) => h.pendingId === id) ?? null;
+}
+
+export async function headerList(status: HeaderStatus | null, limit: number) {
+  const live = await unfinalized();
+  // Headers that ended above the index may have any status in it, so they are read whatever
+  // the filter, on top of the limit; the filter then runs on what the overlay makes of them.
+  const ids = [...(live?.resolved.keys() ?? []), ...(live?.headers.keys() ?? [])];
   const rows = await query<HeaderRow>(
     (db) => db`select pending_id, height, trusted_height, submitter, deadline, status, challenger,
                       challenged_index, submitted_tx, submitted_block_time, resolved_tx, resolved_block_time
                  from public.tm_headers
-                where ${status}::text is null or status = ${status}
-                order by submitted_block_time desc limit ${limit}`,
+                where ${status}::text is null or status = ${status} or pending_id = any(${ids}::text[])
+                order by submitted_block_time desc limit ${limit + ids.length}`,
   );
-  return rows.map((h) => ({
-    pendingId: h.pending_id,
-    height: Number(h.height),
-    trustedHeight: Number(h.trusted_height),
-    submitter: h.submitter,
-    status: h.status,
-    deadline: h.deadline.toISOString(),
-    challenger: h.challenger,
-    challengedIndex: h.challenged_index,
-    submittedTx: h.submitted_tx,
-    submittedAt: h.submitted_block_time.toISOString(),
-    resolvedTx: h.resolved_tx,
-    resolvedAt: h.resolved_block_time?.toISOString() ?? null,
-  }));
+  return { headers: overlayHeaders(rows, live, status, limit), sepoliaLive: live !== null };
 }
 
-type SlashRow = {
+export type SlashRow = {
   tx: string;
   block: string;
   block_time: Date;
@@ -315,24 +467,54 @@ type SlashRow = {
   height: string | null;
 };
 
-/** Every slash, newest first, with the rejected header it settled where the index has it. */
+/** Every slash, newest first, with the rejected header it settled where one is known. */
 export async function slashList(limit: number) {
-  const rows = await query<SlashRow>(
-    (db) => db`select b.tx, b.block, b.block_time, b.relayer, b.challenger, b.amount as reward, b.burned, h.height
-                 from public.bond_events b
-                 left join public.tm_headers h on h.resolved_tx = b.tx and h.status = 'rejected'
-                where b.kind = 'slashed'
-                order by b.block desc, b.log_index desc
-                limit ${limit}`,
+  const live = await unfinalized();
+  const [rows, headers] = await Promise.all([
+    query<SlashRow>(
+      (db) => db`select b.tx, b.block, b.block_time, b.relayer, b.challenger, b.amount as reward, b.burned, h.height
+                   from public.bond_events b
+                   left join public.tm_headers h on h.resolved_tx = b.tx and h.status = 'rejected'
+                  where b.kind = 'slashed'
+                  order by b.block desc, b.log_index desc
+                  limit ${limit}`,
+    ),
+    indexedHeaders(live),
+  ]);
+  const heights = new Map(headers.map((h) => [h.pending_id, Number(h.height)]));
+  return { source: historySource(live), slashes: overlaySlashes(rows, live, heights, limit), sepoliaLive: live !== null };
+}
+
+export function overlaySlashes(rows: SlashRow[], live: Unfinalized | null, heights: Map<string, number>, limit: number) {
+  const rejected = new Map(
+    [...(live?.headers ?? []), ...(live?.resolved ?? [])].flatMap(([id, h]) =>
+      h.status === 'rejected' ? [[h.resolved.tx as string, h.height ?? heights.get(id) ?? null] as const] : [],
+    ),
   );
-  return rows.map((r) => ({
-    tx: r.tx,
-    block: Number(r.block),
-    blockTime: r.block_time.toISOString(),
-    relayer: r.relayer,
-    challenger: r.challenger,
-    rewardWei: r.reward,
-    burnedWei: r.burned ?? '0',
-    headerHeight: r.height === null ? null : Number(r.height),
+  const fresh = slashesIn(live).reverse().map((b: LiveBondEvent) => ({
+    tx: b.tx as string,
+    block: b.block,
+    blockTime: b.at.toISOString(),
+    relayer: b.relayer,
+    challenger: b.challenger,
+    rewardWei: b.amount.toString(),
+    burnedWei: (b.burned ?? 0n).toString(),
+    headerHeight: rejected.get(b.tx) ?? null,
+    final: false,
   }));
+  const seen = new Set(fresh.map((x) => x.tx));
+  const indexed = rows
+    .filter((r) => !seen.has(r.tx))
+    .map((r) => ({
+      tx: r.tx,
+      block: Number(r.block),
+      blockTime: r.block_time.toISOString(),
+      relayer: r.relayer,
+      challenger: r.challenger,
+      rewardWei: r.reward,
+      burnedWei: r.burned ?? '0',
+      headerHeight: r.height === null ? null : Number(r.height),
+      final: true,
+    }));
+  return [...fresh, ...indexed].slice(0, limit);
 }
