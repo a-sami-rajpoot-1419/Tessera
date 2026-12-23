@@ -2,14 +2,14 @@
 
 This guide shows how to get test tokens and move them in either direction with the website. tUSDC is a test token with no value.
 
-v2 is not on a public testnet yet. Until it is, you can follow this guide on a [local run](getting-started.md).
+The contracts are live on Sepolia and Fetch.ai's testnet, but the website is not public yet. Until it is, you can follow this guide on a [local run](getting-started.md). On the public deployment, the chain this guide calls Neutron is Fetch.ai's `dorado-1`.
 
 ## Before you start
 
 | To send from | You need |
 |---|---|
 | Sepolia | An Ethereum wallet with a little Sepolia ETH for gas |
-| Neutron | The Keplr wallet with a little testnet NTRN for gas |
+| Neutron | The Keplr wallet with a little of the chain's test token for gas: NTRN locally, TESTFET on `dorado-1` |
 
 ## Get tUSDC
 

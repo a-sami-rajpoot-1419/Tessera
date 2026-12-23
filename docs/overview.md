@@ -70,9 +70,9 @@ The [threat model](threat-model.md) goes through each assumption and what happen
 | Part | Status |
 |---|---|
 | Contracts on both chains, relayer, website | Built and tested |
-| Neutron → Sepolia transfer | Runs end to end on local chains with real headers, proofs and contracts |
-| Sepolia → Neutron transfer | Each step is tested with real Sepolia data. The full path has not run end to end, because it needs a live beacon chain. |
-| Public testnet deployment of v2 | Not done yet |
+| Neutron → Sepolia transfer | Runs end to end on local chains and public testnets |
+| Sepolia → Neutron transfer | Runs end to end on public testnets. The local network has no beacon chain, so there each step is tested with recorded Sepolia data. |
+| Public testnet deployment of v2 | Contracts live, with transfers in both directions ([evidence](demo-evidence.md)). The website is not public yet. |
 | External audit | Not done. The project's own review is in the [security review](security-review.md). |
 
 ## Where to go next

@@ -18,24 +18,23 @@
 - **No external audit.** The project's own [security review](security-review.md) lists the tools, findings and accepted risks.
 - **One token and one pair of chains** per deployment.
 - **Neutron validators must use Ed25519 keys.** Any other key type cannot be represented in a header submission.
-- **A small testnet.** The public deployment targets `dorado-1`, which had 4 validators and one listed public RPC provider on 2026-12-23. If that provider is down, deliveries wait.
+- **A small testnet.** The public deployment uses `dorado-1`, which had 4 validators and one listed public RPC provider on 2026-12-23. If that provider is down, deliveries wait.
 - **Addresses.** The bridge checks a recipient's length, not whether anyone controls it.
 
 ## Not verified yet
 
 | Item | Why |
 |---|---|
-| A full Sepolia → Neutron transfer | The local network has no beacon chain. Each step is tested with recorded Sepolia data. |
-| Sepolia → Neutron latency and delivery gas | Same reason |
-| Any latency on public testnets | v2 is not deployed yet |
-| Gas under Sepolia's current Amsterdam rules | Local tools price it differently from each other. The published figures use the previous rules, Osaka. |
-| The per-transaction gas cap on Sepolia | Inferred from the client release; not observed with a real transaction |
-| Deployment on `dorado-1` itself | Uploads and the token creation were simulated there. The full deployment was rehearsed on a fork of Sepolia and the local Neutron chain. |
+| Latency on public testnets, as a benchmark | Only [single transfers](demo-evidence.md) have been timed |
+| A sync-committee rotation on the live deployment | It happens about once a day; none has passed since the deployment. It is tested with recorded Sepolia data. |
+| Freeze and recovery on the live deployment | Tested on local chains only |
+| Gas under Sepolia's current Amsterdam rules | Local tools price it differently from each other, so the published benchmarks use the previous rules, Osaka. Live transactions [cost more](demo-evidence.md#gas-on-sepolia). |
+| The per-transaction gas cap on Sepolia | Inferred from the client release. It does not bound total gas: one deployment transaction used 35.75 million. That it still bounds computation is not observed. |
 
 ## Roadmap
 
-1. Deploy to the public testnets and record real transfers in both directions.
-2. Measure latency and gas there.
+1. Put the website and the relayers on public hosts.
+2. Benchmark latency and gas on the public testnets.
 3. Run an attack demonstration that visitors can start.
 4. Complete the final security review.
 

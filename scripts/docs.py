@@ -66,11 +66,11 @@ SITE_PAGES = [
 OTHER_DOCS = [
     "README.md", "BENCHMARKS.md", "CONTRIBUTING.md", "SECURITY.md",
     "contracts-evm/README.md", "frontend/README.md",
-    "docs/README.md", "docs/security-review.md", "docs/demo-video-script.md", "docs/research/spikes.md",
+    "docs/README.md", "docs/security-review.md", "docs/demo-video-script.md", "docs/demo-evidence.md", "docs/research/spikes.md",
 ]
 
 # Dated records and generated tables: a figure there is part of the record, not a copy of data.
-RECORDS = {"BENCHMARKS.md", "docs/security-review.md", "docs/research/spikes.md"}
+RECORDS = {"BENCHMARKS.md", "docs/demo-evidence.md", "docs/security-review.md", "docs/research/spikes.md"}
 
 
 def read(path: str) -> str:
@@ -148,6 +148,7 @@ def values() -> dict[str, str]:
     cases = json.loads(read("test-vectors/ed25519.json"))["cases"]
     neutron_gas = {o["id"]: o["gas"] for o in neu["operations"]}
     return {
+        "cosmos_max_gas": num(int(find("relayer/internal/cosmwasm/client.go", r"maxGas = ([\d_]+)").replace("_", ""))),
         "ed25519_gas": num(sep["ed25519Verify"]),
         "tx_gas_cap": num(sep["txGasCap"]),
         "full_verify_fits": str(sep["fullVerifyFitsUpTo"]),

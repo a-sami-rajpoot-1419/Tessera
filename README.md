@@ -2,7 +2,7 @@
 
 A message bridge between Ethereum Sepolia and Neutron in which each chain verifies the other's consensus itself. No relayer or committee can forge a message. Its first application moves a test token, tUSDC.
 
-> **Testnet only.** Tessera holds no real funds and has had no external audit. v2, described here, runs end to end on local chains and is not on a public testnet yet, so there is no live demo link. The v1 prototype's deployment is retired ([addresses](deployments/v1.json)).
+> **Testnet only.** Tessera holds no real funds and has had no external audit. v2, described here, runs end to end on Sepolia and Fetch.ai's testnet ([evidence](docs/demo-evidence.md)). The website is not public yet, so there is no live demo link. The v1 prototype's deployment is retired ([addresses](deployments/v1.json)).
 
 <!-- diagram: docs/diagrams/overview.mmd -->
 ```mermaid
@@ -98,9 +98,9 @@ This starts a four-validator Neutron network and a local Ethereum chain, deploys
 | Neutron → Sepolia transfer, forged-header slashing, relayer restart, self-delivery | **Verified** end to end on local chains |
 | Ethereum light client on Neutron | **Verified** with recorded Sepolia data, including a committee change |
 | Signature rule matches CometBFT | **Verified** on <!-- v:ed25519_cases -->1,264<!-- /v --> cases judged by CometBFT's own code |
-| Full Sepolia → Neutron transfer | **Not run.** It needs a live beacon chain. |
+| Full transfer in both directions, forged-header slashing and self-delivery on public testnets | **Verified** on 2026-12-23 ([transactions](docs/demo-evidence.md)) |
 | Testnet deployment command | **Verified** on a fork of Sepolia and a local Cosmos chain |
-| Public testnet deployment, and latency there | **Not run** |
+| Latency on public testnets | **Not benchmarked.** Single observations only. |
 | A second application on the same message layer | **By design.** Only tUSDC has been built. |
 
 More in [Limitations](docs/limitations.md).

@@ -62,7 +62,7 @@ Measured on local chains:
 | Ethereum gas per Neutron → Sepolia transfer | <!-- v:n2s_gas -->750,929<!-- /v --> |
 | Ethereum gas per Sepolia → Neutron transfer | <!-- v:s2n_gas -->132,282<!-- /v --> |
 
-Public testnet results do not exist yet. A full Sepolia → Neutron transfer has not run end to end either, because that needs a live beacon chain. Both come with the testnet deployment.
+v2 was deployed to Sepolia and Fetch.ai's testnet on 2026-12-23. Transfers completed in both directions, and a forged header was rejected one block after it was submitted ([transactions](demo-evidence.md)). Latency there has not been benchmarked yet.
 
 ## Lessons
 

@@ -1,0 +1,44 @@
+# Live testnet evidence
+
+The public deployment on Sepolia and Fetch.ai's testnet, `dorado-1`, was created on 2026-12-23. This page records what ran on it that day, with the transactions. Addresses and checkpoints are in [`deployments/records/testnet.json`](../deployments/records/testnet.json). The source of all six Sepolia contracts is verified on [Etherscan](https://sepolia.etherscan.io/address/0xF86cA753d6de9E0Cd766e4920f2D3ac4Ee1f3f53#code).
+
+Both operators and the test user belong to the project. Times are block times, in UTC.
+
+## Scenarios
+
+| Scenario | Result | Transactions |
+|---|---|---|
+| Ethereum light client on `dorado-1` learns the next sync committee, then a newer finalized block | Accepted, with every signature check | [`11E90139…`](https://companion.fetch.ai/dorado-1/transactions/11E90139710E08F808314D27514BCE66D48FB25F522C0CA47B2CE70F0D62480C), [`E6633821…`](https://companion.fetch.ai/dorado-1/transactions/E663382155531BFEAB0C90FB9B4FC361B6EA2080F498D6D254D8083CD2851441) |
+| Sepolia → Fetch.ai, 100 tUSDC with a fee of 1 | 99 minted to the recipient | lock [`0xd65d81cc…`](https://sepolia.etherscan.io/tx/0xd65d81ccd3cce7b7ae3e7de3fc565d11efbfde2db777a532b144887d9eb1656f), delivery [`55E8F0A8…`](https://companion.fetch.ai/dorado-1/transactions/55E8F0A8AE4C6026AF19041981E6BDCD227BAD15E236DB6CEDC4115A4290D203) |
+| Fetch.ai → Sepolia, 40 tUSDC with a fee of 0.4 | 39.6 unlocked to the recipient | burn [`14EBA9A0…`](https://companion.fetch.ai/dorado-1/transactions/14EBA9A0155055870D69AC67094E5FA2C2B8B375C4E335175E005C6B0EA28FD8), delivery [`0x24e7cc37…`](https://sepolia.etherscan.io/tx/0x24e7cc37399ebd541cb0baa179a33bd3910251ff69d18d5698a85f9ebe9a2df0) |
+| Header with one forged signature | Challenged in the next block. The adversary lost its 0.01 ETH bond: half burned, half to the challenger | forged header [`0xed3043e9…`](https://sepolia.etherscan.io/tx/0xed3043e9ffea42239bcd39a1f8646a158c68875d84db96ee0e3c5cca7039efa6), challenge [`0xe1159450…`](https://sepolia.etherscan.io/tx/0xe1159450892ca143fd4a3376b48e4803f5c9626d78d368b0b576f969fab5127a) |
+| Self-delivery: Fetch.ai → Sepolia with no executor running | The user's own wallet delivered 10 tUSDC and kept the 0.1 fee | burn [`DB3CF389…`](https://companion.fetch.ai/dorado-1/transactions/DB3CF389DDB1656D82E3281D1B8B3BE61124D29B023B216E5266C83C801373DD), delivery [`0xde44ba0c…`](https://sepolia.etherscan.io/tx/0xde44ba0ccefaa4cfe7532ff269f1c06e5a60422784b340ac4cb02db5898e8fa3) |
+| Fetch.ai → Sepolia, 5 tUSDC, with the operators in their server containers | 4.95 unlocked to the recipient | burn [`6AD94595…`](https://companion.fetch.ai/dorado-1/transactions/6AD9459507B44105FCDDC30CCEA717E13432C630071EC5771F3CA28B364E6EE8), delivery [`0xe84b7d35…`](https://sepolia.etherscan.io/tx/0xe84b7d35007434cc2fc58d1e91d08ab52d11ead4b68e7a9f3d0fe80215985998) |
+| Sepolia → Fetch.ai, 50 tUSDC with a fee of 0.5, with the same containers | 49.5 minted to the recipient. Locked and wrapped supply were both 95 afterwards | lock [`0x30b56faa…`](https://sepolia.etherscan.io/tx/0x30b56faa801b1dcc025e00a7201f3547ebc8a14522778a5d2ecf57e8a2120b03), delivery [`BBEB43FF…`](https://companion.fetch.ai/dorado-1/transactions/BBEB43FFDF7C4628E00A3AA402BDD9EED85AF46B1916104127D2E5CA1831287C) |
+
+## Time
+
+| Direction | Transfers | Sent to delivered |
+|---|---|---|
+| Fetch.ai → Sepolia | 3 | 116 s, 117 s and 120 s, including the 60 s challenge window |
+| Sepolia → Fetch.ai | 2 | 960 s and 1,177 s |
+
+These are single observations, not a benchmark. The Sepolia → Fetch.ai time is mostly Ethereum finality.
+
+## Gas on Sepolia
+
+Sepolia's current rules charge more than the rules the [benchmarks](../BENCHMARKS.md) use, mainly for writing new state.
+
+| Operation | Gas used |
+|---|---|
+| `submitHeader`, 4 validators | 1,078,193 |
+| `finalize` | 484,854 |
+| `execute` | 539,487 to 637,431 |
+| `challengeSignature`, forged signature | 742,000 |
+| Creating `TendermintLightClient` with its `BondManager` | 35,753,552 |
+
+## Not run here
+
+- A freeze and recovery of the live light client. It is covered by the local end-to-end run.
+- A sync-committee rotation on `dorado-1`. The next committee was learned; the period has not changed since.
+- Transfers by people outside the project.
