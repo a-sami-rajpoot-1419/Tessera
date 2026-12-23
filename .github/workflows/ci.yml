@@ -16,7 +16,7 @@ concurrency:
 # Toolchains are pinned so CI runs exactly what was verified locally.
 # Actions are pinned by commit SHA (tag in the trailing comment).
 env:
-  FOUNDRY_VERSION: v1.8.1
+  FOUNDRY_VERSION: v1.10.1
   RUST_TOOLCHAIN: 1.100.1
   GO_VERSION: 1.27.5
   NODE_VERSION: 26
