@@ -198,6 +198,7 @@ export default function BenchmarkView({ data }: { data: BenchmarkSummary }) {
   const small = sepolia.validators[0];
   const cost = data.cost;
   const live = data.testnet;
+  const liveGas = live.n2s.gas.filter((g) => g.chain === 'sepolia').reduce((sum, g) => sum + g.median, 0);
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10">
@@ -257,9 +258,9 @@ export default function BenchmarkView({ data }: { data: BenchmarkSummary }) {
         />
         <Stat
           label="SEPOLIA GAS PER TRANSFER"
-          value={cost ? count(cost.neutronToSepolia.sepoliaGas) : null}
-          note={cost ? 'Neutron → Sepolia: header, finalize, execute' : 'not measured yet'}
-          source={cost ? `${cost.neutronToSepolia.from}:gas` : 'none'}
+          value={count(liveGas)}
+          note="testnets · to Sepolia: header, finalize, execute"
+          source={`${live.n2s.source}:receipts`}
         />
       </motion.div>
 
@@ -379,7 +380,7 @@ export default function BenchmarkView({ data }: { data: BenchmarkSummary }) {
       {/* ── Gas per operation ── */}
       <SectionLabel className="mb-6">Gas per operation</SectionLabel>
       <motion.div className="mb-16 grid gap-8 lg:grid-cols-2" {...fade(0.3)}>
-        <div>
+        <div className="min-w-0">
           <h3 className="mb-3 text-stone-200">Sepolia</h3>
           <Table head={<><Th>Transaction</Th><Th>Sent by</Th><Th right>Gas</Th></>}>
             {sepolia.operations.map((o) => (
@@ -397,7 +398,7 @@ export default function BenchmarkView({ data }: { data: BenchmarkSummary }) {
           </Table>
           <Source file={sepolia.source} prov={sepolia.provenance} />
         </div>
-        <div>
+        <div className="min-w-0">
           <h3 className="mb-3 text-stone-200">Neutron</h3>
           <Table head={<><Th>Transaction</Th><Th right>Gas</Th></>}>
             {neutron.operations.map((o) => (
@@ -438,6 +439,8 @@ export default function BenchmarkView({ data }: { data: BenchmarkSummary }) {
               At Sepolia&apos;s median price over blocks {count(cost.provenance.first_block)}–
               {count(cost.provenance.last_block)}: {count(cost.priceWei.median)} wei per gas. Sepolia ETH has no market
               value, so no USD figure is given. A header can carry many transfers; one per transfer is the upper bound.
+              These are Osaka-rule figures from the devnet; on the live deployment, the first row takes a median of{' '}
+              <span data-source={`${live.n2s.source}:receipts`}>{count(liveGas)}</span> gas.
             </p>
             <Source file={cost.source} prov={cost.provenance} />
           </motion.div>

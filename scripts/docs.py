@@ -231,6 +231,8 @@ def md_transfer_cost() -> str:
             ],
             "llrr",
         )
+        + "\n\nThese are local figures under Ethereum's Osaka rules. On Sepolia today, the first row takes a median of "
+        + f"{values()['live_n2s_gas']} gas and a lock takes {values()['live_s2n_gas']}."
         + f"\n\nAt {gwei:g} gwei, the median Sepolia price on {c['provenance']['measured_at'][:10]}. The burn on Neutron used "
         + f"{num(n2s['neutronBurnGas'])} gas. On `dorado-1`, proving a Sepolia block and delivering a transfer used {num(delivery)}. "
         + "Details are in [Benchmarks](../BENCHMARKS.md#cost-per-transfer)."

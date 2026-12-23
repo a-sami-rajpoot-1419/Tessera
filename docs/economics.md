@@ -41,6 +41,8 @@ The user chooses the fee. It cannot exceed 1% of the amount, and it can be zero,
 | Neutron → Sepolia | Submit header, finalize, execute | 750,929 | 0.00075093 |
 | Sepolia → Neutron | Approve and lock | 132,282 | 0.00013228 |
 
+These are local figures under Ethereum's Osaka rules. On Sepolia today, the first row takes a median of 2,057,771 gas and a lock takes 202,199.
+
 At 1 gwei, the median Sepolia price on 2026-12-22. The burn on Neutron used 350,946 gas. On `dorado-1`, proving a Sepolia block and delivering a transfer used 604,943. Details are in [Benchmarks](../BENCHMARKS.md#cost-per-transfer).
 <!-- /generated:transfer_cost -->
 

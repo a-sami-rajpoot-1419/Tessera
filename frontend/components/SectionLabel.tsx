@@ -18,7 +18,7 @@ interface SectionLabelProps {
 export default function SectionLabel({ children, className }: SectionLabelProps) {
   return (
     <div className={cn('flex items-center gap-3', className)}>
-      <span className="text-[10px] font-mono uppercase tracking-[0.2em] text-stone-500 whitespace-nowrap">
+      <span className="text-[10px] font-mono uppercase tracking-[0.2em] text-stone-500 sm:whitespace-nowrap">
         {children}
       </span>
       <span className="flex-1 h-px bg-stone-800" aria-hidden="true" />
