@@ -3,10 +3,10 @@
     "method": "scripts/bench/gas-evm.sh (forge test, vm.snapshotGasLastCall)",
     "kind": "gas",
     "network": "foundry (in-process EVM)",
-    "commit": "ffbe67da16ba6da13b3b482afd7a66ad4641b67d",
-    "measured_at": "2026-12-22T23:34:16Z",
+    "commit": "21f219e97271d2b4905533412905917664bdb0b1",
+    "measured_at": "2026-12-23T01:18:38Z",
     "tools": {
-      "forge": "forge Version: 1.8.1",
+      "forge": "forge Version: 1.10.1",
       "solc": "0.8.24",
       "gas_rules": "osaka",
       "compiled_for": "cancun",

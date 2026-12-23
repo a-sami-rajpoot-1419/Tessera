@@ -116,7 +116,7 @@ contracts' shared slots have already been written by others.
 | BondManager.withdraw | relayer | 41,938 |
 | challengeSignature of a forged signature (slashes, 4 validators) | watcher | 682,491 |
 
-Source: `benchmarks/data/2026-12-22/gas-evm.json` · commit `ffbe67da16ba` · 2026-12-22T23:34:16Z · forge Version: 1.8.1 · solc 0.8.24, gas rules osaka, compiled for cancun, optimizer 200 runs
+Source: `benchmarks/data/2026-12-22/gas-evm.json` · commit `21f219e97271` · 2026-12-23T01:18:38Z · forge Version: 1.10.1 · solc 0.8.24, gas rules osaka, compiled for cancun, optimizer 200 runs
 <!-- /generated:gas-sepolia -->
 
 `execute` was measured for this one proof. Its cost by proof depth is **not measured**: a
@@ -144,7 +144,7 @@ never deployed. Both are measured on synthetic commits built with CometBFT's own
 
 Checking every signature in one transaction fits under the 16,777,216 gas cap up to **31 validators** and exceeds it from **32**. One Ed25519 verification (128-byte message, as a transaction): 530,814 gas.
 
-Source: `benchmarks/data/2026-12-22/gas-evm.json` · commit `ffbe67da16ba` · 2026-12-22T23:34:16Z
+Source: `benchmarks/data/2026-12-22/gas-evm.json` · commit `21f219e97271` · 2026-12-23T01:18:38Z
 <!-- /generated:validators -->
 
 ![Gas per header by validator count](benchmarks/charts/gas-by-validators.svg)
