@@ -1,9 +1,12 @@
 package evm
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
+	"log/slog"
+	"math/big"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -12,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/ethereum/go-ethereum"
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/stretchr/testify/require"
 	"github.com/tessera-bridge/tessera/internal/chains/retry"
@@ -24,6 +28,7 @@ type fakeRPC struct {
 	down     bool
 	calls    atomic.Int64
 	removed  uint64 // a block whose log is marked removed
+	behind   int64  // how many eth_getLogs calls hit a node that lacks the newest block
 }
 
 func (f *fakeRPC) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -52,6 +57,10 @@ func (f *fakeRPC) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		f.calls.Add(1)
 		if f.down {
 			reply(nil, "service unavailable")
+			return
+		}
+		if f.calls.Load() <= f.behind {
+			reply(nil, "block range extends beyond current head block: requested 10, head 9")
 			return
 		}
 		var q struct{ FromBlock, ToBlock string }
@@ -112,6 +121,19 @@ func TestLogsRefusesRemovedLogs(t *testing.T) {
 	c := dialFake(t, f)
 	_, err := c.Logs(context.Background(), 1, 10, nil)
 	require.ErrorContains(t, err, "removed log")
+}
+
+func TestFilterLogsWaitsForANodeThatIsBehind(t *testing.T) {
+	var out bytes.Buffer
+	old := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&out, nil)))
+	t.Cleanup(func() { slog.SetDefault(old) })
+
+	c := dialFake(t, &fakeRPC{maxRange: 1000, behind: 1})
+	logs, err := c.FilterLogs(context.Background(), ethereum.FilterQuery{FromBlock: big.NewInt(1), ToBlock: big.NewInt(10)})
+	require.NoError(t, err)
+	require.Len(t, logs, 10, "the whole range, including the newest block")
+	require.Empty(t, out.String(), "expected on a public endpoint, so no warning")
 }
 
 func TestDialChecksTheChainWithoutEchoingTheURL(t *testing.T) {

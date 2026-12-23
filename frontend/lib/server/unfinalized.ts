@@ -1,5 +1,6 @@
 import 'server-only';
 import { decodeAbiParameters, isAddressEqual, parseEventLogs, slice, type Address, type Hex, type Log } from 'viem';
+import { BondManagerAbi } from '@/lib/abi/BondManager';
 import { BridgeVaultAbi } from '@/lib/abi/BridgeVault';
 import { TendermintLightClientAbi } from '@/lib/abi/TendermintLightClient';
 import { TesseraInboxAbi } from '@/lib/abi/TesseraInbox';
@@ -31,24 +32,50 @@ export type LiveMessage = At & {
   amount: string;
   fee: string;
 };
+/** How a header ended, with the challenge that rejected it. */
+export type Resolution = {
+  status: 'finalized' | 'rejected' | 'discarded' | 'misbehaviour';
+  resolved: At;
+  challenger: string | null;
+  challengedIndex: number | null;
+};
 export type LiveHeader = {
   height: number;
+  trustedHeight: number;
   submitter: string;
   deadline: Date;
   submitted: At;
-  status: 'pending' | 'finalized';
-  resolved: At | null;
+} & (Resolution | { status: 'pending'; resolved: null; challenger: null; challengedIndex: null });
+/** A BondManager event, with the kind the index stores it as. */
+export type LiveBondEvent = At & {
+  kind: 'deposited' | 'withdrawal_requested' | 'withdrawal_cancelled' | 'withdrawn' | 'locked' | 'unlocked' | 'slashed';
+  relayer: string;
+  /** For a slash, the challenger's reward. */
+  amount: bigint;
+  burned: bigint | null;
+  challenger: string | null;
 };
 export type Unfinalized = {
   sent: Map<string, LiveMessage>;
   executed: Map<string, At & { executor: string }>;
-  /** Headers submitted above the index and not rejected or discarded, by pending ID. */
+  /** Headers submitted above the index, by pending ID. */
   headers: Map<string, LiveHeader>;
   /** What happened above the index to a header submitted below it. */
-  resolved: Map<string, { status: 'finalized'; height: number; resolved: At } | { status: 'dropped' }>;
+  resolved: Map<string, Resolution & { height: number | null }>;
+  /** BondManager events, oldest first. */
+  bonds: LiveBondEvent[];
   /** A client recovery above the index: it dropped every earlier header and state. */
   recovered: { block: number; height: number } | null;
 };
+
+const BOND_KINDS = {
+  Deposited: 'deposited',
+  WithdrawalRequested: 'withdrawal_requested',
+  WithdrawalCancelled: 'withdrawal_cancelled',
+  Withdrawn: 'withdrawn',
+  Locked: 'locked',
+  Unlocked: 'unlocked',
+} as const;
 
 type Contracts = Deployment['sepolia']['contracts'];
 
@@ -56,7 +83,7 @@ type Contracts = Deployment['sepolia']['contracts'];
 export function decodeUnfinalized(logs: Log<bigint, number, false>[], c: Contracts, time: (l: Log<bigint, number, false>) => Date): Unfinalized {
   const of = (address: string) => logs.filter((l) => isAddressEqual(l.address, address as Address));
   const at = (l: Log<bigint, number, false>): At => ({ tx: l.transactionHash, block: Number(l.blockNumber), at: time(l) });
-  const out: Unfinalized = { sent: new Map(), executed: new Map(), headers: new Map(), resolved: new Map(), recovered: null };
+  const out: Unfinalized = { sent: new Map(), executed: new Map(), headers: new Map(), resolved: new Map(), bonds: [], recovered: null };
 
   // The vault's Locked event names the sender of a transfer; MessageSent does not.
   const senders = new Map(
@@ -83,35 +110,81 @@ export function decodeUnfinalized(logs: Log<bigint, number, false>[], c: Contrac
   for (const l of parseEventLogs({ abi: TesseraInboxAbi, eventName: 'MessageExecuted', logs: of(c.inbox) })) {
     out.executed.set(l.args.id, { ...at(l), executor: l.args.executor.toLowerCase() });
   }
+  const resolve = (id: Hex, height: number | null, r: Resolution) => {
+    const h = out.headers.get(id);
+    if (h) out.headers.set(id, { ...h, ...r });
+    else out.resolved.set(id, { ...r, height });
+  };
   for (const l of parseEventLogs({ abi: TendermintLightClientAbi, logs: of(c.tendermint_light_client) })) {
+    const unchallenged = { resolved: at(l), challenger: null, challengedIndex: null };
     switch (l.eventName) {
       case 'HeaderSubmitted':
         out.headers.set(l.args.pendingId, {
           height: Number(l.args.height),
+          trustedHeight: Number(l.args.trustedHeight),
           submitter: l.args.submitter.toLowerCase(),
           deadline: new Date(Number(l.args.deadline) * 1000),
           submitted: at(l),
           status: 'pending',
           resolved: null,
+          challenger: null,
+          challengedIndex: null,
         });
         break;
-      case 'HeaderFinalized': {
-        const h = out.headers.get(l.args.pendingId);
-        if (h) Object.assign(h, { status: 'finalized', resolved: at(l) });
-        else out.resolved.set(l.args.pendingId, { status: 'finalized', height: Number(l.args.height), resolved: at(l) });
+      case 'HeaderFinalized':
+        resolve(l.args.pendingId, Number(l.args.height), { ...unchallenged, status: 'finalized' });
         break;
-      }
       case 'HeaderRejected':
+        resolve(l.args.pendingId, null, {
+          status: 'rejected',
+          resolved: at(l),
+          challenger: l.args.challenger.toLowerCase(),
+          challengedIndex: Number(l.args.index),
+        });
+        break;
       case 'HeaderDiscarded':
+        resolve(l.args.pendingId, null, { ...unchallenged, status: 'discarded' });
+        break;
       case 'Misbehaviour':
-        if (!out.headers.delete(l.args.pendingId)) out.resolved.set(l.args.pendingId, { status: 'dropped' });
+        resolve(l.args.pendingId, Number(l.args.height), { ...unchallenged, status: 'misbehaviour' });
         break;
       case 'Recovered':
         out.recovered = { block: Number(l.blockNumber), height: Number(l.args.height) };
         break;
     }
   }
+  for (const l of parseEventLogs({ abi: BondManagerAbi, logs: of(c.bond_manager) })) {
+    if (l.eventName === 'Slashed') {
+      out.bonds.push({
+        ...at(l),
+        kind: 'slashed',
+        relayer: l.args.relayer.toLowerCase(),
+        amount: l.args.reward,
+        burned: l.args.burned,
+        challenger: l.args.challenger.toLowerCase(),
+      });
+    } else if (l.eventName in BOND_KINDS) {
+      const { relayer, amount } = l.args as { relayer: Address; amount: bigint };
+      out.bonds.push({
+        ...at(l),
+        kind: BOND_KINDS[l.eventName as keyof typeof BOND_KINDS],
+        relayer: relayer.toLowerCase(),
+        amount,
+        burned: null,
+        challenger: null,
+      });
+    }
+  }
   return out;
+}
+
+/**
+ * How a header the index still lists as pending has ended above it, if it has. A header can
+ * be in `headers` too: indexed after the overlay was read, before it ended.
+ */
+export function resolutionOf(live: Unfinalized | null, id: string): Resolution | null {
+  const h = live?.resolved.get(id) ?? live?.headers.get(id);
+  return h && h.status !== 'pending' ? h : null;
 }
 
 async function read(): Promise<Unfinalized | null> {
@@ -134,7 +207,7 @@ async function read(): Promise<Unfinalized | null> {
       const logs =
         from > head
           ? []
-          : await client.getLogs({ address: [c.outbox, c.inbox, c.bridge_vault, c.tendermint_light_client] as Address[], fromBlock: from, toBlock: 'latest' });
+          : await client.getLogs({ address: [c.outbox, c.inbox, c.bridge_vault, c.tendermint_light_client, c.bond_manager] as Address[], fromBlock: from, toBlock: 'latest' });
       // Most nodes put the block time in the log; ask for the blocks of those that do not.
       const missing = [...new Set(logs.filter((l) => l.blockTimestamp == null).map((l) => l.blockHash))];
       const blocks = await Promise.all(missing.map((blockHash) => client.getBlock({ blockHash })));

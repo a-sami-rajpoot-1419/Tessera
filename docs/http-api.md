@@ -40,12 +40,13 @@ The two Neutron `POST` routes accept only a tUSDC burn on this deployment, so th
 
 ## Finality
 
-The index holds Sepolia only up to its last finalized block. The transfer routes add what happened since, read from Sepolia's newest blocks:
+The index holds Sepolia only up to its last finalized block. The transfer and network routes add what happened since, read from Sepolia's newest blocks:
 
-- `sent.final` and `executed.final` are `false` while Ethereum has not finalized that transaction. A reorganization could still undo it.
+- `sent.final` and `executed.final` of a transfer are `false` while Ethereum has not finalized that transaction. A reorganization could still undo it. Headers, slashes and a relayer's activity carry the same mark as `final`.
+- The network overview's header and slashing totals include these newest blocks.
 - `sepoliaLive` is `false` when Sepolia could not be read. The answer then comes from the index alone and can trail the chain by the time finality takes.
 
-Every other figure from the index, including latency, counts finalized Sepolia blocks only.
+The latency figures count finalized Sepolia blocks only.
 
 ## Errors
 

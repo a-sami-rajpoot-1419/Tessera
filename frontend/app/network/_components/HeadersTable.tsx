@@ -32,7 +32,7 @@ export function HeaderStatus({ h, now }: { h: Header; now: number }) {
   );
 }
 
-/** What happened to a header, in words, from its indexed fields only. */
+/** What happened to a header, in words, from its on-chain fields only. */
 export function headerOutcome(h: Header, windowSeconds: number | null, who: (a: string | null) => string): string {
   switch (h.status) {
     case 'pending':
@@ -79,13 +79,16 @@ export function HeadersTable({
         <tbody>
           {headers.map((h) => (
             <tr key={h.pendingId}>
-              <td className="font-mono" data-source="index:tm_headers.height">
+              <td className="font-mono" data-source="index:tm_headers.height, sepolia:HeaderSubmitted above it">
                 #{count(h.height)}
               </td>
               <td className="font-mono">{who(h.submitter)}</td>
               <td>
                 <HeaderStatus h={h} now={now} />
-                <div className="mt-1 text-xs text-stone-500">{dateTime(h.submittedAt)}</div>
+                <div className="mt-1 text-xs text-stone-500">
+                  {dateTime(h.submittedAt)}
+                  {!h.final && ' · block not final yet'}
+                </div>
               </td>
               <td className="text-stone-400">{headerOutcome(h, windowSeconds, who)}</td>
               <td className="text-sm">

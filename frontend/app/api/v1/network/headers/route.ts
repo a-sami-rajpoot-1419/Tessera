@@ -11,5 +11,5 @@ export const GET = route('network.headers', async (req, _ctx, ref) => {
     throw new ApiError('BAD_REQUEST', `status must be one of ${HEADER_STATUSES.join(', ')}.`);
   }
   const limit = limitParam(url, 50, 200);
-  return json({ headers: await headerList(raw as Status | null, limit) }, { ref, cache: CACHE.live });
+  return json(await headerList(raw as Status | null, limit), { ref, cache: CACHE.live });
 });

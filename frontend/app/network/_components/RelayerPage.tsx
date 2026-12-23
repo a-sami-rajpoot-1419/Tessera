@@ -11,6 +11,7 @@ import { useLive } from '@/lib/client/live';
 import type { NetworkOverview, RelayerDetail, TusdcOverview } from '@/lib/client/types';
 import { useWallet } from '@/lib/client/wallet';
 import { BondActions } from './BondActions';
+import { historyLabel, SepoliaUnread } from './history';
 import { behind, StatusPill } from './RelayersTable';
 
 type Activity = RelayerDetail['activity']['items'][number];
@@ -23,7 +24,7 @@ const ROLE_OF: Record<string, string> = {
   eth_update: 'eth-updater',
 };
 
-/** One activity row in words, from the indexed event and its detail fields only. */
+/** One activity row in words, from the event and its detail fields only. */
 export function describeActivity(a: Activity, token: { decimals: number; symbol: string } | null, cosmos: string): string {
   const d = (a.detail ?? {}) as Detail;
   const num = (k: string) => (typeof d[k] === 'number' ? count(d[k] as number) : '?');
@@ -120,6 +121,7 @@ export function RelayerPage({ address }: { address: `0x${string}` }) {
 
       <div className="mt-6 space-y-3">
         <LiveError live={live} what="this relayer" />
+        <SepoliaUnread sepoliaLive={d?.sepoliaLive} />
         {d && !r && (
           <div role="status" className="rounded-[10px] border border-stone-700 bg-stone-900 p-4 text-stone-300">
             This address has not sent a signed report, so its roles and sync are unknown. Its bond and on-chain activity
@@ -208,11 +210,11 @@ export function RelayerPage({ address }: { address: `0x${string}` }) {
           <div className="mt-6 grid gap-6 lg:grid-cols-[1.6fr_1fr]">
             <section aria-labelledby="activity" className="min-w-0">
               <SectionRule label="ACTIVITY" id="activity">
-                <Freshness live={live} source="index" />
+                <Freshness live={live} source={historyLabel(d.sepoliaLive)} />
               </SectionRule>
               {d.activity.items.length === 0 ? (
                 <p className="mt-4 rounded-[10px] border border-stone-800 bg-stone-900 p-6 text-stone-400">
-                  No indexed activity for this address yet.
+                  No activity from this address yet.
                 </p>
               ) : (
                 <div className="mt-4 overflow-x-auto rounded-[10px] border border-stone-800 bg-stone-900">
@@ -228,7 +230,10 @@ export function RelayerPage({ address }: { address: `0x${string}` }) {
                     <tbody>
                       {d.activity.items.map((a) => (
                         <tr key={`${a.tx}-${a.kind}`}>
-                          <td className="font-mono text-xs whitespace-nowrap">{a.blockTime ? clock(a.blockTime) : `block ${count(a.block)}`}</td>
+                          <td className="font-mono text-xs whitespace-nowrap">
+                            {a.blockTime ? clock(a.blockTime) : `block ${count(a.block)}`}
+                            {!a.final && <div className="text-stone-500">block not final yet</div>}
+                          </td>
                           <td className="font-mono text-xs">{ROLE_OF[a.kind] ?? 'bond'}</td>
                           <td>{describeActivity(a, token, cfg.neutron.name)}</td>
                           <td className="text-sm">
