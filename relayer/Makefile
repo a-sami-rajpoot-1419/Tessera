@@ -1,4 +1,4 @@
-.PHONY: build test lint tidy run-relayer run-indexer smoke
+.PHONY: build test lint tidy smoke
 
 BIN := tessera
 
@@ -13,12 +13,6 @@ lint:
 
 tidy:
 	go mod tidy
-
-run-relayer: build
-	./bin/$(BIN) relayer
-
-run-indexer: build
-	./bin/$(BIN) indexer
 
 smoke: build
 	./bin/$(BIN) --help

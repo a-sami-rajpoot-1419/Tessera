@@ -180,6 +180,11 @@ jobs:
       - name: Benchmark report (no drift)
         working-directory: .
         run: python3 benchmarks/report.py --check
+      # Figures, tables and diagrams in the docs, the site's copy and versions.txt match
+      # their sources; links resolve; routes, settings and alerts are documented.
+      - name: Documentation (no drift)
+        working-directory: .
+        run: python3 scripts/docs.py --check
       - name: Build
         run: pnpm build
       - name: Dependency audit

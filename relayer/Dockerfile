@@ -6,7 +6,7 @@
 #     -v "$PWD/deployments:/etc/tessera/deployments:ro" -p 127.0.0.1:9090:9090 \
 #     tessera-relayer run --roles watcher,executor
 #
-# Configuration comes from the environment (see docs/07-developer-guide.mdx); keys and
+# Configuration comes from the environment (see docs/run-a-relayer.md); keys and
 # endpoints are never baked into the image. The two -e flags override a relayer.env written
 # for running the binary directly. With no arguments it prints its help: roles are always
 # the operator's explicit choice.

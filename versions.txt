@@ -1,14 +1,19 @@
-# Tessera toolchain versions — generated 2026-05-07
-# Re-generate: bash scripts/print-versions.sh > versions.txt
+# Toolchain used by CI and for the published measurements.
+# Written by scripts/docs.py from .github/workflows/ci.yml, the Makefile,
+# contracts-evm/foundry.toml and frontend/package.json. Regenerate: make docs
 
-node:       v24.13.1
-pnpm:       10.33.4
-go:         go1.26.0
-forge:      forge Version: 1.6.0-v1.7.0
-cast:       cast Version: 1.6.0-v1.7.0
-anvil:      anvil Version: 1.6.0-v1.7.0
-rustc:      rustc 1.93.1 (01f6ddf75 2026-02-11)
-cargo:      cargo 1.93.1 (083ac5135 2025-12-15)
-wasm-pack:  wasm-pack 0.14.0
-docker:     29.4.1
-git:        2.43.0
+foundry:        v1.10.1
+rust:           1.100.1
+go:             1.27.5
+node:           26
+pnpm:           12.30.1
+solc:           0.8.24
+optimizer:      cosmwasm/optimizer@sha256:7e0b9229c1a4118d0c9a2af2e7f5d95a91f264c26a2ce5681c779926e74d7f85
+neutrond:       v11.1.0
+slither:        0.11.6
+halmos:         0.3.3
+cosmwasm-check: 3.0.12
+cargo-audit:    0.23.0
+staticcheck:    v0.8.2
+govulncheck:    v1.11.0
+gitleaks:       8.30.1

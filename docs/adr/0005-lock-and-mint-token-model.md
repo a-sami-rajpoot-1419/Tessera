@@ -8,7 +8,7 @@ Accepted
 
 ## Context
 
-v1 had a mintable tUSDC on both chains, so neither side's supply was backed by the other. A bridge should have a checkable supply invariant.
+v1 was a prototype with a test token that could be minted on both chains. v2 adds a supply rule that anyone can check: every wrapped token on one chain is matched by a locked token on the other.
 
 ## Decision
 

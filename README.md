@@ -1,61 +1,121 @@
 # Tessera
 
-A cross-chain message bridge between an EVM chain (Sepolia) and a CosmWasm chain (Neutron), with **tUSDC** transfers as its first application.
+A message bridge between Ethereum Sepolia and Neutron in which each chain verifies the other's consensus itself. No relayer or committee can forge a message. Its first application moves a test token, tUSDC.
 
-> **Status: v2 in development.** v1 was a bonded-relayer prototype on Sepolia and Neutron pion-1. Its testnet deployment is retired (addresses kept in [`deployments/v1.json`](deployments/v1.json)), and v2 will be deployed fresh.
+> **Testnet only.** Tessera holds no real funds and has had no external audit. v2, described here, runs end to end on local chains and is not on a public testnet yet, so there is no live demo link. The v1 prototype's deployment is retired ([addresses](deployments/v1.json)).
 
-## What v2 adds
+<!-- diagram: docs/diagrams/overview.mmd -->
+```mermaid
+flowchart LR
+  subgraph S[Ethereum Sepolia]
+    SO[TesseraOutbox]
+    SI[TesseraInbox]
+    TLC[TendermintLightClient]
+    BM[BondManager]
+    BV[BridgeVault]
+    T[TUSDC]
+  end
+  subgraph N[Neutron]
+    NO[outbox]
+    NI[inbox]
+    ELC[eth-light-client]
+    MINT[bridge-mint]
+  end
+  BV -- send --> SO
+  SO -. "MPT storage proof" .-> NI
+  NI -- state_root --> ELC
+  NI -- on_message --> MINT
+  MINT -- send --> NO
+  NO -. "ICS23 proof" .-> SI
+  SI -- consensus state --> TLC
+  TLC -- lock / slash --> BM
+  SI -- onMessage --> BV
+  BV -- transfer --> T
+```
 
-v2 adds on-chain light clients in both directions, so each chain verifies messages against the other chain's own consensus:
+## How it works
 
-| Direction | How a message is verified |
+- **Sepolia → Neutron.** A CosmWasm contract verifies the signature of Ethereum's sync committee, then a storage proof of the message.
+- **Neutron → Sepolia.** Ethereum has no built-in check for the Ed25519 signatures Neutron's validators use. One costs <!-- v:ed25519_gas -->530,814<!-- /v --> gas in Solidity, so checking a full block's signatures stops fitting in one transaction at <!-- v:full_verify_exceeds -->32<!-- /v --> validators. Tessera checks everything else at once and accepts the signatures after a challenge window. During that window, anyone can have the contract verify any single signature. An invalid one rejects the header and costs its submitter their bond.
+
+Anyone can relay, challenge or deliver a message, including the user who sent it.
+
+NEAR's Rainbow Bridge used single-signature challenges first. The [research note](docs/research/optimistic-signature-verification.md) compares the two designs and explains what differs for CometBFT chains.
+
+## What you have to trust
+
+1. Less than one third of Neutron's voting power is dishonest.
+2. Fewer than two thirds of Ethereum's sync committee collude.
+3. At least one honest watcher is online during each challenge window.
+4. The starting checkpoints are correct, and the owner's keys are safe.
+5. Relayers, RPC providers, the database and the website are not trusted. They can cause delay or show a wrong number, but they cannot forge a message.
+
+The [threat model](docs/threat-model.md) covers what happens if each one fails.
+
+## Economics
+
+| Question | Answer |
 |---|---|
-| Sepolia → Neutron | A CosmWasm **Ethereum sync-committee light client** verifies the committee's BLS signature directly (CosmWasm BLS12-381 host functions), then the message is proven with an Ethereum **storage proof (MPT)** against the finalized state root. |
-| Neutron → Sepolia | An **optimistic Tendermint light client** on Sepolia. Bonded relayers submit headers. Validator signatures are accepted after a challenge window unless someone proves **one** Ed25519 signature invalid on-chain, which slashes the submitter (50% to the challenger, 50% burned). The message is then proven with an **ICS23/IAVL storage proof** against the finalized app hash. |
+| What does a forged header cost? | The bond locked behind it. Half goes to the challenger, and half is burned. |
+| What could one gain? | If no watcher acts, up to the vault's rate limit, plus what refills until the guardian pauses it or freezes the light client. The testnet bond does not cover that; safety there rests on the watcher. |
+| Who pays? | Users pay gas and an optional fee of at most 1%. |
+| Who is paid? | Whoever delivers a message earns its fee. A successful challenger earns half the bond. Header relayers are not paid. |
 
-Relaying, light-client updates and message execution are permissionless: anyone, including the user, can deliver a message. Performance numbers will be published only with a reproducible method and raw data, once they have been measured.
+[Economics](docs/economics.md) has the parameters and costs.
 
-## Repository layout
+## Measured results
 
-```
-contracts-evm/       Solidity contracts (Foundry)
-contracts-cosmwasm/  Rust CosmWasm contracts
-relayer/             Go relayer
-frontend/            Next.js app
-tools/               Fixture generator and research spikes (Go, CosmWasm probes)
-devnet/              Local 4-validator Neutron network (Docker)
-supabase/            Database migrations
-docs/                Documentation (v1 pages, being rewritten for v2) and research notes
-deployments/         Deployment records
-```
+These figures come from local chains, not a public testnet.
 
-## Building and testing
+| Measurement | Result |
+|---|---:|
+| Submit and finalize a header, 150 validators | <!-- v:optimistic_150 -->2,409,052<!-- /v --> gas |
+| Challenge one signature, 150 validators | <!-- v:challenge_150 -->1,124,849<!-- /v --> gas |
+| Check every signature, 150 validators | <!-- v:full_150 -->84,513,236<!-- /v --> gas |
+| Neutron → Sepolia transfer, median time with a <!-- v:w60 -->60<!-- /v --> s window (<!-- v:n2s_samples_w60 -->30<!-- /v --> transfers) | <!-- v:n2s_total_w60 -->71.5<!-- /v --> s |
+| Ethereum gas per Neutron → Sepolia transfer | <!-- v:n2s_gas -->750,929<!-- /v --> |
 
-```bash
-make setup   # install dependencies and submodules
-make build   # forge, cargo (native and wasm), go, next build
-make test    # forge test, cargo test, go test -race
-make lint    # formatters, clippy, vet, staticcheck, eslint, tsc, gas snapshot
-make audit   # contract audit (below), cargo audit, govulncheck, pnpm audit, gitleaks
-make wasm    # reproducible CosmWasm build with the pinned optimizer (checksums in artifacts/)
-make vectors # regenerate the cross-language test vectors (CI fails on drift)
-```
+[Benchmarks](BENCHMARKS.md) has the method, raw data and everything not measured yet.
 
-`make audit-contracts` runs slither, aderyn, semgrep, forge coverage, halmos, echidna, medusa and cosmwasm-check. The findings and how each was resolved are in [docs/security-review.md](docs/security-review.md). `make fixtures-e2e` re-records the real-chain fixtures: a burn on the devnet proven to Sepolia, and a lock on anvil proven to Neutron. `make fixtures-sepolia` re-records the real Sepolia light-client data (bootstrap, a committee rotation, a finality update, execution headers and a storage proof), and `make bench-eth-light-client` measures the Neutron light client's gas on the devnet.
+## Try it locally
 
-Requirements: Foundry, Rust 1.100 with the `wasm32-unknown-unknown` target, Go 1.26 or later, Node 24 with pnpm 10, and Docker for the devnet and the optimizer. Copy `.env.example` to `.env` for anything that talks to a network; never commit `.env`.
-
-## Local devnet
+You need Foundry, Rust, Go, Node.js, pnpm and Docker. [Getting started](docs/getting-started.md) lists the versions.
 
 ```bash
-make devnet-up      # build neutrond v11.1.0 (first run only), create genesis, start 4 validators
-make devnet-status  # chain id and height
-make devnet-down    # stop; chain state is kept in devnet/neutron/.data
+git clone --recurse-submodules https://github.com/a-sami-rajpoot-1419/Tessera.git
 ```
 
-The network listens on 127.0.0.1 only: RPC on 26657, REST on 1317, gRPC on 9090. Funded test accounts (`deployer`, `relayer1`, `relayer2`, `adversary`, `user1`) are generated fresh for each genesis and listed in `devnet/neutron/.data/accounts.json`. They are throwaway keys for this local chain only.
+```bash
+cd Tessera && make setup && make devnet-up && make e2e
+```
 
-The v2 protocol is specified in [SPEC.md](SPEC.md), with its [threat model](docs/threat-model.md), [design decisions](docs/adr/README.md) and [documentation index](docs/README.md). Research findings that the v2 design depends on, with the commands that reproduce them, are in [docs/research/spikes.md](docs/research/spikes.md).
+This starts a four-validator Neutron network and a local Ethereum chain, deploys the contracts and runs two relayer operators. It then moves tokens, forges a header to show it being caught, and restarts a relayer halfway through a transfer.
+
+## What is verified
+
+| Claim | Status |
+|---|---|
+| Neutron → Sepolia transfer, forged-header slashing, relayer restart, self-delivery | **Verified** end to end on local chains |
+| Ethereum light client on Neutron | **Verified** with recorded Sepolia data, including a committee change |
+| Signature rule matches CometBFT | **Verified** on <!-- v:ed25519_cases -->1,264<!-- /v --> cases judged by CometBFT's own code |
+| Full Sepolia → Neutron transfer | **Not run.** It needs a live beacon chain. |
+| Public testnet deployment, and latency there | **Not run** |
+| A second application on the same message layer | **By design.** Only tUSDC has been built. |
+
+More in [Limitations](docs/limitations.md).
+
+## Documentation
+
+- **Understand:** [Overview](docs/overview.md), [Architecture](docs/architecture.md), [Light clients](docs/light-clients.md), [Case study](docs/case-study.md)
+- **Use:** [Bridge tUSDC](docs/bridge-tusdc.md), [Run a relayer](docs/run-a-relayer.md), [Operations](docs/operations.md)
+- **Look up:** [Specification](SPEC.md), [HTTP API](docs/http-api.md), [Glossary](docs/glossary.md)
+- **Contribute:** [Development](docs/development.md), [Contributing](CONTRIBUTING.md)
+
+The [full index](docs/README.md) lists the rest.
+
+## Security
+
+Report vulnerabilities privately, as described in the [security policy](SECURITY.md). The project's own [security review](docs/security-review.md) lists the tools used, every finding and the accepted risks.
 
 ## License
 

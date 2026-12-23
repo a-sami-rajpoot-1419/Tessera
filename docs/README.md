@@ -1,15 +1,40 @@
-# Tessera documentation
+# Documentation
 
-The documents are organized by the [Diátaxis](https://diataxis.fr/) framework. Pages marked *v1* describe the retired v1 prototype; they are being rewritten for v2 (Phase 9) and are kept until each replacement lands.
+| I want to… | Read |
+|---|---|
+| Know what Tessera is | [Overview](overview.md) |
+| See it run on my machine | [Getting started](getting-started.md) |
+| Move test tokens | [Bridge tUSDC](bridge-tusdc.md) |
+| Run a relayer | [Run a relayer](run-a-relayer.md) |
+| Operate a deployment | [Operations](operations.md) |
+| Change the code | [Development](development.md) |
 
-| Kind | Document | Status |
-|---|---|---|
-| Reference | [Protocol specification](../SPEC.md) | v2 |
-| Reference | [Diagrams](diagrams/), Mermaid sources checked in CI | v2 |
-| Explanation | [Threat model](threat-model.md) | v2 |
-| Reference | [Security review](security-review.md): audit tools, findings and their resolution | v2 |
-| Explanation | [Architecture decision records](adr/README.md) | v2 |
-| Explanation | [Research spikes](research/spikes.md): measured facts the design relies on | v2 |
-| Tutorial, how-to | `01-` to `15-*.mdx` (website docs) | v1, being rewritten |
+**How it works**
 
-Diagram sources live in `docs/diagrams/*.mmd`. A diagram embedded in a document is tagged `<!-- diagram: docs/diagrams/NAME.mmd -->` and must match its source exactly. `pnpm check:diagrams` (run in CI) parses every diagram and rejects drift.
+- [Architecture](architecture.md): the parts and how a message moves
+- [Light clients](light-clients.md): how each chain checks the other
+- [Economics](economics.md): who pays, who is paid, what an attack costs
+- [Threat model](threat-model.md): assumptions, attacks and remaining risk
+- [Limitations and roadmap](limitations.md)
+- [Architecture decision records](adr/README.md): why the main choices were made
+
+**Reference**
+
+- [Protocol specification](../SPEC.md): formats, checks and parameters
+- [HTTP API](http-api.md)
+- [Database](database.md)
+- [Glossary](glossary.md)
+
+**Evidence**
+
+- [Benchmarks](../BENCHMARKS.md): method, data and results
+- [Security review](security-review.md): audit tools, findings and how each was resolved
+- [Research spikes](research/spikes.md): facts checked before the design was fixed
+
+**Background**
+
+- [Case study](case-study.md)
+- [Research note: optimistic signature verification](research/optimistic-signature-verification.md)
+- [Demo video script](demo-video-script.md)
+
+The website's `/docs` pages show these same files. [Development](development.md#changing-these-documents) explains how to edit them and what CI checks.

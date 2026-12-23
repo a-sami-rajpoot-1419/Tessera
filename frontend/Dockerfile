@@ -26,14 +26,7 @@ FROM base AS builder
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 
-# Next.js bakes NEXT_PUBLIC_* values into the client bundle at build time, so each is a
-# build argument. Only the benchmark page's public Supabase values are; everything else
-# is read by the server at request time.
-ARG NEXT_PUBLIC_SUPABASE_URL
-ARG NEXT_PUBLIC_SUPABASE_ANON_KEY
-ENV NEXT_PUBLIC_SUPABASE_URL=$NEXT_PUBLIC_SUPABASE_URL \
-    NEXT_PUBLIC_SUPABASE_ANON_KEY=$NEXT_PUBLIC_SUPABASE_ANON_KEY
-
+# No build arguments: the server reads its configuration at request time.
 RUN pnpm build
 
 # ─── 3. Runtime ───────────────────────────────────────────────────────────────

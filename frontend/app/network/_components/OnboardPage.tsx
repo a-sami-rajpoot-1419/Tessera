@@ -386,7 +386,7 @@ export function OnboardPage() {
             </pre>
             <p className="mt-3 text-sm text-stone-400">
               It checks its whole configuration before starting and names every problem at once. See the{' '}
-              <a href={`${REPO_URL}/blob/main/docs/07-developer-guide.mdx#running-the-relayer`} rel="noreferrer noopener">
+              <a href={`${REPO_URL}/blob/main/docs/run-a-relayer.md`} rel="noreferrer noopener">
                 relayer guide
               </a>{' '}
               for the roles, metrics and health checks.
