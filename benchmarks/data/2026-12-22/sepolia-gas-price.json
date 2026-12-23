@@ -1,0 +1,6158 @@
+{
+  "provenance": {
+    "method": "scripts/bench/sepolia-gas-price.sh (eth_feeHistory, 1024 blocks, reward percentile 50)",
+    "kind": "gas-price",
+    "network": "sepolia",
+    "rpc": "https://ethereum-sepolia-rpc.publicnode.com",
+    "measured_at": "2026-12-22T22:44:03Z",
+    "first_block": 12391476,
+    "last_block": 12392499,
+    "unit": "wei per gas"
+  },
+  "blocks": [
+    {
+      "block": 12391476,
+      "base_fee": 297,
+      "priority_fee_p50": 50000000,
+      "gas_used_ratio": 0.330914705
+    },
+    {
+      "block": 12391477,
+      "base_fee": 285,
+      "priority_fee_p50": 100043059,
+      "gas_used_ratio": 0.369696245
+    },
+    {
+      "block": 12391478,
+      "base_fee": 276,
+      "priority_fee_p50": 100086593,
+      "gas_used_ratio": 0.45597936
+    },
+    {
+      "block": 12391479,
+      "base_fee": 273,
+      "priority_fee_p50": 999999727,
+      "gas_used_ratio": 0.3331281
+    },
+    {
+      "block": 12391480,
+      "base_fee": 262,
+      "priority_fee_p50": 999999738,
+      "gas_used_ratio": 0.392288455
+    },
+    {
+      "block": 12391481,
+      "base_fee": 255,
+      "priority_fee_p50": 100063769,
+      "gas_used_ratio": 0.532368005
+    },
+    {
+      "block": 12391482,
+      "base_fee": 257,
+      "priority_fee_p50": 100007547,
+      "gas_used_ratio": 0.2575012441274589
+    },
+    {
+      "block": 12391483,
+      "base_fee": 242,
+      "priority_fee_p50": 100061737,
+      "gas_used_ratio": 0.44767404752871537
+    },
+    {
+      "block": 12391484,
+      "base_fee": 239,
+      "priority_fee_p50": 100040749,
+      "gas_used_ratio": 0.4322621
+    },
+    {
+      "block": 12391485,
+      "base_fee": 235,
+      "priority_fee_p50": 100012745,
+      "gas_used_ratio": 0.39209476
+    },
+    {
+      "block": 12391486,
+      "base_fee": 229,
+      "priority_fee_p50": 100056199,
+      "gas_used_ratio": 0.42118640168649896
+    },
+    {
+      "block": 12391487,
+      "base_fee": 225,
+      "priority_fee_p50": 999999775,
+      "gas_used_ratio": 0.2762333488028481
+    },
+    {
+      "block": 12391488,
+      "base_fee": 213,
+      "priority_fee_p50": 100011851,
+      "gas_used_ratio": 0.45229766
+    },
+    {
+      "block": 12391489,
+      "base_fee": 211,
+      "priority_fee_p50": 100084174,
+      "gas_used_ratio": 0.43302508
+    },
+    {
+      "block": 12391490,
+      "base_fee": 208,
+      "priority_fee_p50": 100071437,
+      "gas_used_ratio": 0.35016835
+    },
+    {
+      "block": 12391491,
+      "base_fee": 201,
+      "priority_fee_p50": 100038149,
+      "gas_used_ratio": 0.4002939
+    },
+    {
+      "block": 12391492,
+      "base_fee": 196,
+      "priority_fee_p50": 100040647,
+      "gas_used_ratio": 0.38778943
+    },
+    {
+      "block": 12391493,
+      "base_fee": 191,
+      "priority_fee_p50": 100019180,
+      "gas_used_ratio": 0.6176637976699335
+    },
+    {
+      "block": 12391494,
+      "base_fee": 196,
+      "priority_fee_p50": 100013688,
+      "gas_used_ratio": 0.6578426032396861
+    },
+    {
+      "block": 12391495,
+      "base_fee": 203,
+      "priority_fee_p50": 100006907,
+      "gas_used_ratio": 0.403338885
+    },
+    {
+      "block": 12391496,
+      "base_fee": 199,
+      "priority_fee_p50": 999999801,
+      "gas_used_ratio": 0.39115585020129334
+    },
+    {
+      "block": 12391497,
+      "base_fee": 194,
+      "priority_fee_p50": 100059892,
+      "gas_used_ratio": 0.6036733815080794
+    },
+    {
+      "block": 12391498,
+      "base_fee": 199,
+      "priority_fee_p50": 200000,
+      "gas_used_ratio": 0.7661628
+    },
+    {
+      "block": 12391499,
+      "base_fee": 212,
+      "priority_fee_p50": 100095611,
+      "gas_used_ratio": 0.412959695
+    },
+    {
+      "block": 12391500,
+      "base_fee": 208,
+      "priority_fee_p50": 50000000,
+      "gas_used_ratio": 0.3770428330638427
+    },
+    {
+      "block": 12391501,
+      "base_fee": 202,
+      "priority_fee_p50": 100054473,
+      "gas_used_ratio": 0.37843537640578445
+    },
+    {
+      "block": 12391502,
+      "base_fee": 196,
+      "priority_fee_p50": 100045447,
+      "gas_used_ratio": 0.63405142
+    },
+    {
+      "block": 12391503,
+      "base_fee": 202,
+      "priority_fee_p50": 100048717,
+      "gas_used_ratio": 0.309769955
+    },
+    {
+      "block": 12391504,
+      "base_fee": 193,
+      "priority_fee_p50": 100029135,
+      "gas_used_ratio": 0.44365838
+    },
+    {
+      "block": 12391505,
+      "base_fee": 191,
+      "priority_fee_p50": 49999809,
+      "gas_used_ratio": 0.43687184
+    },
+    {
+      "block": 12391506,
+      "base_fee": 188,
+      "priority_fee_p50": 50000000,
+      "gas_used_ratio": 0.45859784
+    },
+    {
+      "block": 12391507,
+      "base_fee": 187,
+      "priority_fee_p50": 100040077,
+      "gas_used_ratio": 0.43083512
+    },
+    {
+      "block": 12391508,
+      "base_fee": 184,
+      "priority_fee_p50": 100043008,
+      "gas_used_ratio": 0.42321206
+    },
+    {
+      "block": 12391509,
+      "base_fee": 181,
+      "priority_fee_p50": 100010334,
+      "gas_used_ratio": 0.658185905
+    },
+    {
+      "block": 12391510,
+      "base_fee": 188,
+      "priority_fee_p50": 200000,
+      "gas_used_ratio": 0.3868787583858955
+    },
+    {
+      "block": 12391511,
+      "base_fee": 183,
+      "priority_fee_p50": 100043642,
+      "gas_used_ratio": 0.37096353927018
+    },
+    {
+      "block": 12391512,
+      "base_fee": 178,
+      "priority_fee_p50": 999999822,
+      "gas_used_ratio": 0.479219875
+    },
+    {
+      "block": 12391513,
+      "base_fee": 178,
+      "priority_fee_p50": 19999822,
+      "gas_used_ratio": 0.44924554
+    },
+    {
+      "block": 12391514,
+      "base_fee": 176,
+      "priority_fee_p50": 100035355,
+      "gas_used_ratio": 0.35284751000012815
+    },
+    {
+      "block": 12391515,
+      "base_fee": 170,
+      "priority_fee_p50": 100098490,
+      "gas_used_ratio": 0.4256531064987167
+    },
+    {
+      "block": 12391516,
+      "base_fee": 167,
+      "priority_fee_p50": 10000000,
+      "gas_used_ratio": 0.44658957
+    },
+    {
+      "block": 12391517,
+      "base_fee": 165,
+      "priority_fee_p50": 100076212,
+      "gas_used_ratio": 0.400725895
+    },
+    {
+      "block": 12391518,
+      "base_fee": 161,
+      "priority_fee_p50": 100019631,
+      "gas_used_ratio": 0.4038129
+    },
+    {
+      "block": 12391519,
+      "base_fee": 158,
+      "priority_fee_p50": 100018131,
+      "gas_used_ratio": 0.4735417445583572
+    },
+    {
+      "block": 12391520,
+      "base_fee": 157,
+      "priority_fee_p50": 200000,
+      "gas_used_ratio": 0.8572418189029806
+    },
+    {
+      "block": 12391521,
+      "base_fee": 171,
+      "priority_fee_p50": 100035355,
+      "gas_used_ratio": 0.44498917914756264
+    },
+    {
+      "block": 12391522,
+      "base_fee": 169,
+      "priority_fee_p50": 19999831,
+      "gas_used_ratio": 0.2972531312672151
+    },
+    {
+      "block": 12391523,
+      "base_fee": 161,
+      "priority_fee_p50": 19999839,
+      "gas_used_ratio": 0.45952461
+    },
+    {
+      "block": 12391524,
+      "base_fee": 160,
+      "priority_fee_p50": 100019302,
+      "gas_used_ratio": 0.3342099
+    },
+    {
+      "block": 12391525,
+      "base_fee": 154,
+      "priority_fee_p50": 100023494,
+      "gas_used_ratio": 0.6271780738839418
+    },
+    {
+      "block": 12391526,
+      "base_fee": 158,
+      "priority_fee_p50": 10000000,
+      "gas_used_ratio": 0.3979227700162454
+    },
+    {
+      "block": 12391527,
+      "base_fee": 154,
+      "priority_fee_p50": 100072143,
+      "gas_used_ratio": 0.41254418
+    },
+    {
+      "block": 12391528,
+      "base_fee": 151,
+      "priority_fee_p50": 200000,
+      "gas_used_ratio": 0.58292235
+    },
+    {
+      "block": 12391529,
+      "base_fee": 154,
+      "priority_fee_p50": 999999846,
+      "gas_used_ratio": 0.397357465
+    },
+    {
+      "block": 12391530,
+      "base_fee": 151,
+      "priority_fee_p50": 999999849,
+      "gas_used_ratio": 0.405060885
+    },
+    {
+      "block": 12391531,
+      "base_fee": 148,
+      "priority_fee_p50": 999999852,
+      "gas_used_ratio": 0.39169833
+    },
+    {
+      "block": 12391532,
+      "base_fee": 144,
+      "priority_fee_p50": 49999856,
+      "gas_used_ratio": 0.43411442
+    },
+    {
+      "block": 12391533,
+      "base_fee": 142,
+      "priority_fee_p50": 100000000,
+      "gas_used_ratio": 0.7438248
+    },
+    {
+      "block": 12391534,
+      "base_fee": 150,
+      "priority_fee_p50": 100001814,
+      "gas_used_ratio": 0.5192361
+    },
+    {
+      "block": 12391535,
+      "base_fee": 151,
+      "priority_fee_p50": 30,
+      "gas_used_ratio": 0.6472665
+    },
+    {
+      "block": 12391536,
+      "base_fee": 156,
+      "priority_fee_p50": 100009814,
+      "gas_used_ratio": 0.46660912
+    },
+    {
+      "block": 12391537,
+      "base_fee": 155,
+      "priority_fee_p50": 999999845,
+      "gas_used_ratio": 0.4235082691177483
+    },
+    {
+      "block": 12391538,
+      "base_fee": 153,
+      "priority_fee_p50": 50000000,
+      "gas_used_ratio": 0.41249148892937193
+    },
+    {
+      "block": 12391539,
+      "base_fee": 150,
+      "priority_fee_p50": 100006426,
+      "gas_used_ratio": 0.40854951
+    },
+    {
+      "block": 12391540,
+      "base_fee": 147,
+      "priority_fee_p50": 19999853,
+      "gas_used_ratio": 0.423679915
+    },
+    {
+      "block": 12391541,
+      "base_fee": 145,
+      "priority_fee_p50": 10000000,
+      "gas_used_ratio": 0.90195795
+    },
+    {
+      "block": 12391542,
+      "base_fee": 159,
+      "priority_fee_p50": 20000000,
+      "gas_used_ratio": 0.4728109759225921
+    },
+    {
+      "block": 12391543,
+      "base_fee": 158,
+      "priority_fee_p50": 999999842,
+      "gas_used_ratio": 0.27437821703119725
+    },
+    {
+      "block": 12391544,
+      "base_fee": 150,
+      "priority_fee_p50": 100088562,
+      "gas_used_ratio": 0.563925555
+    },
+    {
+      "block": 12391545,
+      "base_fee": 152,
+      "priority_fee_p50": 200000,
+      "gas_used_ratio": 0.45015639
+    },
+    {
+      "block": 12391546,
+      "base_fee": 151,
+      "priority_fee_p50": 100029569,
+      "gas_used_ratio": 0.458644641718093
+    },
+    {
+      "block": 12391547,
+      "base_fee": 150,
+      "priority_fee_p50": 30,
+      "gas_used_ratio": 0.5101942872355443
+    },
+    {
+      "block": 12391548,
+      "base_fee": 151,
+      "priority_fee_p50": 19999849,
+      "gas_used_ratio": 0.41652153
+    },
+    {
+      "block": 12391549,
+      "base_fee": 148,
+      "priority_fee_p50": 100038843,
+      "gas_used_ratio": 0.3856574957557678
+    },
+    {
+      "block": 12391550,
+      "base_fee": 144,
+      "priority_fee_p50": 999999856,
+      "gas_used_ratio": 0.36641135992284873
+    },
+    {
+      "block": 12391551,
+      "base_fee": 140,
+      "priority_fee_p50": 19999860,
+      "gas_used_ratio": 0.48073137
+    },
+    {
+      "block": 12391552,
+      "base_fee": 140,
+      "priority_fee_p50": 100075665,
+      "gas_used_ratio": 0.419830795
+    },
+    {
+      "block": 12391553,
+      "base_fee": 138,
+      "priority_fee_p50": 19999862,
+      "gas_used_ratio": 0.45650512235976604
+    },
+    {
+      "block": 12391554,
+      "base_fee": 137,
+      "priority_fee_p50": 999999863,
+      "gas_used_ratio": 0.2774694984687833
+    },
+    {
+      "block": 12391555,
+      "base_fee": 130,
+      "priority_fee_p50": 100050883,
+      "gas_used_ratio": 0.4839999484691793
+    },
+    {
+      "block": 12391556,
+      "base_fee": 130,
+      "priority_fee_p50": 26,
+      "gas_used_ratio": 0.9548943637307462
+    },
+    {
+      "block": 12391557,
+      "base_fee": 144,
+      "priority_fee_p50": 100059018,
+      "gas_used_ratio": 0.3520200425308147
+    },
+    {
+      "block": 12391558,
+      "base_fee": 139,
+      "priority_fee_p50": 200000,
+      "gas_used_ratio": 0.6000144642640398
+    },
+    {
+      "block": 12391559,
+      "base_fee": 142,
+      "priority_fee_p50": 100010788,
+      "gas_used_ratio": 0.3914051530780019
+    },
+    {
+      "block": 12391560,
+      "base_fee": 139,
+      "priority_fee_p50": 100038702,
+      "gas_used_ratio": 0.4309736098719037
+    },
+    {
+      "block": 12391561,
+      "base_fee": 137,
+      "priority_fee_p50": 100043815,
+      "gas_used_ratio": 0.4496717947374067
+    },
+    {
+      "block": 12391562,
+      "base_fee": 136,
+      "priority_fee_p50": 100003514,
+      "gas_used_ratio": 0.5498175766854695
+    },
+    {
+      "block": 12391563,
+      "base_fee": 137,
+      "priority_fee_p50": 100018191,
+      "gas_used_ratio": 0.4018691892821723
+    },
+    {
+      "block": 12391564,
+      "base_fee": 134,
+      "priority_fee_p50": 200000,
+      "gas_used_ratio": 0.5892391939634509
+    },
+    {
+      "block": 12391565,
+      "base_fee": 136,
+      "priority_fee_p50": 100076320,
+      "gas_used_ratio": 0.3915894935697963
+    },
+    {
+      "block": 12391566,
+      "base_fee": 133,
+      "priority_fee_p50": 100030438,
+      "gas_used_ratio": 0.4333066029988133
+    },
+    {
+      "block": 12391567,
+      "base_fee": 131,
+      "priority_fee_p50": 100058318,
+      "gas_used_ratio": 0.35662481243120264
+    },
+    {
+      "block": 12391568,
+      "base_fee": 127,
+      "priority_fee_p50": 50000000,
+      "gas_used_ratio": 0.5479201306305967
+    },
+    {
+      "block": 12391569,
+      "base_fee": 128,
+      "priority_fee_p50": 50000000,
+      "gas_used_ratio": 0.37696905
+    },
+    {
+      "block": 12391570,
+      "base_fee": 125,
+      "priority_fee_p50": 100074664,
+      "gas_used_ratio": 0.437815585
+    },
+    {
+      "block": 12391571,
+      "base_fee": 124,
+      "priority_fee_p50": 200000,
+      "gas_used_ratio": 0.457685875
+    },
+    {
+      "block": 12391572,
+      "base_fee": 123,
+      "priority_fee_p50": 50000000,
+      "gas_used_ratio": 0.466945815
+    },
+    {
+      "block": 12391573,
+      "base_fee": 122,
+      "priority_fee_p50": 200000,
+      "gas_used_ratio": 0.52983135
+    },
+    {
+      "block": 12391574,
+      "base_fee": 123,
+      "priority_fee_p50": 1000004,
+      "gas_used_ratio": 0.48204255
+    },
+    {
+      "block": 12391575,
+      "base_fee": 123,
+      "priority_fee_p50": 100094389,
+      "gas_used_ratio": 0.447604225
+    },
+    {
+      "block": 12391576,
+      "base_fee": 122,
+      "priority_fee_p50": 100065387,
+      "gas_used_ratio": 0.4684617486629656
+    },
+    {
+      "block": 12391577,
+      "base_fee": 122,
+      "priority_fee_p50": 200000,
+      "gas_used_ratio": 0.5138815907569192
+    },
+    {
+      "block": 12391578,
+      "base_fee": 123,
+      "priority_fee_p50": 100001059,
+      "gas_used_ratio": 0.44248595444532984
+    },
+    {
+      "block": 12391579,
+      "base_fee": 122,
+      "priority_fee_p50": 100033103,
+      "gas_used_ratio": 0.4568763247185711
+    },
+    {
+      "block": 12391580,
+      "base_fee": 121,
+      "priority_fee_p50": 100013890,
+      "gas_used_ratio": 0.47541283744492635
+    },
+    {
+      "block": 12391581,
+      "base_fee": 121,
+      "priority_fee_p50": 200000,
+      "gas_used_ratio": 0.4602406162881626
+    },
+    {
+      "block": 12391582,
+      "base_fee": 120,
+      "priority_fee_p50": 100051629,
+      "gas_used_ratio": 0.42385865
+    },
+    {
+      "block": 12391583,
+      "base_fee": 118,
+      "priority_fee_p50": 100084552,
+      "gas_used_ratio": 0.45862166928424786
+    },
+    {
+      "block": 12391584,
+      "base_fee": 117,
+      "priority_fee_p50": 100083508,
+      "gas_used_ratio": 0.5322810333283868
+    },
+    {
+      "block": 12391585,
+      "base_fee": 118,
+      "priority_fee_p50": 999999882,
+      "gas_used_ratio": 0.46523097
+    },
+    {
+      "block": 12391586,
+      "base_fee": 117,
+      "priority_fee_p50": 19999883,
+      "gas_used_ratio": 0.39721313547351234
+    },
+    {
+      "block": 12391587,
+      "base_fee": 114,
+      "priority_fee_p50": 999999886,
+      "gas_used_ratio": 0.2718584946248624
+    },
+    {
+      "block": 12391588,
+      "base_fee": 108,
+      "priority_fee_p50": 100004132,
+      "gas_used_ratio": 0.511415575
+    },
+    {
+      "block": 12391589,
+      "base_fee": 109,
+      "priority_fee_p50": 100047383,
+      "gas_used_ratio": 0.4370751
+    },
+    {
+      "block": 12391590,
+      "base_fee": 108,
+      "priority_fee_p50": 999999892,
+      "gas_used_ratio": 0.277633655
+    },
+    {
+      "block": 12391591,
+      "base_fee": 102,
+      "priority_fee_p50": 200000,
+      "gas_used_ratio": 0.5573648474285806
+    },
+    {
+      "block": 12391592,
+      "base_fee": 103,
+      "priority_fee_p50": 100079985,
+      "gas_used_ratio": 0.4117250231973972
+    },
+    {
+      "block": 12391593,
+      "base_fee": 101,
+      "priority_fee_p50": 116607985,
+      "gas_used_ratio": 0.48126415051977456
+    },
+    {
+      "block": 12391594,
+      "base_fee": 101,
+      "priority_fee_p50": 100042954,
+      "gas_used_ratio": 0.42901192748569156
+    },
+    {
+      "block": 12391595,
+      "base_fee": 100,
+      "priority_fee_p50": 100007014,
+      "gas_used_ratio": 0.4210835233842906
+    },
+    {
+      "block": 12391596,
+      "base_fee": 99,
+      "priority_fee_p50": 100048310,
+      "gas_used_ratio": 0.5858940256569134
+    },
+    {
+      "block": 12391597,
+      "base_fee": 101,
+      "priority_fee_p50": 10000000,
+      "gas_used_ratio": 0.24688798456095884
+    },
+    {
+      "block": 12391598,
+      "base_fee": 95,
+      "priority_fee_p50": 100012890,
+      "gas_used_ratio": 0.4285404909452028
+    },
+    {
+      "block": 12391599,
+      "base_fee": 94,
+      "priority_fee_p50": 100014641,
+      "gas_used_ratio": 0.831344921463931
+    },
+    {
+      "block": 12391600,
+      "base_fee": 101,
+      "priority_fee_p50": 1500,
+      "gas_used_ratio": 0.8408996568868651
+    },
+    {
+      "block": 12391601,
+      "base_fee": 109,
+      "priority_fee_p50": 100038205,
+      "gas_used_ratio": 0.50402917
+    },
+    {
+      "block": 12391602,
+      "base_fee": 110,
+      "priority_fee_p50": 100086411,
+      "gas_used_ratio": 0.4218186
+    },
+    {
+      "block": 12391603,
+      "base_fee": 108,
+      "priority_fee_p50": 19999892,
+      "gas_used_ratio": 0.46265893
+    },
+    {
+      "block": 12391604,
+      "base_fee": 107,
+      "priority_fee_p50": 100071235,
+      "gas_used_ratio": 0.4826939622022584
+    },
+    {
+      "block": 12391605,
+      "base_fee": 107,
+      "priority_fee_p50": 100008524,
+      "gas_used_ratio": 0.39733274445277095
+    },
+    {
+      "block": 12391606,
+      "base_fee": 105,
+      "priority_fee_p50": 100094241,
+      "gas_used_ratio": 0.505669095
+    },
+    {
+      "block": 12391607,
+      "base_fee": 106,
+      "priority_fee_p50": 50000000,
+      "gas_used_ratio": 0.40916025
+    },
+    {
+      "block": 12391608,
+      "base_fee": 104,
+      "priority_fee_p50": 100087818,
+      "gas_used_ratio": 0.4240292528870531
+    },
+    {
+      "block": 12391609,
+      "base_fee": 103,
+      "priority_fee_p50": 100008319,
+      "gas_used_ratio": 0.45877030812564423
+    },
+    {
+      "block": 12391610,
+      "base_fee": 102,
+      "priority_fee_p50": 50000000,
+      "gas_used_ratio": 0.38156571430138675
+    },
+    {
+      "block": 12391611,
+      "base_fee": 99,
+      "priority_fee_p50": 100037328,
+      "gas_used_ratio": 0.4564743768660598
+    },
+    {
+      "block": 12391612,
+      "base_fee": 98,
+      "priority_fee_p50": 100064244,
+      "gas_used_ratio": 0.410945891171405
+    },
+    {
+      "block": 12391613,
+      "base_fee": 96,
+      "priority_fee_p50": 100015928,
+      "gas_used_ratio": 0.43833592583242753
+    },
+    {
+      "block": 12391614,
+      "base_fee": 95,
+      "priority_fee_p50": 100085695,
+      "gas_used_ratio": 0.41207578820810786
+    },
+    {
+      "block": 12391615,
+      "base_fee": 93,
+      "priority_fee_p50": 100044758,
+      "gas_used_ratio": 0.6385771211717173
+    },
+    {
+      "block": 12391616,
+      "base_fee": 96,
+      "priority_fee_p50": 1000004,
+      "gas_used_ratio": 0.249715445
+    },
+    {
+      "block": 12391617,
+      "base_fee": 90,
+      "priority_fee_p50": 999999910,
+      "gas_used_ratio": 0.40253591345896794
+    },
+    {
+      "block": 12391618,
+      "base_fee": 88,
+      "priority_fee_p50": 50000000,
+      "gas_used_ratio": 0.5016506840764033
+    },
+    {
+      "block": 12391619,
+      "base_fee": 89,
+      "priority_fee_p50": 10000000,
+      "gas_used_ratio": 0.428847675
+    },
+    {
+      "block": 12391620,
+      "base_fee": 88,
+      "priority_fee_p50": 999999912,
+      "gas_used_ratio": 0.440172385
+    },
+    {
+      "block": 12391621,
+      "base_fee": 87,
+      "priority_fee_p50": 999999913,
+      "gas_used_ratio": 0.40400288
+    },
+    {
+      "block": 12391622,
+      "base_fee": 85,
+      "priority_fee_p50": 999999915,
+      "gas_used_ratio": 0.54512202
+    },
+    {
+      "block": 12391623,
+      "base_fee": 86,
+      "priority_fee_p50": 999999914,
+      "gas_used_ratio": 0.563319847813982
+    },
+    {
+      "block": 12391624,
+      "base_fee": 87,
+      "priority_fee_p50": 999999913,
+      "gas_used_ratio": 0.6079299785472709
+    },
+    {
+      "block": 12391625,
+      "base_fee": 89,
+      "priority_fee_p50": 100000000,
+      "gas_used_ratio": 0.2782013432039886
+    },
+    {
+      "block": 12391626,
+      "base_fee": 85,
+      "priority_fee_p50": 100032426,
+      "gas_used_ratio": 0.4114300811486418
+    },
+    {
+      "block": 12391627,
+      "base_fee": 84,
+      "priority_fee_p50": 50000000,
+      "gas_used_ratio": 0.3366336859572297
+    },
+    {
+      "block": 12391628,
+      "base_fee": 81,
+      "priority_fee_p50": 999999919,
+      "gas_used_ratio": 0.4440888712998522
+    },
+    {
+      "block": 12391629,
+      "base_fee": 80,
+      "priority_fee_p50": 999999920,
+      "gas_used_ratio": 0.266429755298786
+    },
+    {
+      "block": 12391630,
+      "base_fee": 76,
+      "priority_fee_p50": 999999924,
+      "gas_used_ratio": 0.40936621173209775
+    },
+    {
+      "block": 12391631,
+      "base_fee": 75,
+      "priority_fee_p50": 999999925,
+      "gas_used_ratio": 0.2988627095402384
+    },
+    {
+      "block": 12391632,
+      "base_fee": 72,
+      "priority_fee_p50": 14,
+      "gas_used_ratio": 0.5878819264723124
+    },
+    {
+      "block": 12391633,
+      "base_fee": 73,
+      "priority_fee_p50": 14,
+      "gas_used_ratio": 0.4498735849463796
+    },
+    {
+      "block": 12391634,
+      "base_fee": 73,
+      "priority_fee_p50": 999999927,
+      "gas_used_ratio": 0.34984356785442594
+    },
+    {
+      "block": 12391635,
+      "base_fee": 71,
+      "priority_fee_p50": 10000000,
+      "gas_used_ratio": 0.51429468
+    },
+    {
+      "block": 12391636,
+      "base_fee": 72,
+      "priority_fee_p50": 20,
+      "gas_used_ratio": 0.43486295
+    },
+    {
+      "block": 12391637,
+      "base_fee": 71,
+      "priority_fee_p50": 999929,
+      "gas_used_ratio": 0.450995365
+    },
+    {
+      "block": 12391638,
+      "base_fee": 71,
+      "priority_fee_p50": 999999929,
+      "gas_used_ratio": 0.399118705
+    },
+    {
+      "block": 12391639,
+      "base_fee": 70,
+      "priority_fee_p50": 999999930,
+      "gas_used_ratio": 0.4797965126834436
+    },
+    {
+      "block": 12391640,
+      "base_fee": 70,
+      "priority_fee_p50": 999999930,
+      "gas_used_ratio": 0.42767808843257443
+    },
+    {
+      "block": 12391641,
+      "base_fee": 69,
+      "priority_fee_p50": 13,
+      "gas_used_ratio": 0.66206925
+    },
+    {
+      "block": 12391642,
+      "base_fee": 71,
+      "priority_fee_p50": 200000,
+      "gas_used_ratio": 0.42385162942797605
+    },
+    {
+      "block": 12391643,
+      "base_fee": 70,
+      "priority_fee_p50": 999999930,
+      "gas_used_ratio": 0.3808510887127897
+    },
+    {
+      "block": 12391644,
+      "base_fee": 68,
+      "priority_fee_p50": 999999932,
+      "gas_used_ratio": 0.4130149562498838
+    },
+    {
+      "block": 12391645,
+      "base_fee": 67,
+      "priority_fee_p50": 999999933,
+      "gas_used_ratio": 0.39484419915242036
+    },
+    {
+      "block": 12391646,
+      "base_fee": 66,
+      "priority_fee_p50": 200000,
+      "gas_used_ratio": 0.422396065
+    },
+    {
+      "block": 12391647,
+      "base_fee": 65,
+      "priority_fee_p50": 10000000,
+      "gas_used_ratio": 0.412727685
+    },
+    {
+      "block": 12391648,
+      "base_fee": 64,
+      "priority_fee_p50": 999999936,
+      "gas_used_ratio": 0.450053545
+    },
+    {
+      "block": 12391649,
+      "base_fee": 64,
+      "priority_fee_p50": 999999936,
+      "gas_used_ratio": 0.39805505
+    },
+    {
+      "block": 12391650,
+      "base_fee": 63,
+      "priority_fee_p50": 999999937,
+      "gas_used_ratio": 0.37895259304950546
+    },
+    {
+      "block": 12391651,
+      "base_fee": 62,
+      "priority_fee_p50": 999999938,
+      "gas_used_ratio": 0.40157087350018417
+    },
+    {
+      "block": 12391652,
+      "base_fee": 61,
+      "priority_fee_p50": 1000004,
+      "gas_used_ratio": 0.47827660015942186
+    },
+    {
+      "block": 12391653,
+      "base_fee": 61,
+      "priority_fee_p50": 999999933,
+      "gas_used_ratio": 0.41767252275451844
+    },
+    {
+      "block": 12391654,
+      "base_fee": 60,
+      "priority_fee_p50": 12,
+      "gas_used_ratio": 0.45446355
+    },
+    {
+      "block": 12391655,
+      "base_fee": 60,
+      "priority_fee_p50": 200000,
+      "gas_used_ratio": 0.6283544626923145
+    },
+    {
+      "block": 12391656,
+      "base_fee": 61,
+      "priority_fee_p50": 1000004,
+      "gas_used_ratio": 0.36109616568532343
+    },
+    {
+      "block": 12391657,
+      "base_fee": 59,
+      "priority_fee_p50": 999999941,
+      "gas_used_ratio": 0.44478171134675
+    },
+    {
+      "block": 12391658,
+      "base_fee": 59,
+      "priority_fee_p50": 100000000,
+      "gas_used_ratio": 0.4341988421487943
+    },
+    {
+      "block": 12391659,
+      "base_fee": 59,
+      "priority_fee_p50": 200000,
+      "gas_used_ratio": 0.46056436
+    },
+    {
+      "block": 12391660,
+      "base_fee": 59,
+      "priority_fee_p50": 200000,
+      "gas_used_ratio": 0.4372393
+    },
+    {
+      "block": 12391661,
+      "base_fee": 59,
+      "priority_fee_p50": 999999941,
+      "gas_used_ratio": 0.418957035
+    },
+    {
+      "block": 12391662,
+      "base_fee": 58,
+      "priority_fee_p50": 200000,
+      "gas_used_ratio": 0.42528741154818445
+    },
+    {
+      "block": 12391663,
+      "base_fee": 57,
+      "priority_fee_p50": 999999943,
+      "gas_used_ratio": 0.4454447153997032
+    },
+    {
+      "block": 12391664,
+      "base_fee": 57,
+      "priority_fee_p50": 999999943,
+      "gas_used_ratio": 0.374745045
+    },
+    {
+      "block": 12391665,
+      "base_fee": 56,
+      "priority_fee_p50": 12,
+      "gas_used_ratio": 0.57522645
+    },
+    {
+      "block": 12391666,
+      "base_fee": 57,
+      "priority_fee_p50": 50000000,
+      "gas_used_ratio": 0.42930141
+    },
+    {
+      "block": 12391667,
+      "base_fee": 56,
+      "priority_fee_p50": 50000000,
+      "gas_used_ratio": 0.48233596
+    },
+    {
+      "block": 12391668,
+      "base_fee": 56,
+      "priority_fee_p50": 999999944,
+      "gas_used_ratio": 0.392977779415377
+    },
+    {
+      "block": 12391669,
+      "base_fee": 55,
+      "priority_fee_p50": 1000004,
+      "gas_used_ratio": 0.45383260341013626
+    },
+    {
+      "block": 12391670,
+      "base_fee": 55,
+      "priority_fee_p50": 1000004,
+      "gas_used_ratio": 0.397468309246972
+    },
+    {
+      "block": 12391671,
+      "base_fee": 54,
+      "priority_fee_p50": 50000000,
+      "gas_used_ratio": 0.4279944574694138
+    },
+    {
+      "block": 12391672,
+      "base_fee": 54,
+      "priority_fee_p50": 999999946,
+      "gas_used_ratio": 0.412985695
+    },
+    {
+      "block": 12391673,
+      "base_fee": 53,
+      "priority_fee_p50": 2000000,
+      "gas_used_ratio": 0.417030555
+    },
+    {
+      "block": 12391674,
+      "base_fee": 52,
+      "priority_fee_p50": 999999948,
+      "gas_used_ratio": 0.401311775
+    },
+    {
+      "block": 12391675,
+      "base_fee": 51,
+      "priority_fee_p50": 999999949,
+      "gas_used_ratio": 0.316468955
+    },
+    {
+      "block": 12391676,
+      "base_fee": 49,
+      "priority_fee_p50": 200000,
+      "gas_used_ratio": 0.464354985
+    },
+    {
+      "block": 12391677,
+      "base_fee": 49,
+      "priority_fee_p50": 999999951,
+      "gas_used_ratio": 0.42969729
+    },
+    {
+      "block": 12391678,
+      "base_fee": 49,
+      "priority_fee_p50": 999999951,
+      "gas_used_ratio": 0.54197418
+    },
+    {
+      "block": 12391679,
+      "base_fee": 50,
+      "priority_fee_p50": 50000000,
+      "gas_used_ratio": 0.33843406
+    },
+    {
+      "block": 12391680,
+      "base_fee": 48,
+      "priority_fee_p50": 999999952,
+      "gas_used_ratio": 0.4448491
+    },
+    {
+      "block": 12391681,
+      "base_fee": 48,
+      "priority_fee_p50": 100000000,
+      "gas_used_ratio": 0.445284345
+    },
+    {
+      "block": 12391682,
+      "base_fee": 48,
+      "priority_fee_p50": 999999952,
+      "gas_used_ratio": 0.445312165
+    },
+    {
+      "block": 12391683,
+      "base_fee": 48,
+      "priority_fee_p50": 999999952,
+      "gas_used_ratio": 0.251122235
+    },
+    {
+      "block": 12391684,
+      "base_fee": 46,
+      "priority_fee_p50": 100000000,
+      "gas_used_ratio": 0.503549685
+    },
+    {
+      "block": 12391685,
+      "base_fee": 47,
+      "priority_fee_p50": 999999953,
+      "gas_used_ratio": 0.40648475471964524
+    },
+    {
+      "block": 12391686,
+      "base_fee": 46,
+      "priority_fee_p50": 999999954,
+      "gas_used_ratio": 0.2861211582457061
+    },
+    {
+      "block": 12391687,
+      "base_fee": 44,
+      "priority_fee_p50": 999999956,
+      "gas_used_ratio": 0.50879996
+    },
+    {
+      "block": 12391688,
+      "base_fee": 45,
+      "priority_fee_p50": 999999955,
+      "gas_used_ratio": 0.36844079770320104
+    },
+    {
+      "block": 12391689,
+      "base_fee": 44,
+      "priority_fee_p50": 999999956,
+      "gas_used_ratio": 0.4265785773825414
+    },
+    {
+      "block": 12391690,
+      "base_fee": 44,
+      "priority_fee_p50": 999999956,
+      "gas_used_ratio": 0.372833395
+    },
+    {
+      "block": 12391691,
+      "base_fee": 43,
+      "priority_fee_p50": 999999957,
+      "gas_used_ratio": 0.416772435
+    },
+    {
+      "block": 12391692,
+      "base_fee": 43,
+      "priority_fee_p50": 999999957,
+      "gas_used_ratio": 0.3626596621063282
+    },
+    {
+      "block": 12391693,
+      "base_fee": 42,
+      "priority_fee_p50": 999999958,
+      "gas_used_ratio": 0.3471298715090273
+    },
+    {
+      "block": 12391694,
+      "base_fee": 41,
+      "priority_fee_p50": 999999959,
+      "gas_used_ratio": 0.43882995
+    },
+    {
+      "block": 12391695,
+      "base_fee": 41,
+      "priority_fee_p50": 999999959,
+      "gas_used_ratio": 0.4396701
+    },
+    {
+      "block": 12391696,
+      "base_fee": 41,
+      "priority_fee_p50": 999999959,
+      "gas_used_ratio": 0.363106795
+    },
+    {
+      "block": 12391697,
+      "base_fee": 40,
+      "priority_fee_p50": 999999960,
+      "gas_used_ratio": 0.20475081
+    },
+    {
+      "block": 12391698,
+      "base_fee": 38,
+      "priority_fee_p50": 999999962,
+      "gas_used_ratio": 0.4048230169413091
+    },
+    {
+      "block": 12391699,
+      "base_fee": 38,
+      "priority_fee_p50": 999999962,
+      "gas_used_ratio": 0.3477681671185996
+    },
+    {
+      "block": 12391700,
+      "base_fee": 37,
+      "priority_fee_p50": 999999963,
+      "gas_used_ratio": 0.38060885
+    },
+    {
+      "block": 12391701,
+      "base_fee": 36,
+      "priority_fee_p50": 999999964,
+      "gas_used_ratio": 0.45542674
+    },
+    {
+      "block": 12391702,
+      "base_fee": 36,
+      "priority_fee_p50": 999999964,
+      "gas_used_ratio": 0.381665005
+    },
+    {
+      "block": 12391703,
+      "base_fee": 35,
+      "priority_fee_p50": 999999965,
+      "gas_used_ratio": 0.286147398672911
+    },
+    {
+      "block": 12391704,
+      "base_fee": 34,
+      "priority_fee_p50": 999999966,
+      "gas_used_ratio": 0.5017528391739614
+    },
+    {
+      "block": 12391705,
+      "base_fee": 35,
+      "priority_fee_p50": 999999965,
+      "gas_used_ratio": 0.360063425
+    },
+    {
+      "block": 12391706,
+      "base_fee": 34,
+      "priority_fee_p50": 999999966,
+      "gas_used_ratio": 0.43266112
+    },
+    {
+      "block": 12391707,
+      "base_fee": 34,
+      "priority_fee_p50": 10000000,
+      "gas_used_ratio": 0.40017891171713194
+    },
+    {
+      "block": 12391708,
+      "base_fee": 34,
+      "priority_fee_p50": 999999966,
+      "gas_used_ratio": 0.3684004297409209
+    },
+    {
+      "block": 12391709,
+      "base_fee": 33,
+      "priority_fee_p50": 100000000,
+      "gas_used_ratio": 0.5986539822609299
+    },
+    {
+      "block": 12391710,
+      "base_fee": 34,
+      "priority_fee_p50": 999999966,
+      "gas_used_ratio": 0.61707990553722
+    },
+    {
+      "block": 12391711,
+      "base_fee": 35,
+      "priority_fee_p50": 999999965,
+      "gas_used_ratio": 0.345859715
+    },
+    {
+      "block": 12391712,
+      "base_fee": 34,
+      "priority_fee_p50": 999999966,
+      "gas_used_ratio": 0.3877889372255923
+    },
+    {
+      "block": 12391713,
+      "base_fee": 34,
+      "priority_fee_p50": 999999966,
+      "gas_used_ratio": 0.4464809063892656
+    },
+    {
+      "block": 12391714,
+      "base_fee": 34,
+      "priority_fee_p50": 10000000,
+      "gas_used_ratio": 0.40858374
+    },
+    {
+      "block": 12391715,
+      "base_fee": 34,
+      "priority_fee_p50": 999999966,
+      "gas_used_ratio": 0.374387645
+    },
+    {
+      "block": 12391716,
+      "base_fee": 33,
+      "priority_fee_p50": 999999967,
+      "gas_used_ratio": 0.393446465
+    },
+    {
+      "block": 12391717,
+      "base_fee": 33,
+      "priority_fee_p50": 200000,
+      "gas_used_ratio": 0.314731065
+    },
+    {
+      "block": 12391718,
+      "base_fee": 32,
+      "priority_fee_p50": 1000002,
+      "gas_used_ratio": 0.379149925
+    },
+    {
+      "block": 12391719,
+      "base_fee": 32,
+      "priority_fee_p50": 999999968,
+      "gas_used_ratio": 0.419135689052823
+    },
+    {
+      "block": 12391720,
+      "base_fee": 32,
+      "priority_fee_p50": 50000000,
+      "gas_used_ratio": 0.401245093189064
+    },
+    {
+      "block": 12391721,
+      "base_fee": 32,
+      "priority_fee_p50": 999999968,
+      "gas_used_ratio": 0.353806705
+    },
+    {
+      "block": 12391722,
+      "base_fee": 31,
+      "priority_fee_p50": 1000000,
+      "gas_used_ratio": 0.442057175
+    },
+    {
+      "block": 12391723,
+      "base_fee": 31,
+      "priority_fee_p50": 999999969,
+      "gas_used_ratio": 0.269204595
+    },
+    {
+      "block": 12391724,
+      "base_fee": 30,
+      "priority_fee_p50": 2000000,
+      "gas_used_ratio": 0.44504931
+    },
+    {
+      "block": 12391725,
+      "base_fee": 30,
+      "priority_fee_p50": 999999970,
+      "gas_used_ratio": 0.363246085
+    },
+    {
+      "block": 12391726,
+      "base_fee": 29,
+      "priority_fee_p50": 999999971,
+      "gas_used_ratio": 0.419871465
+    },
+    {
+      "block": 12391727,
+      "base_fee": 29,
+      "priority_fee_p50": 999999971,
+      "gas_used_ratio": 0.382383895
+    },
+    {
+      "block": 12391728,
+      "base_fee": 29,
+      "priority_fee_p50": 1000000,
+      "gas_used_ratio": 0.38596805
+    },
+    {
+      "block": 12391729,
+      "base_fee": 29,
+      "priority_fee_p50": 5,
+      "gas_used_ratio": 0.3812454
+    },
+    {
+      "block": 12391730,
+      "base_fee": 29,
+      "priority_fee_p50": 999999971,
+      "gas_used_ratio": 0.38890165
+    },
+    {
+      "block": 12391731,
+      "base_fee": 29,
+      "priority_fee_p50": 999999971,
+      "gas_used_ratio": 0.385385195
+    },
+    {
+      "block": 12391732,
+      "base_fee": 29,
+      "priority_fee_p50": 999999971,
+      "gas_used_ratio": 0.47311898
+    },
+    {
+      "block": 12391733,
+      "base_fee": 29,
+      "priority_fee_p50": 999999971,
+      "gas_used_ratio": 0.423444095
+    },
+    {
+      "block": 12391734,
+      "base_fee": 29,
+      "priority_fee_p50": 200000,
+      "gas_used_ratio": 0.4085838
+    },
+    {
+      "block": 12391735,
+      "base_fee": 29,
+      "priority_fee_p50": 200000,
+      "gas_used_ratio": 0.380885165
+    },
+    {
+      "block": 12391736,
+      "base_fee": 29,
+      "priority_fee_p50": 999999971,
+      "gas_used_ratio": 0.396996295
+    },
+    {
+      "block": 12391737,
+      "base_fee": 29,
+      "priority_fee_p50": 2000000,
+      "gas_used_ratio": 0.425521955
+    },
+    {
+      "block": 12391738,
+      "base_fee": 29,
+      "priority_fee_p50": 200000,
+      "gas_used_ratio": 0.413551525
+    },
+    {
+      "block": 12391739,
+      "base_fee": 29,
+      "priority_fee_p50": 10000000,
+      "gas_used_ratio": 0.384318805
+    },
+    {
+      "block": 12391740,
+      "base_fee": 29,
+      "priority_fee_p50": 10000000,
+      "gas_used_ratio": 0.4029227962713127
+    },
+    {
+      "block": 12391741,
+      "base_fee": 29,
+      "priority_fee_p50": 999999971,
+      "gas_used_ratio": 0.39569708704696416
+    },
+    {
+      "block": 12391742,
+      "base_fee": 29,
+      "priority_fee_p50": 999999971,
+      "gas_used_ratio": 0.4407423128144877
+    },
+    {
+      "block": 12391743,
+      "base_fee": 29,
+      "priority_fee_p50": 19999971,
+      "gas_used_ratio": 0.4726978284923175
+    },
+    {
+      "block": 12391744,
+      "base_fee": 29,
+      "priority_fee_p50": 999999971,
+      "gas_used_ratio": 0.36950429832822074
+    },
+    {
+      "block": 12391745,
+      "base_fee": 29,
+      "priority_fee_p50": 999999971,
+      "gas_used_ratio": 0.3603927121812012
+    },
+    {
+      "block": 12391746,
+      "base_fee": 28,
+      "priority_fee_p50": 200000,
+      "gas_used_ratio": 0.4087162507831796
+    },
+    {
+      "block": 12391747,
+      "base_fee": 28,
+      "priority_fee_p50": 999999972,
+      "gas_used_ratio": 0.4516549608054007
+    },
+    {
+      "block": 12391748,
+      "base_fee": 28,
+      "priority_fee_p50": 999971,
+      "gas_used_ratio": 0.4120995108764829
+    },
+    {
+      "block": 12391749,
+      "base_fee": 28,
+      "priority_fee_p50": 999999972,
+      "gas_used_ratio": 0.40226958822378217
+    },
+    {
+      "block": 12391750,
+      "base_fee": 28,
+      "priority_fee_p50": 999999972,
+      "gas_used_ratio": 0.4016508700480171
+    },
+    {
+      "block": 12391751,
+      "base_fee": 28,
+      "priority_fee_p50": 999999972,
+      "gas_used_ratio": 0.38403684053360865
+    },
+    {
+      "block": 12391752,
+      "base_fee": 28,
+      "priority_fee_p50": 5,
+      "gas_used_ratio": 0.535635986482262
+    },
+    {
+      "block": 12391753,
+      "base_fee": 29,
+      "priority_fee_p50": 999999971,
+      "gas_used_ratio": 0.3988359752359548
+    },
+    {
+      "block": 12391754,
+      "base_fee": 29,
+      "priority_fee_p50": 999999971,
+      "gas_used_ratio": 0.324573545
+    },
+    {
+      "block": 12391755,
+      "base_fee": 28,
+      "priority_fee_p50": 999999972,
+      "gas_used_ratio": 0.41550549396766157
+    },
+    {
+      "block": 12391756,
+      "base_fee": 28,
+      "priority_fee_p50": 999999972,
+      "gas_used_ratio": 0.4617808077126804
+    },
+    {
+      "block": 12391757,
+      "base_fee": 28,
+      "priority_fee_p50": 10000000,
+      "gas_used_ratio": 0.374220836415124
+    },
+    {
+      "block": 12391758,
+      "base_fee": 28,
+      "priority_fee_p50": 999999972,
+      "gas_used_ratio": 0.3757538335698837
+    },
+    {
+      "block": 12391759,
+      "base_fee": 28,
+      "priority_fee_p50": 999999972,
+      "gas_used_ratio": 0.4264926059552229
+    },
+    {
+      "block": 12391760,
+      "base_fee": 28,
+      "priority_fee_p50": 999999972,
+      "gas_used_ratio": 0.4005585155973546
+    },
+    {
+      "block": 12391761,
+      "base_fee": 28,
+      "priority_fee_p50": 999999972,
+      "gas_used_ratio": 0.366564755
+    },
+    {
+      "block": 12391762,
+      "base_fee": 28,
+      "priority_fee_p50": 999999972,
+      "gas_used_ratio": 0.40748804
+    },
+    {
+      "block": 12391763,
+      "base_fee": 28,
+      "priority_fee_p50": 999999972,
+      "gas_used_ratio": 0.4069839021645783
+    },
+    {
+      "block": 12391764,
+      "base_fee": 28,
+      "priority_fee_p50": 999999972,
+      "gas_used_ratio": 0.32868334583699244
+    },
+    {
+      "block": 12391765,
+      "base_fee": 27,
+      "priority_fee_p50": 999999973,
+      "gas_used_ratio": 0.6074355863228085
+    },
+    {
+      "block": 12391766,
+      "base_fee": 28,
+      "priority_fee_p50": 10000000,
+      "gas_used_ratio": 0.34494048711162795
+    },
+    {
+      "block": 12391767,
+      "base_fee": 27,
+      "priority_fee_p50": 999999973,
+      "gas_used_ratio": 0.453019555
+    },
+    {
+      "block": 12391768,
+      "base_fee": 27,
+      "priority_fee_p50": 999999973,
+      "gas_used_ratio": 0.404791315
+    },
+    {
+      "block": 12391769,
+      "base_fee": 27,
+      "priority_fee_p50": 999999973,
+      "gas_used_ratio": 0.38365785
+    },
+    {
+      "block": 12391770,
+      "base_fee": 27,
+      "priority_fee_p50": 10000000,
+      "gas_used_ratio": 0.436275295
+    },
+    {
+      "block": 12391771,
+      "base_fee": 27,
+      "priority_fee_p50": 999999973,
+      "gas_used_ratio": 0.269513315
+    },
+    {
+      "block": 12391772,
+      "base_fee": 26,
+      "priority_fee_p50": 999999974,
+      "gas_used_ratio": 0.445768385
+    },
+    {
+      "block": 12391773,
+      "base_fee": 26,
+      "priority_fee_p50": 999999974,
+      "gas_used_ratio": 0.382021765
+    },
+    {
+      "block": 12391774,
+      "base_fee": 26,
+      "priority_fee_p50": 999999974,
+      "gas_used_ratio": 0.320077815
+    },
+    {
+      "block": 12391775,
+      "base_fee": 25,
+      "priority_fee_p50": 999999975,
+      "gas_used_ratio": 0.42539361
+    },
+    {
+      "block": 12391776,
+      "base_fee": 25,
+      "priority_fee_p50": 10000000,
+      "gas_used_ratio": 0.4267438938832912
+    },
+    {
+      "block": 12391777,
+      "base_fee": 25,
+      "priority_fee_p50": 999999975,
+      "gas_used_ratio": 0.38466200235221226
+    },
+    {
+      "block": 12391778,
+      "base_fee": 25,
+      "priority_fee_p50": 999999975,
+      "gas_used_ratio": 0.35350443912428836
+    },
+    {
+      "block": 12391779,
+      "base_fee": 25,
+      "priority_fee_p50": 999999975,
+      "gas_used_ratio": 0.4146902970584674
+    },
+    {
+      "block": 12391780,
+      "base_fee": 25,
+      "priority_fee_p50": 999999975,
+      "gas_used_ratio": 0.341084715
+    },
+    {
+      "block": 12391781,
+      "base_fee": 25,
+      "priority_fee_p50": 999999975,
+      "gas_used_ratio": 0.3498051739916875
+    },
+    {
+      "block": 12391782,
+      "base_fee": 25,
+      "priority_fee_p50": 999999975,
+      "gas_used_ratio": 0.35842299229395763
+    },
+    {
+      "block": 12391783,
+      "base_fee": 25,
+      "priority_fee_p50": 999999975,
+      "gas_used_ratio": 0.389906945
+    },
+    {
+      "block": 12391784,
+      "base_fee": 25,
+      "priority_fee_p50": 999999975,
+      "gas_used_ratio": 0.35703954875653593
+    },
+    {
+      "block": 12391785,
+      "base_fee": 25,
+      "priority_fee_p50": 999999975,
+      "gas_used_ratio": 0.39146004384434185
+    },
+    {
+      "block": 12391786,
+      "base_fee": 25,
+      "priority_fee_p50": 999999975,
+      "gas_used_ratio": 0.42467781
+    },
+    {
+      "block": 12391787,
+      "base_fee": 25,
+      "priority_fee_p50": 999999975,
+      "gas_used_ratio": 0.288590675
+    },
+    {
+      "block": 12391788,
+      "base_fee": 24,
+      "priority_fee_p50": 999999976,
+      "gas_used_ratio": 0.46957029
+    },
+    {
+      "block": 12391789,
+      "base_fee": 24,
+      "priority_fee_p50": 999999976,
+      "gas_used_ratio": 0.485842635
+    },
+    {
+      "block": 12391790,
+      "base_fee": 24,
+      "priority_fee_p50": 10000000,
+      "gas_used_ratio": 0.3382883
+    },
+    {
+      "block": 12391791,
+      "base_fee": 24,
+      "priority_fee_p50": 999999976,
+      "gas_used_ratio": 0.5654648174948487
+    },
+    {
+      "block": 12391792,
+      "base_fee": 25,
+      "priority_fee_p50": 999999975,
+      "gas_used_ratio": 0.21351550390730623
+    },
+    {
+      "block": 12391793,
+      "base_fee": 24,
+      "priority_fee_p50": 999999976,
+      "gas_used_ratio": 0.41828278
+    },
+    {
+      "block": 12391794,
+      "base_fee": 24,
+      "priority_fee_p50": 50000000,
+      "gas_used_ratio": 0.406097925
+    },
+    {
+      "block": 12391795,
+      "base_fee": 24,
+      "priority_fee_p50": 999999976,
+      "gas_used_ratio": 0.4457278
+    },
+    {
+      "block": 12391796,
+      "base_fee": 24,
+      "priority_fee_p50": 999999976,
+      "gas_used_ratio": 0.398667575
+    },
+    {
+      "block": 12391797,
+      "base_fee": 24,
+      "priority_fee_p50": 200000,
+      "gas_used_ratio": 0.6570814411667786
+    },
+    {
+      "block": 12391798,
+      "base_fee": 25,
+      "priority_fee_p50": 5,
+      "gas_used_ratio": 0.39846593053496365
+    },
+    {
+      "block": 12391799,
+      "base_fee": 25,
+      "priority_fee_p50": 999999975,
+      "gas_used_ratio": 0.4055298094440296
+    },
+    {
+      "block": 12391800,
+      "base_fee": 25,
+      "priority_fee_p50": 1000000,
+      "gas_used_ratio": 0.4191613155981128
+    },
+    {
+      "block": 12391801,
+      "base_fee": 25,
+      "priority_fee_p50": 200000,
+      "gas_used_ratio": 0.409898375
+    },
+    {
+      "block": 12391802,
+      "base_fee": 25,
+      "priority_fee_p50": 10000000,
+      "gas_used_ratio": 0.44040357
+    },
+    {
+      "block": 12391803,
+      "base_fee": 25,
+      "priority_fee_p50": 999999975,
+      "gas_used_ratio": 0.40034369263476094
+    },
+    {
+      "block": 12391804,
+      "base_fee": 25,
+      "priority_fee_p50": 999999975,
+      "gas_used_ratio": 0.41123315272766087
+    },
+    {
+      "block": 12391805,
+      "base_fee": 25,
+      "priority_fee_p50": 999999975,
+      "gas_used_ratio": 0.43040092
+    },
+    {
+      "block": 12391806,
+      "base_fee": 25,
+      "priority_fee_p50": 5,
+      "gas_used_ratio": 0.4672314
+    },
+    {
+      "block": 12391807,
+      "base_fee": 25,
+      "priority_fee_p50": 1000000,
+      "gas_used_ratio": 0.40095154
+    },
+    {
+      "block": 12391808,
+      "base_fee": 25,
+      "priority_fee_p50": 999999975,
+      "gas_used_ratio": 0.36274767
+    },
+    {
+      "block": 12391809,
+      "base_fee": 25,
+      "priority_fee_p50": 999999975,
+      "gas_used_ratio": 0.3430816080597588
+    },
+    {
+      "block": 12391810,
+      "base_fee": 25,
+      "priority_fee_p50": 2000000,
+      "gas_used_ratio": 0.41922186035687664
+    },
+    {
+      "block": 12391811,
+      "base_fee": 25,
+      "priority_fee_p50": 999999975,
+      "gas_used_ratio": 0.4372014
+    },
+    {
+      "block": 12391812,
+      "base_fee": 25,
+      "priority_fee_p50": 999999975,
+      "gas_used_ratio": 0.249728585
+    },
+    {
+      "block": 12391813,
+      "base_fee": 24,
+      "priority_fee_p50": 200000,
+      "gas_used_ratio": 0.456980435
+    },
+    {
+      "block": 12391814,
+      "base_fee": 24,
+      "priority_fee_p50": 200000,
+      "gas_used_ratio": 0.40425476701400137
+    },
+    {
+      "block": 12391815,
+      "base_fee": 24,
+      "priority_fee_p50": 999999976,
+      "gas_used_ratio": 0.4126518190824872
+    },
+    {
+      "block": 12391816,
+      "base_fee": 24,
+      "priority_fee_p50": 10000000,
+      "gas_used_ratio": 0.44781012
+    },
+    {
+      "block": 12391817,
+      "base_fee": 24,
+      "priority_fee_p50": 999999976,
+      "gas_used_ratio": 0.4443020503888174
+    },
+    {
+      "block": 12391818,
+      "base_fee": 24,
+      "priority_fee_p50": 200000,
+      "gas_used_ratio": 0.4191981503342336
+    },
+    {
+      "block": 12391819,
+      "base_fee": 24,
+      "priority_fee_p50": 999999976,
+      "gas_used_ratio": 0.356043035
+    },
+    {
+      "block": 12391820,
+      "base_fee": 24,
+      "priority_fee_p50": 999999976,
+      "gas_used_ratio": 0.46247607332178275
+    },
+    {
+      "block": 12391821,
+      "base_fee": 24,
+      "priority_fee_p50": 999999976,
+      "gas_used_ratio": 0.3802820981694037
+    },
+    {
+      "block": 12391822,
+      "base_fee": 24,
+      "priority_fee_p50": 200000,
+      "gas_used_ratio": 0.426449445
+    },
+    {
+      "block": 12391823,
+      "base_fee": 24,
+      "priority_fee_p50": 10000000,
+      "gas_used_ratio": 0.40137561536406186
+    },
+    {
+      "block": 12391824,
+      "base_fee": 24,
+      "priority_fee_p50": 999999976,
+      "gas_used_ratio": 0.4577444121459136
+    },
+    {
+      "block": 12391825,
+      "base_fee": 24,
+      "priority_fee_p50": 100000000,
+      "gas_used_ratio": 0.383326765
+    },
+    {
+      "block": 12391826,
+      "base_fee": 24,
+      "priority_fee_p50": 999999976,
+      "gas_used_ratio": 0.42893210579257224
+    },
+    {
+      "block": 12391827,
+      "base_fee": 24,
+      "priority_fee_p50": 10000000,
+      "gas_used_ratio": 0.42882399590773124
+    },
+    {
+      "block": 12391828,
+      "base_fee": 24,
+      "priority_fee_p50": 10000000,
+      "gas_used_ratio": 0.5636426585169135
+    },
+    {
+      "block": 12391829,
+      "base_fee": 25,
+      "priority_fee_p50": 50000000,
+      "gas_used_ratio": 0.2825198582003299
+    },
+    {
+      "block": 12391830,
+      "base_fee": 24,
+      "priority_fee_p50": 999999976,
+      "gas_used_ratio": 0.38898747
+    },
+    {
+      "block": 12391831,
+      "base_fee": 24,
+      "priority_fee_p50": 999999976,
+      "gas_used_ratio": 0.43292306
+    },
+    {
+      "block": 12391832,
+      "base_fee": 24,
+      "priority_fee_p50": 999999976,
+      "gas_used_ratio": 0.40673671
+    },
+    {
+      "block": 12391833,
+      "base_fee": 24,
+      "priority_fee_p50": 999999976,
+      "gas_used_ratio": 0.387693569093366
+    },
+    {
+      "block": 12391834,
+      "base_fee": 24,
+      "priority_fee_p50": 999999976,
+      "gas_used_ratio": 0.39919084122725335
+    },
+    {
+      "block": 12391835,
+      "base_fee": 24,
+      "priority_fee_p50": 100000000,
+      "gas_used_ratio": 0.432251855
+    },
+    {
+      "block": 12391836,
+      "base_fee": 24,
+      "priority_fee_p50": 999999976,
+      "gas_used_ratio": 0.39047691
+    },
+    {
+      "block": 12391837,
+      "base_fee": 24,
+      "priority_fee_p50": 999999976,
+      "gas_used_ratio": 0.3514133794928106
+    },
+    {
+      "block": 12391838,
+      "base_fee": 24,
+      "priority_fee_p50": 200000,
+      "gas_used_ratio": 0.3950678136076733
+    },
+    {
+      "block": 12391839,
+      "base_fee": 24,
+      "priority_fee_p50": 999999976,
+      "gas_used_ratio": 0.38027431003943507
+    },
+    {
+      "block": 12391840,
+      "base_fee": 24,
+      "priority_fee_p50": 999999976,
+      "gas_used_ratio": 0.42270546025390177
+    },
+    {
+      "block": 12391841,
+      "base_fee": 24,
+      "priority_fee_p50": 999999976,
+      "gas_used_ratio": 0.41429636241877227
+    },
+    {
+      "block": 12391842,
+      "base_fee": 24,
+      "priority_fee_p50": 999999976,
+      "gas_used_ratio": 0.39532880064036985
+    },
+    {
+      "block": 12391843,
+      "base_fee": 24,
+      "priority_fee_p50": 999999976,
+      "gas_used_ratio": 0.591636104316929
+    },
+    {
+      "block": 12391844,
+      "base_fee": 25,
+      "priority_fee_p50": 999999975,
+      "gas_used_ratio": 0.35958044500149544
+    },
+    {
+      "block": 12391845,
+      "base_fee": 25,
+      "priority_fee_p50": 999999975,
+      "gas_used_ratio": 0.347456875
+    },
+    {
+      "block": 12391846,
+      "base_fee": 25,
+      "priority_fee_p50": 999999975,
+      "gas_used_ratio": 0.3766810948065388
+    },
+    {
+      "block": 12391847,
+      "base_fee": 25,
+      "priority_fee_p50": 999999975,
+      "gas_used_ratio": 0.40611231783726354
+    },
+    {
+      "block": 12391848,
+      "base_fee": 25,
+      "priority_fee_p50": 999999975,
+      "gas_used_ratio": 0.392251055
+    },
+    {
+      "block": 12391849,
+      "base_fee": 25,
+      "priority_fee_p50": 999999975,
+      "gas_used_ratio": 0.37876328818289146
+    },
+    {
+      "block": 12391850,
+      "base_fee": 25,
+      "priority_fee_p50": 999999975,
+      "gas_used_ratio": 0.3768138348572123
+    },
+    {
+      "block": 12391851,
+      "base_fee": 25,
+      "priority_fee_p50": 999999975,
+      "gas_used_ratio": 0.374197855
+    },
+    {
+      "block": 12391852,
+      "base_fee": 25,
+      "priority_fee_p50": 999999975,
+      "gas_used_ratio": 0.43826803
+    },
+    {
+      "block": 12391853,
+      "base_fee": 25,
+      "priority_fee_p50": 999999975,
+      "gas_used_ratio": 0.414909225
+    },
+    {
+      "block": 12391854,
+      "base_fee": 25,
+      "priority_fee_p50": 999999975,
+      "gas_used_ratio": 0.350650985
+    },
+    {
+      "block": 12391855,
+      "base_fee": 25,
+      "priority_fee_p50": 999999975,
+      "gas_used_ratio": 0.578670395
+    },
+    {
+      "block": 12391856,
+      "base_fee": 26,
+      "priority_fee_p50": 999999974,
+      "gas_used_ratio": 0.318890585
+    },
+    {
+      "block": 12391857,
+      "base_fee": 25,
+      "priority_fee_p50": 999999975,
+      "gas_used_ratio": 0.5606888
+    },
+    {
+      "block": 12391858,
+      "base_fee": 26,
+      "priority_fee_p50": 50000000,
+      "gas_used_ratio": 0.30916085758127526
+    },
+    {
+      "block": 12391859,
+      "base_fee": 25,
+      "priority_fee_p50": 999999975,
+      "gas_used_ratio": 0.4565408709965318
+    },
+    {
+      "block": 12391860,
+      "base_fee": 25,
+      "priority_fee_p50": 999999975,
+      "gas_used_ratio": 0.3264242229421682
+    },
+    {
+      "block": 12391861,
+      "base_fee": 24,
+      "priority_fee_p50": 999999976,
+      "gas_used_ratio": 0.4223475416838046
+    },
+    {
+      "block": 12391862,
+      "base_fee": 24,
+      "priority_fee_p50": 999999976,
+      "gas_used_ratio": 0.35664928
+    },
+    {
+      "block": 12391863,
+      "base_fee": 24,
+      "priority_fee_p50": 999999976,
+      "gas_used_ratio": 0.5904267
+    },
+    {
+      "block": 12391864,
+      "base_fee": 25,
+      "priority_fee_p50": 999999975,
+      "gas_used_ratio": 0.31542346
+    },
+    {
+      "block": 12391865,
+      "base_fee": 24,
+      "priority_fee_p50": 999999976,
+      "gas_used_ratio": 0.598391757462709
+    },
+    {
+      "block": 12391866,
+      "base_fee": 25,
+      "priority_fee_p50": 999999975,
+      "gas_used_ratio": 0.5723775416205522
+    },
+    {
+      "block": 12391867,
+      "base_fee": 26,
+      "priority_fee_p50": 999999974,
+      "gas_used_ratio": 0.29634071
+    },
+    {
+      "block": 12391868,
+      "base_fee": 25,
+      "priority_fee_p50": 999999975,
+      "gas_used_ratio": 0.26679876867154
+    },
+    {
+      "block": 12391869,
+      "base_fee": 24,
+      "priority_fee_p50": 6,
+      "gas_used_ratio": 0.499721427233963
+    },
+    {
+      "block": 12391870,
+      "base_fee": 24,
+      "priority_fee_p50": 999999976,
+      "gas_used_ratio": 0.4217667161827358
+    },
+    {
+      "block": 12391871,
+      "base_fee": 24,
+      "priority_fee_p50": 10000000,
+      "gas_used_ratio": 0.5801669649008174
+    },
+    {
+      "block": 12391872,
+      "base_fee": 25,
+      "priority_fee_p50": 999999975,
+      "gas_used_ratio": 0.644983940986898
+    },
+    {
+      "block": 12391873,
+      "base_fee": 26,
+      "priority_fee_p50": 5,
+      "gas_used_ratio": 0.34145107655007895
+    },
+    {
+      "block": 12391874,
+      "base_fee": 25,
+      "priority_fee_p50": 5,
+      "gas_used_ratio": 0.50169465
+    },
+    {
+      "block": 12391875,
+      "base_fee": 26,
+      "priority_fee_p50": 999999974,
+      "gas_used_ratio": 0.45096730938081236
+    },
+    {
+      "block": 12391876,
+      "base_fee": 26,
+      "priority_fee_p50": 999999974,
+      "gas_used_ratio": 0.4258168454839958
+    },
+    {
+      "block": 12391877,
+      "base_fee": 26,
+      "priority_fee_p50": 5,
+      "gas_used_ratio": 0.47644873101681257
+    },
+    {
+      "block": 12391878,
+      "base_fee": 26,
+      "priority_fee_p50": 10000000,
+      "gas_used_ratio": 0.4285355749741599
+    },
+    {
+      "block": 12391879,
+      "base_fee": 26,
+      "priority_fee_p50": 999999974,
+      "gas_used_ratio": 0.4153567328720623
+    },
+    {
+      "block": 12391880,
+      "base_fee": 26,
+      "priority_fee_p50": 999999974,
+      "gas_used_ratio": 0.47321861103913454
+    },
+    {
+      "block": 12391881,
+      "base_fee": 26,
+      "priority_fee_p50": 25010,
+      "gas_used_ratio": 0.69799557
+    },
+    {
+      "block": 12391882,
+      "base_fee": 27,
+      "priority_fee_p50": 50000000,
+      "gas_used_ratio": 0.379617915
+    },
+    {
+      "block": 12391883,
+      "base_fee": 27,
+      "priority_fee_p50": 10000000,
+      "gas_used_ratio": 0.468030905
+    },
+    {
+      "block": 12391884,
+      "base_fee": 27,
+      "priority_fee_p50": 5,
+      "gas_used_ratio": 0.45844853
+    },
+    {
+      "block": 12391885,
+      "base_fee": 27,
+      "priority_fee_p50": 999999973,
+      "gas_used_ratio": 0.433467415
+    },
+    {
+      "block": 12391886,
+      "base_fee": 27,
+      "priority_fee_p50": 999999973,
+      "gas_used_ratio": 0.42394959
+    },
+    {
+      "block": 12391887,
+      "base_fee": 27,
+      "priority_fee_p50": 5,
+      "gas_used_ratio": 0.6601644
+    },
+    {
+      "block": 12391888,
+      "base_fee": 28,
+      "priority_fee_p50": 999999972,
+      "gas_used_ratio": 0.440325945
+    },
+    {
+      "block": 12391889,
+      "base_fee": 28,
+      "priority_fee_p50": 999999972,
+      "gas_used_ratio": 0.414843435
+    },
+    {
+      "block": 12391890,
+      "base_fee": 28,
+      "priority_fee_p50": 999999972,
+      "gas_used_ratio": 0.4348637583775624
+    },
+    {
+      "block": 12391891,
+      "base_fee": 28,
+      "priority_fee_p50": 200000,
+      "gas_used_ratio": 0.43686857220948644
+    },
+    {
+      "block": 12391892,
+      "base_fee": 28,
+      "priority_fee_p50": 999999972,
+      "gas_used_ratio": 0.391222105
+    },
+    {
+      "block": 12391893,
+      "base_fee": 28,
+      "priority_fee_p50": 10000000,
+      "gas_used_ratio": 0.3945637532060121
+    },
+    {
+      "block": 12391894,
+      "base_fee": 28,
+      "priority_fee_p50": 200000,
+      "gas_used_ratio": 0.4805028888802589
+    },
+    {
+      "block": 12391895,
+      "base_fee": 28,
+      "priority_fee_p50": 999999972,
+      "gas_used_ratio": 0.36997871789653103
+    },
+    {
+      "block": 12391896,
+      "base_fee": 28,
+      "priority_fee_p50": 5,
+      "gas_used_ratio": 0.5541211583714125
+    },
+    {
+      "block": 12391897,
+      "base_fee": 29,
+      "priority_fee_p50": 999999971,
+      "gas_used_ratio": 0.390957845
+    },
+    {
+      "block": 12391898,
+      "base_fee": 29,
+      "priority_fee_p50": 150000000,
+      "gas_used_ratio": 0.3536050247549496
+    },
+    {
+      "block": 12391899,
+      "base_fee": 28,
+      "priority_fee_p50": 200000,
+      "gas_used_ratio": 0.38836108088483223
+    },
+    {
+      "block": 12391900,
+      "base_fee": 28,
+      "priority_fee_p50": 50000000,
+      "gas_used_ratio": 0.54970992
+    },
+    {
+      "block": 12391901,
+      "base_fee": 29,
+      "priority_fee_p50": 5,
+      "gas_used_ratio": 0.46500525
+    },
+    {
+      "block": 12391902,
+      "base_fee": 29,
+      "priority_fee_p50": 999999971,
+      "gas_used_ratio": 0.27819541
+    },
+    {
+      "block": 12391903,
+      "base_fee": 28,
+      "priority_fee_p50": 999999972,
+      "gas_used_ratio": 0.51258701
+    },
+    {
+      "block": 12391904,
+      "base_fee": 29,
+      "priority_fee_p50": 200000,
+      "gas_used_ratio": 0.429187055
+    },
+    {
+      "block": 12391905,
+      "base_fee": 29,
+      "priority_fee_p50": 50000003,
+      "gas_used_ratio": 0.44153571
+    },
+    {
+      "block": 12391906,
+      "base_fee": 29,
+      "priority_fee_p50": 999999971,
+      "gas_used_ratio": 0.38220148
+    },
+    {
+      "block": 12391907,
+      "base_fee": 29,
+      "priority_fee_p50": 10000000,
+      "gas_used_ratio": 0.51427141
+    },
+    {
+      "block": 12391908,
+      "base_fee": 30,
+      "priority_fee_p50": 10000000,
+      "gas_used_ratio": 0.449546315
+    },
+    {
+      "block": 12391909,
+      "base_fee": 30,
+      "priority_fee_p50": 10000000,
+      "gas_used_ratio": 0.447288185
+    },
+    {
+      "block": 12391910,
+      "base_fee": 30,
+      "priority_fee_p50": 999999970,
+      "gas_used_ratio": 0.417723675
+    },
+    {
+      "block": 12391911,
+      "base_fee": 30,
+      "priority_fee_p50": 999999970,
+      "gas_used_ratio": 0.44529333843611646
+    },
+    {
+      "block": 12391912,
+      "base_fee": 30,
+      "priority_fee_p50": 999999970,
+      "gas_used_ratio": 0.38280459557838875
+    },
+    {
+      "block": 12391913,
+      "base_fee": 30,
+      "priority_fee_p50": 59000,
+      "gas_used_ratio": 0.46349355458454194
+    },
+    {
+      "block": 12391914,
+      "base_fee": 30,
+      "priority_fee_p50": 999999970,
+      "gas_used_ratio": 0.4318122647614257
+    },
+    {
+      "block": 12391915,
+      "base_fee": 30,
+      "priority_fee_p50": 200000,
+      "gas_used_ratio": 0.40575096
+    },
+    {
+      "block": 12391916,
+      "base_fee": 30,
+      "priority_fee_p50": 999999970,
+      "gas_used_ratio": 0.582017291896488
+    },
+    {
+      "block": 12391917,
+      "base_fee": 31,
+      "priority_fee_p50": 49999969,
+      "gas_used_ratio": 0.6131289928289961
+    },
+    {
+      "block": 12391918,
+      "base_fee": 32,
+      "priority_fee_p50": 200000,
+      "gas_used_ratio": 0.33195503270424354
+    },
+    {
+      "block": 12391919,
+      "base_fee": 31,
+      "priority_fee_p50": 999999969,
+      "gas_used_ratio": 0.5870633613864407
+    },
+    {
+      "block": 12391920,
+      "base_fee": 32,
+      "priority_fee_p50": 999999968,
+      "gas_used_ratio": 0.4724925126614762
+    },
+    {
+      "block": 12391921,
+      "base_fee": 32,
+      "priority_fee_p50": 999999968,
+      "gas_used_ratio": 0.4847911590787592
+    },
+    {
+      "block": 12391922,
+      "base_fee": 32,
+      "priority_fee_p50": 200000,
+      "gas_used_ratio": 0.48253563
+    },
+    {
+      "block": 12391923,
+      "base_fee": 32,
+      "priority_fee_p50": 200000,
+      "gas_used_ratio": 0.41742702044394964
+    },
+    {
+      "block": 12391924,
+      "base_fee": 32,
+      "priority_fee_p50": 6,
+      "gas_used_ratio": 0.5859446595771499
+    },
+    {
+      "block": 12391925,
+      "base_fee": 33,
+      "priority_fee_p50": 999999967,
+      "gas_used_ratio": 0.46508519
+    },
+    {
+      "block": 12391926,
+      "base_fee": 33,
+      "priority_fee_p50": 2,
+      "gas_used_ratio": 0.444730595
+    },
+    {
+      "block": 12391927,
+      "base_fee": 33,
+      "priority_fee_p50": 50000000,
+      "gas_used_ratio": 0.4428263592953016
+    },
+    {
+      "block": 12391928,
+      "base_fee": 33,
+      "priority_fee_p50": 350000000,
+      "gas_used_ratio": 0.37767536067996943
+    },
+    {
+      "block": 12391929,
+      "base_fee": 32,
+      "priority_fee_p50": 999999968,
+      "gas_used_ratio": 0.434028375
+    },
+    {
+      "block": 12391930,
+      "base_fee": 32,
+      "priority_fee_p50": 999999968,
+      "gas_used_ratio": 0.3905478
+    },
+    {
+      "block": 12391931,
+      "base_fee": 32,
+      "priority_fee_p50": 10000000,
+      "gas_used_ratio": 0.399027965
+    },
+    {
+      "block": 12391932,
+      "base_fee": 32,
+      "priority_fee_p50": 999999968,
+      "gas_used_ratio": 0.4275772577089019
+    },
+    {
+      "block": 12391933,
+      "base_fee": 32,
+      "priority_fee_p50": 999999968,
+      "gas_used_ratio": 0.3959830502915419
+    },
+    {
+      "block": 12391934,
+      "base_fee": 32,
+      "priority_fee_p50": 6,
+      "gas_used_ratio": 0.5432143447380532
+    },
+    {
+      "block": 12391935,
+      "base_fee": 33,
+      "priority_fee_p50": 999999967,
+      "gas_used_ratio": 0.4368683572342205
+    },
+    {
+      "block": 12391936,
+      "base_fee": 33,
+      "priority_fee_p50": 999999967,
+      "gas_used_ratio": 0.415651225
+    },
+    {
+      "block": 12391937,
+      "base_fee": 33,
+      "priority_fee_p50": 999999967,
+      "gas_used_ratio": 0.273333575
+    },
+    {
+      "block": 12391938,
+      "base_fee": 32,
+      "priority_fee_p50": 999999968,
+      "gas_used_ratio": 0.48047877
+    },
+    {
+      "block": 12391939,
+      "base_fee": 32,
+      "priority_fee_p50": 999999968,
+      "gas_used_ratio": 0.3971911
+    },
+    {
+      "block": 12391940,
+      "base_fee": 32,
+      "priority_fee_p50": 10000000,
+      "gas_used_ratio": 0.44223441122545426
+    },
+    {
+      "block": 12391941,
+      "base_fee": 32,
+      "priority_fee_p50": 10000000,
+      "gas_used_ratio": 0.4203895956510983
+    },
+    {
+      "block": 12391942,
+      "base_fee": 32,
+      "priority_fee_p50": 999999968,
+      "gas_used_ratio": 0.4389037256186593
+    },
+    {
+      "block": 12391943,
+      "base_fee": 32,
+      "priority_fee_p50": 150000000,
+      "gas_used_ratio": 0.3716875924543683
+    },
+    {
+      "block": 12391944,
+      "base_fee": 31,
+      "priority_fee_p50": 999999969,
+      "gas_used_ratio": 0.3735269935537006
+    },
+    {
+      "block": 12391945,
+      "base_fee": 31,
+      "priority_fee_p50": 1000000,
+      "gas_used_ratio": 0.4992702930849563
+    },
+    {
+      "block": 12391946,
+      "base_fee": 31,
+      "priority_fee_p50": 999999969,
+      "gas_used_ratio": 0.4084831065164703
+    },
+    {
+      "block": 12391947,
+      "base_fee": 31,
+      "priority_fee_p50": 999999969,
+      "gas_used_ratio": 0.4767367274050254
+    },
+    {
+      "block": 12391948,
+      "base_fee": 31,
+      "priority_fee_p50": 999999969,
+      "gas_used_ratio": 0.2636194941691902
+    },
+    {
+      "block": 12391949,
+      "base_fee": 30,
+      "priority_fee_p50": 999999970,
+      "gas_used_ratio": 0.47815151022794544
+    },
+    {
+      "block": 12391950,
+      "base_fee": 30,
+      "priority_fee_p50": 162295333,
+      "gas_used_ratio": 0.45580189523682435
+    },
+    {
+      "block": 12391951,
+      "base_fee": 30,
+      "priority_fee_p50": 350000000,
+      "gas_used_ratio": 0.4755669867921234
+    },
+    {
+      "block": 12391952,
+      "base_fee": 30,
+      "priority_fee_p50": 999999970,
+      "gas_used_ratio": 0.37774915743121323
+    },
+    {
+      "block": 12391953,
+      "base_fee": 30,
+      "priority_fee_p50": 999999970,
+      "gas_used_ratio": 0.45488484812317065
+    },
+    {
+      "block": 12391954,
+      "base_fee": 30,
+      "priority_fee_p50": 999999970,
+      "gas_used_ratio": 0.4178672304182919
+    },
+    {
+      "block": 12391955,
+      "base_fee": 30,
+      "priority_fee_p50": 500000000,
+      "gas_used_ratio": 0.4277120487768248
+    },
+    {
+      "block": 12391956,
+      "base_fee": 30,
+      "priority_fee_p50": 999999970,
+      "gas_used_ratio": 0.3844941245049847
+    },
+    {
+      "block": 12391957,
+      "base_fee": 30,
+      "priority_fee_p50": 999999970,
+      "gas_used_ratio": 0.44397728432509953
+    },
+    {
+      "block": 12391958,
+      "base_fee": 30,
+      "priority_fee_p50": 999999970,
+      "gas_used_ratio": 0.379421155
+    },
+    {
+      "block": 12391959,
+      "base_fee": 30,
+      "priority_fee_p50": 999999970,
+      "gas_used_ratio": 0.5847270481224792
+    },
+    {
+      "block": 12391960,
+      "base_fee": 31,
+      "priority_fee_p50": 999999969,
+      "gas_used_ratio": 0.43302851354223043
+    },
+    {
+      "block": 12391961,
+      "base_fee": 31,
+      "priority_fee_p50": 50000000,
+      "gas_used_ratio": 0.394015375
+    },
+    {
+      "block": 12391962,
+      "base_fee": 31,
+      "priority_fee_p50": 999999969,
+      "gas_used_ratio": 0.376323135
+    },
+    {
+      "block": 12391963,
+      "base_fee": 31,
+      "priority_fee_p50": 50000000,
+      "gas_used_ratio": 0.62938913
+    },
+    {
+      "block": 12391964,
+      "base_fee": 32,
+      "priority_fee_p50": 10000000,
+      "gas_used_ratio": 0.383246
+    },
+    {
+      "block": 12391965,
+      "base_fee": 32,
+      "priority_fee_p50": 50000000,
+      "gas_used_ratio": 0.66947086
+    },
+    {
+      "block": 12391966,
+      "base_fee": 33,
+      "priority_fee_p50": 150000000,
+      "gas_used_ratio": 0.39972643
+    },
+    {
+      "block": 12391967,
+      "base_fee": 33,
+      "priority_fee_p50": 999999967,
+      "gas_used_ratio": 0.285813855
+    },
+    {
+      "block": 12391968,
+      "base_fee": 32,
+      "priority_fee_p50": 200000,
+      "gas_used_ratio": 0.494035825
+    },
+    {
+      "block": 12391969,
+      "base_fee": 32,
+      "priority_fee_p50": 999999968,
+      "gas_used_ratio": 0.5517905688389525
+    },
+    {
+      "block": 12391970,
+      "base_fee": 33,
+      "priority_fee_p50": 999999967,
+      "gas_used_ratio": 0.28812604016036836
+    },
+    {
+      "block": 12391971,
+      "base_fee": 32,
+      "priority_fee_p50": 999999968,
+      "gas_used_ratio": 0.4806426
+    },
+    {
+      "block": 12391972,
+      "base_fee": 32,
+      "priority_fee_p50": 999999968,
+      "gas_used_ratio": 0.39069614
+    },
+    {
+      "block": 12391973,
+      "base_fee": 32,
+      "priority_fee_p50": 999999968,
+      "gas_used_ratio": 0.43371046
+    },
+    {
+      "block": 12391974,
+      "base_fee": 32,
+      "priority_fee_p50": 999999968,
+      "gas_used_ratio": 0.264075085
+    },
+    {
+      "block": 12391975,
+      "base_fee": 31,
+      "priority_fee_p50": 999999969,
+      "gas_used_ratio": 0.5178957336681923
+    },
+    {
+      "block": 12391976,
+      "base_fee": 32,
+      "priority_fee_p50": 150000000,
+      "gas_used_ratio": 0.6322436337926702
+    },
+    {
+      "block": 12391977,
+      "base_fee": 33,
+      "priority_fee_p50": 999999967,
+      "gas_used_ratio": 0.199906715
+    },
+    {
+      "block": 12391978,
+      "base_fee": 31,
+      "priority_fee_p50": 999999969,
+      "gas_used_ratio": 0.437891835
+    },
+    {
+      "block": 12391979,
+      "base_fee": 31,
+      "priority_fee_p50": 999999969,
+      "gas_used_ratio": 0.421017715
+    },
+    {
+      "block": 12391980,
+      "base_fee": 31,
+      "priority_fee_p50": 999999969,
+      "gas_used_ratio": 0.4276959736415395
+    },
+    {
+      "block": 12391981,
+      "base_fee": 31,
+      "priority_fee_p50": 999999969,
+      "gas_used_ratio": 0.4290354497288545
+    },
+    {
+      "block": 12391982,
+      "base_fee": 31,
+      "priority_fee_p50": 999999969,
+      "gas_used_ratio": 0.39346365
+    },
+    {
+      "block": 12391983,
+      "base_fee": 31,
+      "priority_fee_p50": 999999969,
+      "gas_used_ratio": 0.579843245
+    },
+    {
+      "block": 12391984,
+      "base_fee": 32,
+      "priority_fee_p50": 999999968,
+      "gas_used_ratio": 0.37223413
+    },
+    {
+      "block": 12391985,
+      "base_fee": 31,
+      "priority_fee_p50": 999999969,
+      "gas_used_ratio": 0.267411275
+    },
+    {
+      "block": 12391986,
+      "base_fee": 30,
+      "priority_fee_p50": 200000,
+      "gas_used_ratio": 0.44616848306297757
+    },
+    {
+      "block": 12391987,
+      "base_fee": 30,
+      "priority_fee_p50": 100000000,
+      "gas_used_ratio": 0.3820728748795955
+    },
+    {
+      "block": 12391988,
+      "base_fee": 30,
+      "priority_fee_p50": 999999970,
+      "gas_used_ratio": 0.64921196
+    },
+    {
+      "block": 12391989,
+      "base_fee": 31,
+      "priority_fee_p50": 130000000,
+      "gas_used_ratio": 0.361825855
+    },
+    {
+      "block": 12391990,
+      "base_fee": 30,
+      "priority_fee_p50": 10000000,
+      "gas_used_ratio": 0.36691873
+    },
+    {
+      "block": 12391991,
+      "base_fee": 30,
+      "priority_fee_p50": 350000000,
+      "gas_used_ratio": 0.514190665
+    },
+    {
+      "block": 12391992,
+      "base_fee": 31,
+      "priority_fee_p50": 10000000,
+      "gas_used_ratio": 0.41197424
+    },
+    {
+      "block": 12391993,
+      "base_fee": 31,
+      "priority_fee_p50": 999999969,
+      "gas_used_ratio": 0.4066927128021505
+    },
+    {
+      "block": 12391994,
+      "base_fee": 31,
+      "priority_fee_p50": 1000000,
+      "gas_used_ratio": 0.44108190623322047
+    },
+    {
+      "block": 12391995,
+      "base_fee": 31,
+      "priority_fee_p50": 200000,
+      "gas_used_ratio": 0.415709765
+    },
+    {
+      "block": 12391996,
+      "base_fee": 31,
+      "priority_fee_p50": 100000000,
+      "gas_used_ratio": 0.385221935
+    },
+    {
+      "block": 12391997,
+      "base_fee": 31,
+      "priority_fee_p50": 999999969,
+      "gas_used_ratio": 0.451224995
+    },
+    {
+      "block": 12391998,
+      "base_fee": 31,
+      "priority_fee_p50": 200000,
+      "gas_used_ratio": 0.47292843
+    },
+    {
+      "block": 12391999,
+      "base_fee": 31,
+      "priority_fee_p50": 999999969,
+      "gas_used_ratio": 0.394906275
+    },
+    {
+      "block": 12392000,
+      "base_fee": 31,
+      "priority_fee_p50": 999999969,
+      "gas_used_ratio": 0.278742895
+    },
+    {
+      "block": 12392001,
+      "base_fee": 30,
+      "priority_fee_p50": 1000036,
+      "gas_used_ratio": 0.45331254463202314
+    },
+    {
+      "block": 12392002,
+      "base_fee": 30,
+      "priority_fee_p50": 10000000,
+      "gas_used_ratio": 0.4024998843873896
+    },
+    {
+      "block": 12392003,
+      "base_fee": 30,
+      "priority_fee_p50": 10000000,
+      "gas_used_ratio": 0.367605725
+    },
+    {
+      "block": 12392004,
+      "base_fee": 30,
+      "priority_fee_p50": 999999970,
+      "gas_used_ratio": 0.599068375
+    },
+    {
+      "block": 12392005,
+      "base_fee": 31,
+      "priority_fee_p50": 999999969,
+      "gas_used_ratio": 0.368295505
+    },
+    {
+      "block": 12392006,
+      "base_fee": 30,
+      "priority_fee_p50": 999999970,
+      "gas_used_ratio": 0.30302056
+    },
+    {
+      "block": 12392007,
+      "base_fee": 29,
+      "priority_fee_p50": 200000,
+      "gas_used_ratio": 0.48847531
+    },
+    {
+      "block": 12392008,
+      "base_fee": 29,
+      "priority_fee_p50": 999999971,
+      "gas_used_ratio": 0.266421665
+    },
+    {
+      "block": 12392009,
+      "base_fee": 28,
+      "priority_fee_p50": 999999972,
+      "gas_used_ratio": 0.500039525
+    },
+    {
+      "block": 12392010,
+      "base_fee": 29,
+      "priority_fee_p50": 999999971,
+      "gas_used_ratio": 0.287483905
+    },
+    {
+      "block": 12392011,
+      "base_fee": 28,
+      "priority_fee_p50": 50000000,
+      "gas_used_ratio": 0.49689596123542423
+    },
+    {
+      "block": 12392012,
+      "base_fee": 28,
+      "priority_fee_p50": 999999972,
+      "gas_used_ratio": 0.4256144603969362
+    },
+    {
+      "block": 12392013,
+      "base_fee": 28,
+      "priority_fee_p50": 200000,
+      "gas_used_ratio": 0.42540729275570516
+    },
+    {
+      "block": 12392014,
+      "base_fee": 28,
+      "priority_fee_p50": 10000000,
+      "gas_used_ratio": 0.6050525962510008
+    },
+    {
+      "block": 12392015,
+      "base_fee": 29,
+      "priority_fee_p50": 10000000,
+      "gas_used_ratio": 0.3803221681270147
+    },
+    {
+      "block": 12392016,
+      "base_fee": 29,
+      "priority_fee_p50": 999999971,
+      "gas_used_ratio": 0.28056931102538296
+    },
+    {
+      "block": 12392017,
+      "base_fee": 28,
+      "priority_fee_p50": 130000000,
+      "gas_used_ratio": 0.521525285
+    },
+    {
+      "block": 12392018,
+      "base_fee": 29,
+      "priority_fee_p50": 999999971,
+      "gas_used_ratio": 0.5827561534354181
+    },
+    {
+      "block": 12392019,
+      "base_fee": 30,
+      "priority_fee_p50": 10000000,
+      "gas_used_ratio": 0.3397563594673233
+    },
+    {
+      "block": 12392020,
+      "base_fee": 29,
+      "priority_fee_p50": 999999971,
+      "gas_used_ratio": 0.39891524
+    },
+    {
+      "block": 12392021,
+      "base_fee": 29,
+      "priority_fee_p50": 999999971,
+      "gas_used_ratio": 0.419714495
+    },
+    {
+      "block": 12392022,
+      "base_fee": 29,
+      "priority_fee_p50": 999999971,
+      "gas_used_ratio": 0.40037572
+    },
+    {
+      "block": 12392023,
+      "base_fee": 29,
+      "priority_fee_p50": 200000,
+      "gas_used_ratio": 0.421671895
+    },
+    {
+      "block": 12392024,
+      "base_fee": 29,
+      "priority_fee_p50": 999999971,
+      "gas_used_ratio": 0.587087628358912
+    },
+    {
+      "block": 12392025,
+      "base_fee": 30,
+      "priority_fee_p50": 100000000,
+      "gas_used_ratio": 0.3127828937076635
+    },
+    {
+      "block": 12392026,
+      "base_fee": 29,
+      "priority_fee_p50": 999999971,
+      "gas_used_ratio": 0.36054819
+    },
+    {
+      "block": 12392027,
+      "base_fee": 28,
+      "priority_fee_p50": 999999972,
+      "gas_used_ratio": 0.414595385
+    },
+    {
+      "block": 12392028,
+      "base_fee": 28,
+      "priority_fee_p50": 999999972,
+      "gas_used_ratio": 0.389508095
+    },
+    {
+      "block": 12392029,
+      "base_fee": 28,
+      "priority_fee_p50": 999999972,
+      "gas_used_ratio": 0.3855738841043916
+    },
+    {
+      "block": 12392030,
+      "base_fee": 28,
+      "priority_fee_p50": 50000000,
+      "gas_used_ratio": 0.4386436889047229
+    },
+    {
+      "block": 12392031,
+      "base_fee": 28,
+      "priority_fee_p50": 250000000,
+      "gas_used_ratio": 0.38281377
+    },
+    {
+      "block": 12392032,
+      "base_fee": 28,
+      "priority_fee_p50": 999999972,
+      "gas_used_ratio": 0.4939190841512233
+    },
+    {
+      "block": 12392033,
+      "base_fee": 28,
+      "priority_fee_p50": 130000000,
+      "gas_used_ratio": 0.2778447603417461
+    },
+    {
+      "block": 12392034,
+      "base_fee": 27,
+      "priority_fee_p50": 999999973,
+      "gas_used_ratio": 0.37961691432992667
+    },
+    {
+      "block": 12392035,
+      "base_fee": 27,
+      "priority_fee_p50": 999999973,
+      "gas_used_ratio": 0.43552446719211757
+    },
+    {
+      "block": 12392036,
+      "base_fee": 27,
+      "priority_fee_p50": 999999973,
+      "gas_used_ratio": 0.41534854193434106
+    },
+    {
+      "block": 12392037,
+      "base_fee": 27,
+      "priority_fee_p50": 999999973,
+      "gas_used_ratio": 0.4202399540846787
+    },
+    {
+      "block": 12392038,
+      "base_fee": 27,
+      "priority_fee_p50": 10000000,
+      "gas_used_ratio": 0.43799351880850207
+    },
+    {
+      "block": 12392039,
+      "base_fee": 27,
+      "priority_fee_p50": 999999973,
+      "gas_used_ratio": 0.3958737621637678
+    },
+    {
+      "block": 12392040,
+      "base_fee": 27,
+      "priority_fee_p50": 150000000,
+      "gas_used_ratio": 0.39350737585853357
+    },
+    {
+      "block": 12392041,
+      "base_fee": 27,
+      "priority_fee_p50": 500000000,
+      "gas_used_ratio": 0.3954965445410347
+    },
+    {
+      "block": 12392042,
+      "base_fee": 27,
+      "priority_fee_p50": 10000000,
+      "gas_used_ratio": 0.49684422
+    },
+    {
+      "block": 12392043,
+      "base_fee": 27,
+      "priority_fee_p50": 999999973,
+      "gas_used_ratio": 0.5681617562038296
+    },
+    {
+      "block": 12392044,
+      "base_fee": 28,
+      "priority_fee_p50": 999999972,
+      "gas_used_ratio": 0.3478806522260229
+    },
+    {
+      "block": 12392045,
+      "base_fee": 27,
+      "priority_fee_p50": 999999973,
+      "gas_used_ratio": 0.39586671
+    },
+    {
+      "block": 12392046,
+      "base_fee": 27,
+      "priority_fee_p50": 999999973,
+      "gas_used_ratio": 0.401233225
+    },
+    {
+      "block": 12392047,
+      "base_fee": 27,
+      "priority_fee_p50": 999999973,
+      "gas_used_ratio": 0.32465176029977955
+    },
+    {
+      "block": 12392048,
+      "base_fee": 26,
+      "priority_fee_p50": 999999974,
+      "gas_used_ratio": 0.4155715418708225
+    },
+    {
+      "block": 12392049,
+      "base_fee": 26,
+      "priority_fee_p50": 999999974,
+      "gas_used_ratio": 0.45012680845653436
+    },
+    {
+      "block": 12392050,
+      "base_fee": 26,
+      "priority_fee_p50": 999999974,
+      "gas_used_ratio": 0.3748245059148063
+    },
+    {
+      "block": 12392051,
+      "base_fee": 26,
+      "priority_fee_p50": 200000,
+      "gas_used_ratio": 0.476801835
+    },
+    {
+      "block": 12392052,
+      "base_fee": 26,
+      "priority_fee_p50": 999999974,
+      "gas_used_ratio": 0.373361625
+    },
+    {
+      "block": 12392053,
+      "base_fee": 26,
+      "priority_fee_p50": 999999974,
+      "gas_used_ratio": 0.6074959782350253
+    },
+    {
+      "block": 12392054,
+      "base_fee": 27,
+      "priority_fee_p50": 200000,
+      "gas_used_ratio": 0.3248528452344672
+    },
+    {
+      "block": 12392055,
+      "base_fee": 26,
+      "priority_fee_p50": 999999974,
+      "gas_used_ratio": 0.438851485
+    },
+    {
+      "block": 12392056,
+      "base_fee": 26,
+      "priority_fee_p50": 999999974,
+      "gas_used_ratio": 0.46338149
+    },
+    {
+      "block": 12392057,
+      "base_fee": 26,
+      "priority_fee_p50": 999999974,
+      "gas_used_ratio": 0.37953251
+    },
+    {
+      "block": 12392058,
+      "base_fee": 26,
+      "priority_fee_p50": 999999974,
+      "gas_used_ratio": 0.421201245
+    },
+    {
+      "block": 12392059,
+      "base_fee": 26,
+      "priority_fee_p50": 10000000,
+      "gas_used_ratio": 0.45814873243540344
+    },
+    {
+      "block": 12392060,
+      "base_fee": 26,
+      "priority_fee_p50": 999999974,
+      "gas_used_ratio": 0.41347646987002873
+    },
+    {
+      "block": 12392061,
+      "base_fee": 26,
+      "priority_fee_p50": 10000000,
+      "gas_used_ratio": 0.489215705
+    },
+    {
+      "block": 12392062,
+      "base_fee": 26,
+      "priority_fee_p50": 999999974,
+      "gas_used_ratio": 0.406234165
+    },
+    {
+      "block": 12392063,
+      "base_fee": 26,
+      "priority_fee_p50": 999999974,
+      "gas_used_ratio": 0.4115816
+    },
+    {
+      "block": 12392064,
+      "base_fee": 26,
+      "priority_fee_p50": 999999974,
+      "gas_used_ratio": 0.385972705
+    },
+    {
+      "block": 12392065,
+      "base_fee": 26,
+      "priority_fee_p50": 999999974,
+      "gas_used_ratio": 0.3948312544356754
+    },
+    {
+      "block": 12392066,
+      "base_fee": 26,
+      "priority_fee_p50": 999999974,
+      "gas_used_ratio": 0.42059715667028463
+    },
+    {
+      "block": 12392067,
+      "base_fee": 26,
+      "priority_fee_p50": 999999974,
+      "gas_used_ratio": 0.400368735
+    },
+    {
+      "block": 12392068,
+      "base_fee": 26,
+      "priority_fee_p50": 350000000,
+      "gas_used_ratio": 0.43264801
+    },
+    {
+      "block": 12392069,
+      "base_fee": 26,
+      "priority_fee_p50": 999999974,
+      "gas_used_ratio": 0.622124565
+    },
+    {
+      "block": 12392070,
+      "base_fee": 27,
+      "priority_fee_p50": 999999973,
+      "gas_used_ratio": 0.580018195
+    },
+    {
+      "block": 12392071,
+      "base_fee": 28,
+      "priority_fee_p50": 999999972,
+      "gas_used_ratio": 0.178997205
+    },
+    {
+      "block": 12392072,
+      "base_fee": 26,
+      "priority_fee_p50": 999999974,
+      "gas_used_ratio": 0.480843575
+    },
+    {
+      "block": 12392073,
+      "base_fee": 26,
+      "priority_fee_p50": 200000,
+      "gas_used_ratio": 0.39413615
+    },
+    {
+      "block": 12392074,
+      "base_fee": 26,
+      "priority_fee_p50": 999999974,
+      "gas_used_ratio": 0.39867643
+    },
+    {
+      "block": 12392075,
+      "base_fee": 26,
+      "priority_fee_p50": 999999974,
+      "gas_used_ratio": 0.41585384
+    },
+    {
+      "block": 12392076,
+      "base_fee": 26,
+      "priority_fee_p50": 130000000,
+      "gas_used_ratio": 0.69547086
+    },
+    {
+      "block": 12392077,
+      "base_fee": 27,
+      "priority_fee_p50": 10000000,
+      "gas_used_ratio": 0.329329885
+    },
+    {
+      "block": 12392078,
+      "base_fee": 26,
+      "priority_fee_p50": 999999974,
+      "gas_used_ratio": 0.633752755
+    },
+    {
+      "block": 12392079,
+      "base_fee": 27,
+      "priority_fee_p50": 10000000,
+      "gas_used_ratio": 0.283825905
+    },
+    {
+      "block": 12392080,
+      "base_fee": 26,
+      "priority_fee_p50": 999999974,
+      "gas_used_ratio": 0.432154105
+    },
+    {
+      "block": 12392081,
+      "base_fee": 26,
+      "priority_fee_p50": 999999974,
+      "gas_used_ratio": 0.445156525
+    },
+    {
+      "block": 12392082,
+      "base_fee": 26,
+      "priority_fee_p50": 200000,
+      "gas_used_ratio": 0.542976505
+    },
+    {
+      "block": 12392083,
+      "base_fee": 27,
+      "priority_fee_p50": 200000,
+      "gas_used_ratio": 0.32645974089226704
+    },
+    {
+      "block": 12392084,
+      "base_fee": 26,
+      "priority_fee_p50": 999999974,
+      "gas_used_ratio": 0.5928873212073917
+    },
+    {
+      "block": 12392085,
+      "base_fee": 27,
+      "priority_fee_p50": 200000,
+      "gas_used_ratio": 0.40543594
+    },
+    {
+      "block": 12392086,
+      "base_fee": 27,
+      "priority_fee_p50": 999999973,
+      "gas_used_ratio": 0.614933875
+    },
+    {
+      "block": 12392087,
+      "base_fee": 28,
+      "priority_fee_p50": 49999972,
+      "gas_used_ratio": 0.33683846
+    },
+    {
+      "block": 12392088,
+      "base_fee": 27,
+      "priority_fee_p50": 999999973,
+      "gas_used_ratio": 0.34767288
+    },
+    {
+      "block": 12392089,
+      "base_fee": 26,
+      "priority_fee_p50": 200000,
+      "gas_used_ratio": 0.474870135
+    },
+    {
+      "block": 12392090,
+      "base_fee": 26,
+      "priority_fee_p50": 999999974,
+      "gas_used_ratio": 0.37859185
+    },
+    {
+      "block": 12392091,
+      "base_fee": 26,
+      "priority_fee_p50": 999999974,
+      "gas_used_ratio": 0.56085332
+    },
+    {
+      "block": 12392092,
+      "base_fee": 27,
+      "priority_fee_p50": 200000,
+      "gas_used_ratio": 0.429184515
+    },
+    {
+      "block": 12392093,
+      "base_fee": 27,
+      "priority_fee_p50": 999999973,
+      "gas_used_ratio": 0.409194665
+    },
+    {
+      "block": 12392094,
+      "base_fee": 27,
+      "priority_fee_p50": 999999973,
+      "gas_used_ratio": 0.387634985
+    },
+    {
+      "block": 12392095,
+      "base_fee": 27,
+      "priority_fee_p50": 2000000,
+      "gas_used_ratio": 0.4417460342985244
+    },
+    {
+      "block": 12392096,
+      "base_fee": 27,
+      "priority_fee_p50": 999999973,
+      "gas_used_ratio": 0.6262514480701329
+    },
+    {
+      "block": 12392097,
+      "base_fee": 28,
+      "priority_fee_p50": 999999972,
+      "gas_used_ratio": 0.37428622
+    },
+    {
+      "block": 12392098,
+      "base_fee": 28,
+      "priority_fee_p50": 200000,
+      "gas_used_ratio": 0.46389424
+    },
+    {
+      "block": 12392099,
+      "base_fee": 28,
+      "priority_fee_p50": 5,
+      "gas_used_ratio": 0.6322572
+    },
+    {
+      "block": 12392100,
+      "base_fee": 29,
+      "priority_fee_p50": 200000,
+      "gas_used_ratio": 0.64565083
+    },
+    {
+      "block": 12392101,
+      "base_fee": 30,
+      "priority_fee_p50": 1000000,
+      "gas_used_ratio": 0.3364311685397934
+    },
+    {
+      "block": 12392102,
+      "base_fee": 29,
+      "priority_fee_p50": 10000000,
+      "gas_used_ratio": 0.4165835878373264
+    },
+    {
+      "block": 12392103,
+      "base_fee": 29,
+      "priority_fee_p50": 75002,
+      "gas_used_ratio": 0.67039245
+    },
+    {
+      "block": 12392104,
+      "base_fee": 30,
+      "priority_fee_p50": 200000,
+      "gas_used_ratio": 0.39454152
+    },
+    {
+      "block": 12392105,
+      "base_fee": 30,
+      "priority_fee_p50": 6,
+      "gas_used_ratio": 0.457217565
+    },
+    {
+      "block": 12392106,
+      "base_fee": 30,
+      "priority_fee_p50": 6,
+      "gas_used_ratio": 0.85844475
+    },
+    {
+      "block": 12392107,
+      "base_fee": 32,
+      "priority_fee_p50": 5,
+      "gas_used_ratio": 0.411815355
+    },
+    {
+      "block": 12392108,
+      "base_fee": 32,
+      "priority_fee_p50": 6,
+      "gas_used_ratio": 0.7602876
+    },
+    {
+      "block": 12392109,
+      "base_fee": 34,
+      "priority_fee_p50": 10000000,
+      "gas_used_ratio": 0.4962240400674481
+    },
+    {
+      "block": 12392110,
+      "base_fee": 34,
+      "priority_fee_p50": 6,
+      "gas_used_ratio": 0.426995417780624
+    },
+    {
+      "block": 12392111,
+      "base_fee": 34,
+      "priority_fee_p50": 6,
+      "gas_used_ratio": 0.62882235
+    },
+    {
+      "block": 12392112,
+      "base_fee": 35,
+      "priority_fee_p50": 7,
+      "gas_used_ratio": 0.46463445610127796
+    },
+    {
+      "block": 12392113,
+      "base_fee": 35,
+      "priority_fee_p50": 7,
+      "gas_used_ratio": 0.5260080993411693
+    },
+    {
+      "block": 12392114,
+      "base_fee": 36,
+      "priority_fee_p50": 2000000,
+      "gas_used_ratio": 0.41668515181932914
+    },
+    {
+      "block": 12392115,
+      "base_fee": 36,
+      "priority_fee_p50": 7,
+      "gas_used_ratio": 0.4336257760571034
+    },
+    {
+      "block": 12392116,
+      "base_fee": 36,
+      "priority_fee_p50": 7,
+      "gas_used_ratio": 0.4811085
+    },
+    {
+      "block": 12392117,
+      "base_fee": 36,
+      "priority_fee_p50": 200000,
+      "gas_used_ratio": 0.427899025
+    },
+    {
+      "block": 12392118,
+      "base_fee": 36,
+      "priority_fee_p50": 200000,
+      "gas_used_ratio": 0.419334765
+    },
+    {
+      "block": 12392119,
+      "base_fee": 36,
+      "priority_fee_p50": 7,
+      "gas_used_ratio": 0.5177144266118799
+    },
+    {
+      "block": 12392120,
+      "base_fee": 37,
+      "priority_fee_p50": 10000000,
+      "gas_used_ratio": 0.4081969848281205
+    },
+    {
+      "block": 12392121,
+      "base_fee": 37,
+      "priority_fee_p50": 7,
+      "gas_used_ratio": 0.664593146446583
+    },
+    {
+      "block": 12392122,
+      "base_fee": 38,
+      "priority_fee_p50": 50000000,
+      "gas_used_ratio": 0.37225017599783616
+    },
+    {
+      "block": 12392123,
+      "base_fee": 37,
+      "priority_fee_p50": 999999963,
+      "gas_used_ratio": 0.446568695
+    },
+    {
+      "block": 12392124,
+      "base_fee": 37,
+      "priority_fee_p50": 10000000,
+      "gas_used_ratio": 0.41582659
+    },
+    {
+      "block": 12392125,
+      "base_fee": 37,
+      "priority_fee_p50": 2000000,
+      "gas_used_ratio": 0.3893902760209997
+    },
+    {
+      "block": 12392126,
+      "base_fee": 36,
+      "priority_fee_p50": 8,
+      "gas_used_ratio": 0.598123471207915
+    },
+    {
+      "block": 12392127,
+      "base_fee": 37,
+      "priority_fee_p50": 999999963,
+      "gas_used_ratio": 0.4033588423019386
+    },
+    {
+      "block": 12392128,
+      "base_fee": 37,
+      "priority_fee_p50": 7,
+      "gas_used_ratio": 0.5543430087951468
+    },
+    {
+      "block": 12392129,
+      "base_fee": 38,
+      "priority_fee_p50": 999999962,
+      "gas_used_ratio": 0.39311865
+    },
+    {
+      "block": 12392130,
+      "base_fee": 37,
+      "priority_fee_p50": 999999963,
+      "gas_used_ratio": 0.391953905
+    },
+    {
+      "block": 12392131,
+      "base_fee": 37,
+      "priority_fee_p50": 999999963,
+      "gas_used_ratio": 0.5646251124767147
+    },
+    {
+      "block": 12392132,
+      "base_fee": 38,
+      "priority_fee_p50": 7,
+      "gas_used_ratio": 0.4733136020144899
+    },
+    {
+      "block": 12392133,
+      "base_fee": 38,
+      "priority_fee_p50": 200000,
+      "gas_used_ratio": 0.42108565
+    },
+    {
+      "block": 12392134,
+      "base_fee": 38,
+      "priority_fee_p50": 999999962,
+      "gas_used_ratio": 0.39801447
+    },
+    {
+      "block": 12392135,
+      "base_fee": 38,
+      "priority_fee_p50": 200000,
+      "gas_used_ratio": 0.417087805
+    },
+    {
+      "block": 12392136,
+      "base_fee": 38,
+      "priority_fee_p50": 999999962,
+      "gas_used_ratio": 0.4063608136844076
+    },
+    {
+      "block": 12392137,
+      "base_fee": 38,
+      "priority_fee_p50": 999999962,
+      "gas_used_ratio": 0.4167238679712939
+    },
+    {
+      "block": 12392138,
+      "base_fee": 38,
+      "priority_fee_p50": 50000000,
+      "gas_used_ratio": 0.42447620973978273
+    },
+    {
+      "block": 12392139,
+      "base_fee": 38,
+      "priority_fee_p50": 50000000,
+      "gas_used_ratio": 0.35658173107110636
+    },
+    {
+      "block": 12392140,
+      "base_fee": 37,
+      "priority_fee_p50": 100000000,
+      "gas_used_ratio": 0.4561533
+    },
+    {
+      "block": 12392141,
+      "base_fee": 37,
+      "priority_fee_p50": 200000,
+      "gas_used_ratio": 0.424890855
+    },
+    {
+      "block": 12392142,
+      "base_fee": 37,
+      "priority_fee_p50": 350000000,
+      "gas_used_ratio": 0.428472135
+    },
+    {
+      "block": 12392143,
+      "base_fee": 37,
+      "priority_fee_p50": 999999963,
+      "gas_used_ratio": 0.36699464
+    },
+    {
+      "block": 12392144,
+      "base_fee": 36,
+      "priority_fee_p50": 50000000,
+      "gas_used_ratio": 0.470390945
+    },
+    {
+      "block": 12392145,
+      "base_fee": 36,
+      "priority_fee_p50": 1000000,
+      "gas_used_ratio": 0.381203986659192
+    },
+    {
+      "block": 12392146,
+      "base_fee": 35,
+      "priority_fee_p50": 999999965,
+      "gas_used_ratio": 0.2920154388747441
+    },
+    {
+      "block": 12392147,
+      "base_fee": 34,
+      "priority_fee_p50": 999999966,
+      "gas_used_ratio": 0.53220181
+    },
+    {
+      "block": 12392148,
+      "base_fee": 35,
+      "priority_fee_p50": 200000,
+      "gas_used_ratio": 0.40478061052911524
+    },
+    {
+      "block": 12392149,
+      "base_fee": 35,
+      "priority_fee_p50": 999999965,
+      "gas_used_ratio": 0.2803071426933213
+    },
+    {
+      "block": 12392150,
+      "base_fee": 34,
+      "priority_fee_p50": 50000000,
+      "gas_used_ratio": 0.45258863
+    },
+    {
+      "block": 12392151,
+      "base_fee": 34,
+      "priority_fee_p50": 10000000,
+      "gas_used_ratio": 0.39322144
+    },
+    {
+      "block": 12392152,
+      "base_fee": 34,
+      "priority_fee_p50": 250000000,
+      "gas_used_ratio": 0.4262236158031306
+    },
+    {
+      "block": 12392153,
+      "base_fee": 34,
+      "priority_fee_p50": 999999966,
+      "gas_used_ratio": 0.421742772764348
+    },
+    {
+      "block": 12392154,
+      "base_fee": 34,
+      "priority_fee_p50": 10000000,
+      "gas_used_ratio": 0.477443185
+    },
+    {
+      "block": 12392155,
+      "base_fee": 34,
+      "priority_fee_p50": 999999966,
+      "gas_used_ratio": 0.41589889
+    },
+    {
+      "block": 12392156,
+      "base_fee": 34,
+      "priority_fee_p50": 999999966,
+      "gas_used_ratio": 0.3840128196390826
+    },
+    {
+      "block": 12392157,
+      "base_fee": 34,
+      "priority_fee_p50": 999999966,
+      "gas_used_ratio": 0.39776627141557525
+    },
+    {
+      "block": 12392158,
+      "base_fee": 34,
+      "priority_fee_p50": 999999966,
+      "gas_used_ratio": 0.43488925103437365
+    },
+    {
+      "block": 12392159,
+      "base_fee": 34,
+      "priority_fee_p50": 10000000,
+      "gas_used_ratio": 0.40495292260266447
+    },
+    {
+      "block": 12392160,
+      "base_fee": 34,
+      "priority_fee_p50": 50000000,
+      "gas_used_ratio": 0.44905540645680797
+    },
+    {
+      "block": 12392161,
+      "base_fee": 34,
+      "priority_fee_p50": 999999966,
+      "gas_used_ratio": 0.4350428199852455
+    },
+    {
+      "block": 12392162,
+      "base_fee": 34,
+      "priority_fee_p50": 999999966,
+      "gas_used_ratio": 0.3837524847395817
+    },
+    {
+      "block": 12392163,
+      "base_fee": 34,
+      "priority_fee_p50": 10000000,
+      "gas_used_ratio": 0.6425755548483618
+    },
+    {
+      "block": 12392164,
+      "base_fee": 35,
+      "priority_fee_p50": 10000000,
+      "gas_used_ratio": 0.3058591934446671
+    },
+    {
+      "block": 12392165,
+      "base_fee": 34,
+      "priority_fee_p50": 200000,
+      "gas_used_ratio": 0.44101802081307967
+    },
+    {
+      "block": 12392166,
+      "base_fee": 34,
+      "priority_fee_p50": 999999966,
+      "gas_used_ratio": 0.31673895727355167
+    },
+    {
+      "block": 12392167,
+      "base_fee": 33,
+      "priority_fee_p50": 100000000,
+      "gas_used_ratio": 0.4831676761349459
+    },
+    {
+      "block": 12392168,
+      "base_fee": 33,
+      "priority_fee_p50": 999999967,
+      "gas_used_ratio": 0.5742527591289734
+    },
+    {
+      "block": 12392169,
+      "base_fee": 34,
+      "priority_fee_p50": 999999966,
+      "gas_used_ratio": 0.390359672602613
+    },
+    {
+      "block": 12392170,
+      "base_fee": 34,
+      "priority_fee_p50": 999999966,
+      "gas_used_ratio": 0.37724676
+    },
+    {
+      "block": 12392171,
+      "base_fee": 33,
+      "priority_fee_p50": 999999967,
+      "gas_used_ratio": 0.427837315
+    },
+    {
+      "block": 12392172,
+      "base_fee": 33,
+      "priority_fee_p50": 999999967,
+      "gas_used_ratio": 0.632577175
+    },
+    {
+      "block": 12392173,
+      "base_fee": 34,
+      "priority_fee_p50": 10000000,
+      "gas_used_ratio": 0.327332685
+    },
+    {
+      "block": 12392174,
+      "base_fee": 33,
+      "priority_fee_p50": 999999967,
+      "gas_used_ratio": 0.4102646259718159
+    },
+    {
+      "block": 12392175,
+      "base_fee": 33,
+      "priority_fee_p50": 999999967,
+      "gas_used_ratio": 0.4281297438639054
+    },
+    {
+      "block": 12392176,
+      "base_fee": 33,
+      "priority_fee_p50": 10000000,
+      "gas_used_ratio": 0.732467065
+    },
+    {
+      "block": 12392177,
+      "base_fee": 34,
+      "priority_fee_p50": 49999966,
+      "gas_used_ratio": 0.2991449464932227
+    },
+    {
+      "block": 12392178,
+      "base_fee": 33,
+      "priority_fee_p50": 200000,
+      "gas_used_ratio": 0.4616029955958674
+    },
+    {
+      "block": 12392179,
+      "base_fee": 33,
+      "priority_fee_p50": 999999967,
+      "gas_used_ratio": 0.4622083009251959
+    },
+    {
+      "block": 12392180,
+      "base_fee": 33,
+      "priority_fee_p50": 999999967,
+      "gas_used_ratio": 0.4019898357906372
+    },
+    {
+      "block": 12392181,
+      "base_fee": 33,
+      "priority_fee_p50": 150000000,
+      "gas_used_ratio": 0.475149755
+    },
+    {
+      "block": 12392182,
+      "base_fee": 33,
+      "priority_fee_p50": 999999967,
+      "gas_used_ratio": 0.45332952
+    },
+    {
+      "block": 12392183,
+      "base_fee": 33,
+      "priority_fee_p50": 999999967,
+      "gas_used_ratio": 0.4439067243311792
+    },
+    {
+      "block": 12392184,
+      "base_fee": 33,
+      "priority_fee_p50": 999999967,
+      "gas_used_ratio": 0.43122302418277353
+    },
+    {
+      "block": 12392185,
+      "base_fee": 33,
+      "priority_fee_p50": 150017,
+      "gas_used_ratio": 0.4333717580603628
+    },
+    {
+      "block": 12392186,
+      "base_fee": 33,
+      "priority_fee_p50": 250000000,
+      "gas_used_ratio": 0.40761162329952444
+    },
+    {
+      "block": 12392187,
+      "base_fee": 33,
+      "priority_fee_p50": 999999967,
+      "gas_used_ratio": 0.2541774342540244
+    },
+    {
+      "block": 12392188,
+      "base_fee": 31,
+      "priority_fee_p50": 200000,
+      "gas_used_ratio": 0.5084413936753547
+    },
+    {
+      "block": 12392189,
+      "base_fee": 32,
+      "priority_fee_p50": 200000,
+      "gas_used_ratio": 0.7597768322073699
+    },
+    {
+      "block": 12392190,
+      "base_fee": 34,
+      "priority_fee_p50": 6,
+      "gas_used_ratio": 0.36032598089591134
+    },
+    {
+      "block": 12392191,
+      "base_fee": 33,
+      "priority_fee_p50": 10000000,
+      "gas_used_ratio": 0.6578351235308804
+    },
+    {
+      "block": 12392192,
+      "base_fee": 34,
+      "priority_fee_p50": 250000000,
+      "gas_used_ratio": 0.32931558418875867
+    },
+    {
+      "block": 12392193,
+      "base_fee": 33,
+      "priority_fee_p50": 999999967,
+      "gas_used_ratio": 0.42407975
+    },
+    {
+      "block": 12392194,
+      "base_fee": 33,
+      "priority_fee_p50": 6,
+      "gas_used_ratio": 0.7620415755107729
+    },
+    {
+      "block": 12392195,
+      "base_fee": 35,
+      "priority_fee_p50": 7,
+      "gas_used_ratio": 0.4159162329537418
+    },
+    {
+      "block": 12392196,
+      "base_fee": 35,
+      "priority_fee_p50": 999999965,
+      "gas_used_ratio": 0.2620644543144146
+    },
+    {
+      "block": 12392197,
+      "base_fee": 33,
+      "priority_fee_p50": 999999967,
+      "gas_used_ratio": 0.30939339939442584
+    },
+    {
+      "block": 12392198,
+      "base_fee": 32,
+      "priority_fee_p50": 250000000,
+      "gas_used_ratio": 0.50896387
+    },
+    {
+      "block": 12392199,
+      "base_fee": 33,
+      "priority_fee_p50": 999999967,
+      "gas_used_ratio": 0.522566970387767
+    },
+    {
+      "block": 12392200,
+      "base_fee": 34,
+      "priority_fee_p50": 5,
+      "gas_used_ratio": 0.46131038938318636
+    },
+    {
+      "block": 12392201,
+      "base_fee": 34,
+      "priority_fee_p50": 999999966,
+      "gas_used_ratio": 0.46668419363134117
+    },
+    {
+      "block": 12392202,
+      "base_fee": 34,
+      "priority_fee_p50": 999999966,
+      "gas_used_ratio": 0.40430884163680436
+    },
+    {
+      "block": 12392203,
+      "base_fee": 34,
+      "priority_fee_p50": 10000000,
+      "gas_used_ratio": 0.4919822183998312
+    },
+    {
+      "block": 12392204,
+      "base_fee": 34,
+      "priority_fee_p50": 10000000,
+      "gas_used_ratio": 0.6170793500748072
+    },
+    {
+      "block": 12392205,
+      "base_fee": 35,
+      "priority_fee_p50": 10000000,
+      "gas_used_ratio": 0.38324475065746516
+    },
+    {
+      "block": 12392206,
+      "base_fee": 34,
+      "priority_fee_p50": 10000000,
+      "gas_used_ratio": 0.5952240457797346
+    },
+    {
+      "block": 12392207,
+      "base_fee": 35,
+      "priority_fee_p50": 200000,
+      "gas_used_ratio": 0.3606456143377002
+    },
+    {
+      "block": 12392208,
+      "base_fee": 34,
+      "priority_fee_p50": 10000000,
+      "gas_used_ratio": 0.38471711317704427
+    },
+    {
+      "block": 12392209,
+      "base_fee": 34,
+      "priority_fee_p50": 999999966,
+      "gas_used_ratio": 0.40748813
+    },
+    {
+      "block": 12392210,
+      "base_fee": 34,
+      "priority_fee_p50": 999999966,
+      "gas_used_ratio": 0.29238787283916046
+    },
+    {
+      "block": 12392211,
+      "base_fee": 33,
+      "priority_fee_p50": 999999967,
+      "gas_used_ratio": 0.46336510550754206
+    },
+    {
+      "block": 12392212,
+      "base_fee": 33,
+      "priority_fee_p50": 999999967,
+      "gas_used_ratio": 0.400901876616992
+    },
+    {
+      "block": 12392213,
+      "base_fee": 33,
+      "priority_fee_p50": 150000000,
+      "gas_used_ratio": 0.4504953471013689
+    },
+    {
+      "block": 12392214,
+      "base_fee": 33,
+      "priority_fee_p50": 999999967,
+      "gas_used_ratio": 0.36393943048730637
+    },
+    {
+      "block": 12392215,
+      "base_fee": 32,
+      "priority_fee_p50": 10000000,
+      "gas_used_ratio": 0.4508009021798094
+    },
+    {
+      "block": 12392216,
+      "base_fee": 32,
+      "priority_fee_p50": 10000000,
+      "gas_used_ratio": 0.45569503633137887
+    },
+    {
+      "block": 12392217,
+      "base_fee": 32,
+      "priority_fee_p50": 50000000,
+      "gas_used_ratio": 0.6797793454180858
+    },
+    {
+      "block": 12392218,
+      "base_fee": 33,
+      "priority_fee_p50": 999999967,
+      "gas_used_ratio": 0.35497074682328456
+    },
+    {
+      "block": 12392219,
+      "base_fee": 32,
+      "priority_fee_p50": 999999968,
+      "gas_used_ratio": 0.4002462311262667
+    },
+    {
+      "block": 12392220,
+      "base_fee": 32,
+      "priority_fee_p50": 999999968,
+      "gas_used_ratio": 0.6653488847684468
+    },
+    {
+      "block": 12392221,
+      "base_fee": 33,
+      "priority_fee_p50": 999999967,
+      "gas_used_ratio": 0.19153329842702482
+    },
+    {
+      "block": 12392222,
+      "base_fee": 31,
+      "priority_fee_p50": 500000000,
+      "gas_used_ratio": 0.4897825895994532
+    },
+    {
+      "block": 12392223,
+      "base_fee": 31,
+      "priority_fee_p50": 999999969,
+      "gas_used_ratio": 0.4583591202790251
+    },
+    {
+      "block": 12392224,
+      "base_fee": 31,
+      "priority_fee_p50": 50000000,
+      "gas_used_ratio": 0.4391160722731016
+    },
+    {
+      "block": 12392225,
+      "base_fee": 31,
+      "priority_fee_p50": 999999969,
+      "gas_used_ratio": 0.4313661937275975
+    },
+    {
+      "block": 12392226,
+      "base_fee": 31,
+      "priority_fee_p50": 999999969,
+      "gas_used_ratio": 0.4113159939749503
+    },
+    {
+      "block": 12392227,
+      "base_fee": 31,
+      "priority_fee_p50": 999999969,
+      "gas_used_ratio": 0.4328280158285159
+    },
+    {
+      "block": 12392228,
+      "base_fee": 31,
+      "priority_fee_p50": 999999969,
+      "gas_used_ratio": 0.628665975
+    },
+    {
+      "block": 12392229,
+      "base_fee": 32,
+      "priority_fee_p50": 250000000,
+      "gas_used_ratio": 0.33979609
+    },
+    {
+      "block": 12392230,
+      "base_fee": 31,
+      "priority_fee_p50": 10000000,
+      "gas_used_ratio": 0.39722904
+    },
+    {
+      "block": 12392231,
+      "base_fee": 31,
+      "priority_fee_p50": 100000000,
+      "gas_used_ratio": 0.4201164768460464
+    },
+    {
+      "block": 12392232,
+      "base_fee": 31,
+      "priority_fee_p50": 999999969,
+      "gas_used_ratio": 0.545983121413881
+    },
+    {
+      "block": 12392233,
+      "base_fee": 32,
+      "priority_fee_p50": 10000000,
+      "gas_used_ratio": 0.42940204
+    },
+    {
+      "block": 12392234,
+      "base_fee": 32,
+      "priority_fee_p50": 10000000,
+      "gas_used_ratio": 0.451013615
+    },
+    {
+      "block": 12392235,
+      "base_fee": 32,
+      "priority_fee_p50": 999999968,
+      "gas_used_ratio": 0.42870511912760967
+    },
+    {
+      "block": 12392236,
+      "base_fee": 32,
+      "priority_fee_p50": 10000000,
+      "gas_used_ratio": 0.431139416738143
+    },
+    {
+      "block": 12392237,
+      "base_fee": 32,
+      "priority_fee_p50": 999999968,
+      "gas_used_ratio": 0.599893615
+    },
+    {
+      "block": 12392238,
+      "base_fee": 33,
+      "priority_fee_p50": 50000000,
+      "gas_used_ratio": 0.25381847
+    },
+    {
+      "block": 12392239,
+      "base_fee": 31,
+      "priority_fee_p50": 999999969,
+      "gas_used_ratio": 0.41030926456385614
+    },
+    {
+      "block": 12392240,
+      "base_fee": 31,
+      "priority_fee_p50": 999999969,
+      "gas_used_ratio": 0.47679989534390005
+    },
+    {
+      "block": 12392241,
+      "base_fee": 31,
+      "priority_fee_p50": 10000000,
+      "gas_used_ratio": 0.35369284
+    },
+    {
+      "block": 12392242,
+      "base_fee": 30,
+      "priority_fee_p50": 10000000,
+      "gas_used_ratio": 0.40513966
+    },
+    {
+      "block": 12392243,
+      "base_fee": 30,
+      "priority_fee_p50": 10000000,
+      "gas_used_ratio": 0.37056886
+    },
+    {
+      "block": 12392244,
+      "base_fee": 30,
+      "priority_fee_p50": 10000000,
+      "gas_used_ratio": 0.45497670978082
+    },
+    {
+      "block": 12392245,
+      "base_fee": 30,
+      "priority_fee_p50": 10000000,
+      "gas_used_ratio": 0.4605240548004723
+    },
+    {
+      "block": 12392246,
+      "base_fee": 30,
+      "priority_fee_p50": 10000000,
+      "gas_used_ratio": 0.3897615107743971
+    },
+    {
+      "block": 12392247,
+      "base_fee": 30,
+      "priority_fee_p50": 10000000,
+      "gas_used_ratio": 0.4597404181041986
+    },
+    {
+      "block": 12392248,
+      "base_fee": 30,
+      "priority_fee_p50": 10000000,
+      "gas_used_ratio": 0.406797645
+    },
+    {
+      "block": 12392249,
+      "base_fee": 30,
+      "priority_fee_p50": 10000000,
+      "gas_used_ratio": 0.44549764
+    },
+    {
+      "block": 12392250,
+      "base_fee": 30,
+      "priority_fee_p50": 2000000,
+      "gas_used_ratio": 0.5679398244752905
+    },
+    {
+      "block": 12392251,
+      "base_fee": 31,
+      "priority_fee_p50": 10000000,
+      "gas_used_ratio": 0.4457651457057141
+    },
+    {
+      "block": 12392252,
+      "base_fee": 31,
+      "priority_fee_p50": 100000015,
+      "gas_used_ratio": 0.585881925
+    },
+    {
+      "block": 12392253,
+      "base_fee": 32,
+      "priority_fee_p50": 100000000,
+      "gas_used_ratio": 0.3351032
+    },
+    {
+      "block": 12392254,
+      "base_fee": 31,
+      "priority_fee_p50": 999999969,
+      "gas_used_ratio": 0.414023135
+    },
+    {
+      "block": 12392255,
+      "base_fee": 31,
+      "priority_fee_p50": 999999969,
+      "gas_used_ratio": 0.39506450221496053
+    },
+    {
+      "block": 12392256,
+      "base_fee": 31,
+      "priority_fee_p50": 999999969,
+      "gas_used_ratio": 0.41459274093606757
+    },
+    {
+      "block": 12392257,
+      "base_fee": 31,
+      "priority_fee_p50": 999999969,
+      "gas_used_ratio": 0.259249465
+    },
+    {
+      "block": 12392258,
+      "base_fee": 30,
+      "priority_fee_p50": 10000000,
+      "gas_used_ratio": 0.48059607
+    },
+    {
+      "block": 12392259,
+      "base_fee": 30,
+      "priority_fee_p50": 999999970,
+      "gas_used_ratio": 0.4192328789641168
+    },
+    {
+      "block": 12392260,
+      "base_fee": 30,
+      "priority_fee_p50": 50000000,
+      "gas_used_ratio": 0.6947048434431254
+    },
+    {
+      "block": 12392261,
+      "base_fee": 31,
+      "priority_fee_p50": 999999969,
+      "gas_used_ratio": 0.228231845
+    },
+    {
+      "block": 12392262,
+      "base_fee": 29,
+      "priority_fee_p50": 49999971,
+      "gas_used_ratio": 0.50997557
+    },
+    {
+      "block": 12392263,
+      "base_fee": 30,
+      "priority_fee_p50": 10000000,
+      "gas_used_ratio": 0.391356845
+    },
+    {
+      "block": 12392264,
+      "base_fee": 30,
+      "priority_fee_p50": 10000000,
+      "gas_used_ratio": 0.4734689584787472
+    },
+    {
+      "block": 12392265,
+      "base_fee": 30,
+      "priority_fee_p50": 10000000,
+      "gas_used_ratio": 0.4103892333939161
+    },
+    {
+      "block": 12392266,
+      "base_fee": 30,
+      "priority_fee_p50": 999999970,
+      "gas_used_ratio": 0.5113829481696176
+    },
+    {
+      "block": 12392267,
+      "base_fee": 31,
+      "priority_fee_p50": 200000,
+      "gas_used_ratio": 0.42387703347284617
+    },
+    {
+      "block": 12392268,
+      "base_fee": 31,
+      "priority_fee_p50": 1000000,
+      "gas_used_ratio": 0.5695959903567268
+    },
+    {
+      "block": 12392269,
+      "base_fee": 32,
+      "priority_fee_p50": 999999968,
+      "gas_used_ratio": 0.4102035644281242
+    },
+    {
+      "block": 12392270,
+      "base_fee": 32,
+      "priority_fee_p50": 999999968,
+      "gas_used_ratio": 0.39074887226046934
+    },
+    {
+      "block": 12392271,
+      "base_fee": 32,
+      "priority_fee_p50": 999999968,
+      "gas_used_ratio": 0.5439779979959524
+    },
+    {
+      "block": 12392272,
+      "base_fee": 33,
+      "priority_fee_p50": 200000,
+      "gas_used_ratio": 0.3554342
+    },
+    {
+      "block": 12392273,
+      "base_fee": 32,
+      "priority_fee_p50": 500000000,
+      "gas_used_ratio": 0.4165688073516633
+    },
+    {
+      "block": 12392274,
+      "base_fee": 32,
+      "priority_fee_p50": 200000,
+      "gas_used_ratio": 0.44370863302650587
+    },
+    {
+      "block": 12392275,
+      "base_fee": 32,
+      "priority_fee_p50": 999999968,
+      "gas_used_ratio": 0.3982119792007286
+    },
+    {
+      "block": 12392276,
+      "base_fee": 32,
+      "priority_fee_p50": 999999968,
+      "gas_used_ratio": 0.5874133740224775
+    },
+    {
+      "block": 12392277,
+      "base_fee": 33,
+      "priority_fee_p50": 999999967,
+      "gas_used_ratio": 0.569334
+    },
+    {
+      "block": 12392278,
+      "base_fee": 34,
+      "priority_fee_p50": 200000,
+      "gas_used_ratio": 0.343909065
+    },
+    {
+      "block": 12392279,
+      "base_fee": 33,
+      "priority_fee_p50": 999999967,
+      "gas_used_ratio": 0.41021287543457
+    },
+    {
+      "block": 12392280,
+      "base_fee": 33,
+      "priority_fee_p50": 999999967,
+      "gas_used_ratio": 0.3892434367274821
+    },
+    {
+      "block": 12392281,
+      "base_fee": 33,
+      "priority_fee_p50": 999999967,
+      "gas_used_ratio": 0.484554265
+    },
+    {
+      "block": 12392282,
+      "base_fee": 33,
+      "priority_fee_p50": 999999967,
+      "gas_used_ratio": 0.2711958476610126
+    },
+    {
+      "block": 12392283,
+      "base_fee": 32,
+      "priority_fee_p50": 7,
+      "gas_used_ratio": 0.5065146337214752
+    },
+    {
+      "block": 12392284,
+      "base_fee": 33,
+      "priority_fee_p50": 999999967,
+      "gas_used_ratio": 0.436615555
+    },
+    {
+      "block": 12392285,
+      "base_fee": 33,
+      "priority_fee_p50": 999999967,
+      "gas_used_ratio": 0.461227095
+    },
+    {
+      "block": 12392286,
+      "base_fee": 33,
+      "priority_fee_p50": 999999967,
+      "gas_used_ratio": 0.27697096738305277
+    },
+    {
+      "block": 12392287,
+      "base_fee": 32,
+      "priority_fee_p50": 6,
+      "gas_used_ratio": 0.6958023640640194
+    },
+    {
+      "block": 12392288,
+      "base_fee": 33,
+      "priority_fee_p50": 200000,
+      "gas_used_ratio": 0.2962220485335518
+    },
+    {
+      "block": 12392289,
+      "base_fee": 32,
+      "priority_fee_p50": 10000000,
+      "gas_used_ratio": 0.5820229870060364
+    },
+    {
+      "block": 12392290,
+      "base_fee": 33,
+      "priority_fee_p50": 999999967,
+      "gas_used_ratio": 0.36269253989714656
+    },
+    {
+      "block": 12392291,
+      "base_fee": 32,
+      "priority_fee_p50": 999999968,
+      "gas_used_ratio": 0.3656014772225816
+    },
+    {
+      "block": 12392292,
+      "base_fee": 31,
+      "priority_fee_p50": 7,
+      "gas_used_ratio": 0.5705067128321485
+    },
+    {
+      "block": 12392293,
+      "base_fee": 32,
+      "priority_fee_p50": 999999968,
+      "gas_used_ratio": 0.3274026040409344
+    },
+    {
+      "block": 12392294,
+      "base_fee": 31,
+      "priority_fee_p50": 999999969,
+      "gas_used_ratio": 0.27682415871635996
+    },
+    {
+      "block": 12392295,
+      "base_fee": 30,
+      "priority_fee_p50": 8,
+      "gas_used_ratio": 0.601751867347648
+    },
+    {
+      "block": 12392296,
+      "base_fee": 31,
+      "priority_fee_p50": 999999969,
+      "gas_used_ratio": 0.37865558
+    },
+    {
+      "block": 12392297,
+      "base_fee": 31,
+      "priority_fee_p50": 999999969,
+      "gas_used_ratio": 0.41091156
+    },
+    {
+      "block": 12392298,
+      "base_fee": 31,
+      "priority_fee_p50": 999999969,
+      "gas_used_ratio": 0.44128358
+    },
+    {
+      "block": 12392299,
+      "base_fee": 31,
+      "priority_fee_p50": 999999969,
+      "gas_used_ratio": 0.430232165
+    },
+    {
+      "block": 12392300,
+      "base_fee": 31,
+      "priority_fee_p50": 6,
+      "gas_used_ratio": 0.4756311
+    },
+    {
+      "block": 12392301,
+      "base_fee": 31,
+      "priority_fee_p50": 1000004,
+      "gas_used_ratio": 0.4331083
+    },
+    {
+      "block": 12392302,
+      "base_fee": 31,
+      "priority_fee_p50": 200000,
+      "gas_used_ratio": 0.417053515
+    },
+    {
+      "block": 12392303,
+      "base_fee": 31,
+      "priority_fee_p50": 200000,
+      "gas_used_ratio": 0.6850855837522412
+    },
+    {
+      "block": 12392304,
+      "base_fee": 32,
+      "priority_fee_p50": 7,
+      "gas_used_ratio": 0.3052704315332621
+    },
+    {
+      "block": 12392305,
+      "base_fee": 31,
+      "priority_fee_p50": 999999969,
+      "gas_used_ratio": 0.39452941644987394
+    },
+    {
+      "block": 12392306,
+      "base_fee": 31,
+      "priority_fee_p50": 350000000,
+      "gas_used_ratio": 0.4293402300398394
+    },
+    {
+      "block": 12392307,
+      "base_fee": 31,
+      "priority_fee_p50": 10000000,
+      "gas_used_ratio": 0.412622905
+    },
+    {
+      "block": 12392308,
+      "base_fee": 31,
+      "priority_fee_p50": 10000000,
+      "gas_used_ratio": 0.396758825
+    },
+    {
+      "block": 12392309,
+      "base_fee": 31,
+      "priority_fee_p50": 50000000,
+      "gas_used_ratio": 0.4754269705852599
+    },
+    {
+      "block": 12392310,
+      "base_fee": 31,
+      "priority_fee_p50": 6,
+      "gas_used_ratio": 0.5519097770738371
+    },
+    {
+      "block": 12392311,
+      "base_fee": 32,
+      "priority_fee_p50": 350000000,
+      "gas_used_ratio": 0.39412133254377485
+    },
+    {
+      "block": 12392312,
+      "base_fee": 32,
+      "priority_fee_p50": 200000,
+      "gas_used_ratio": 0.6015928140422748
+    },
+    {
+      "block": 12392313,
+      "base_fee": 33,
+      "priority_fee_p50": 999999967,
+      "gas_used_ratio": 0.34494241
+    },
+    {
+      "block": 12392314,
+      "base_fee": 32,
+      "priority_fee_p50": 999999968,
+      "gas_used_ratio": 0.3141008817866131
+    },
+    {
+      "block": 12392315,
+      "base_fee": 31,
+      "priority_fee_p50": 6,
+      "gas_used_ratio": 0.5982657073920139
+    },
+    {
+      "block": 12392316,
+      "base_fee": 32,
+      "priority_fee_p50": 999999968,
+      "gas_used_ratio": 0.40556419602943977
+    },
+    {
+      "block": 12392317,
+      "base_fee": 32,
+      "priority_fee_p50": 999999968,
+      "gas_used_ratio": 0.46133604884517304
+    },
+    {
+      "block": 12392318,
+      "base_fee": 32,
+      "priority_fee_p50": 6,
+      "gas_used_ratio": 0.42933596
+    },
+    {
+      "block": 12392319,
+      "base_fee": 32,
+      "priority_fee_p50": 999999968,
+      "gas_used_ratio": 0.30528643
+    },
+    {
+      "block": 12392320,
+      "base_fee": 31,
+      "priority_fee_p50": 7,
+      "gas_used_ratio": 0.48541518462562205
+    },
+    {
+      "block": 12392321,
+      "base_fee": 31,
+      "priority_fee_p50": 100000000,
+      "gas_used_ratio": 0.43876590402143834
+    },
+    {
+      "block": 12392322,
+      "base_fee": 31,
+      "priority_fee_p50": 999999969,
+      "gas_used_ratio": 0.38226548
+    },
+    {
+      "block": 12392323,
+      "base_fee": 31,
+      "priority_fee_p50": 999999969,
+      "gas_used_ratio": 0.42404146
+    },
+    {
+      "block": 12392324,
+      "base_fee": 31,
+      "priority_fee_p50": 999999969,
+      "gas_used_ratio": 0.480491125
+    },
+    {
+      "block": 12392325,
+      "base_fee": 31,
+      "priority_fee_p50": 999999969,
+      "gas_used_ratio": 0.353792645
+    },
+    {
+      "block": 12392326,
+      "base_fee": 30,
+      "priority_fee_p50": 999999970,
+      "gas_used_ratio": 0.382849225
+    },
+    {
+      "block": 12392327,
+      "base_fee": 30,
+      "priority_fee_p50": 999999970,
+      "gas_used_ratio": 0.438694625
+    },
+    {
+      "block": 12392328,
+      "base_fee": 30,
+      "priority_fee_p50": 999999970,
+      "gas_used_ratio": 0.38872826
+    },
+    {
+      "block": 12392329,
+      "base_fee": 30,
+      "priority_fee_p50": 999999970,
+      "gas_used_ratio": 0.384152805
+    },
+    {
+      "block": 12392330,
+      "base_fee": 30,
+      "priority_fee_p50": 999999970,
+      "gas_used_ratio": 0.36595914923698314
+    },
+    {
+      "block": 12392331,
+      "base_fee": 29,
+      "priority_fee_p50": 999999971,
+      "gas_used_ratio": 0.3452976795917033
+    },
+    {
+      "block": 12392332,
+      "base_fee": 28,
+      "priority_fee_p50": 999999972,
+      "gas_used_ratio": 0.5635342125103999
+    },
+    {
+      "block": 12392333,
+      "base_fee": 29,
+      "priority_fee_p50": 200000,
+      "gas_used_ratio": 0.23616098720491485
+    },
+    {
+      "block": 12392334,
+      "base_fee": 28,
+      "priority_fee_p50": 999999972,
+      "gas_used_ratio": 0.5789499965188438
+    },
+    {
+      "block": 12392335,
+      "base_fee": 29,
+      "priority_fee_p50": 200000,
+      "gas_used_ratio": 0.3402685814668001
+    },
+    {
+      "block": 12392336,
+      "base_fee": 28,
+      "priority_fee_p50": 999999972,
+      "gas_used_ratio": 0.2682825973172255
+    },
+    {
+      "block": 12392337,
+      "base_fee": 27,
+      "priority_fee_p50": 999999973,
+      "gas_used_ratio": 0.47337702119956565
+    },
+    {
+      "block": 12392338,
+      "base_fee": 27,
+      "priority_fee_p50": 10000000,
+      "gas_used_ratio": 0.380370145
+    },
+    {
+      "block": 12392339,
+      "base_fee": 27,
+      "priority_fee_p50": 10000000,
+      "gas_used_ratio": 0.398616315
+    },
+    {
+      "block": 12392340,
+      "base_fee": 27,
+      "priority_fee_p50": 100002,
+      "gas_used_ratio": 0.7465658125771012
+    },
+    {
+      "block": 12392341,
+      "base_fee": 28,
+      "priority_fee_p50": 200000,
+      "gas_used_ratio": 0.29975348126457463
+    },
+    {
+      "block": 12392342,
+      "base_fee": 27,
+      "priority_fee_p50": 10000000,
+      "gas_used_ratio": 0.3938822138028144
+    },
+    {
+      "block": 12392343,
+      "base_fee": 27,
+      "priority_fee_p50": 10000000,
+      "gas_used_ratio": 0.4210188962163892
+    },
+    {
+      "block": 12392344,
+      "base_fee": 27,
+      "priority_fee_p50": 200000,
+      "gas_used_ratio": 0.4188523452657487
+    },
+    {
+      "block": 12392345,
+      "base_fee": 27,
+      "priority_fee_p50": 10000000,
+      "gas_used_ratio": 0.4017949113645009
+    },
+    {
+      "block": 12392346,
+      "base_fee": 27,
+      "priority_fee_p50": 5,
+      "gas_used_ratio": 0.48002811072802976
+    },
+    {
+      "block": 12392347,
+      "base_fee": 27,
+      "priority_fee_p50": 5,
+      "gas_used_ratio": 0.3938729255080976
+    },
+    {
+      "block": 12392348,
+      "base_fee": 27,
+      "priority_fee_p50": 999999973,
+      "gas_used_ratio": 0.3059069704871216
+    },
+    {
+      "block": 12392349,
+      "base_fee": 26,
+      "priority_fee_p50": 5,
+      "gas_used_ratio": 0.850821827716249
+    },
+    {
+      "block": 12392350,
+      "base_fee": 28,
+      "priority_fee_p50": 999999972,
+      "gas_used_ratio": 0.3093716375753855
+    },
+    {
+      "block": 12392351,
+      "base_fee": 27,
+      "priority_fee_p50": 10000000,
+      "gas_used_ratio": 0.4581441792164714
+    },
+    {
+      "block": 12392352,
+      "base_fee": 27,
+      "priority_fee_p50": 2000000,
+      "gas_used_ratio": 0.400226640622284
+    },
+    {
+      "block": 12392353,
+      "base_fee": 27,
+      "priority_fee_p50": 10000000,
+      "gas_used_ratio": 0.4037175745090161
+    },
+    {
+      "block": 12392354,
+      "base_fee": 27,
+      "priority_fee_p50": 200000,
+      "gas_used_ratio": 0.42227175103104875
+    },
+    {
+      "block": 12392355,
+      "base_fee": 27,
+      "priority_fee_p50": 10000000,
+      "gas_used_ratio": 0.3987549105061926
+    },
+    {
+      "block": 12392356,
+      "base_fee": 27,
+      "priority_fee_p50": 5,
+      "gas_used_ratio": 0.43721096
+    },
+    {
+      "block": 12392357,
+      "base_fee": 27,
+      "priority_fee_p50": 999999973,
+      "gas_used_ratio": 0.38997068
+    },
+    {
+      "block": 12392358,
+      "base_fee": 27,
+      "priority_fee_p50": 2000000,
+      "gas_used_ratio": 0.475935945
+    },
+    {
+      "block": 12392359,
+      "base_fee": 27,
+      "priority_fee_p50": 999999973,
+      "gas_used_ratio": 0.430506725
+    },
+    {
+      "block": 12392360,
+      "base_fee": 27,
+      "priority_fee_p50": 999999973,
+      "gas_used_ratio": 0.271560458723769
+    },
+    {
+      "block": 12392361,
+      "base_fee": 26,
+      "priority_fee_p50": 10000000,
+      "gas_used_ratio": 0.6202350273244511
+    },
+    {
+      "block": 12392362,
+      "base_fee": 27,
+      "priority_fee_p50": 5,
+      "gas_used_ratio": 0.72426375
+    },
+    {
+      "block": 12392363,
+      "base_fee": 28,
+      "priority_fee_p50": 50000000,
+      "gas_used_ratio": 0.633284835
+    },
+    {
+      "block": 12392364,
+      "base_fee": 29,
+      "priority_fee_p50": 500000000,
+      "gas_used_ratio": 0.2942168789642369
+    },
+    {
+      "block": 12392365,
+      "base_fee": 28,
+      "priority_fee_p50": 999999972,
+      "gas_used_ratio": 0.43743087787539886
+    },
+    {
+      "block": 12392366,
+      "base_fee": 28,
+      "priority_fee_p50": 999999972,
+      "gas_used_ratio": 0.3591397809315595
+    },
+    {
+      "block": 12392367,
+      "base_fee": 28,
+      "priority_fee_p50": 5,
+      "gas_used_ratio": 0.6297185996139323
+    },
+    {
+      "block": 12392368,
+      "base_fee": 29,
+      "priority_fee_p50": 999999971,
+      "gas_used_ratio": 0.44116764
+    },
+    {
+      "block": 12392369,
+      "base_fee": 29,
+      "priority_fee_p50": 999999971,
+      "gas_used_ratio": 0.35220409
+    },
+    {
+      "block": 12392370,
+      "base_fee": 28,
+      "priority_fee_p50": 999999972,
+      "gas_used_ratio": 0.2693215473036271
+    },
+    {
+      "block": 12392371,
+      "base_fee": 27,
+      "priority_fee_p50": 999999973,
+      "gas_used_ratio": 0.42419294036950705
+    },
+    {
+      "block": 12392372,
+      "base_fee": 27,
+      "priority_fee_p50": 999999973,
+      "gas_used_ratio": 0.34724656024887607
+    },
+    {
+      "block": 12392373,
+      "base_fee": 26,
+      "priority_fee_p50": 19999974,
+      "gas_used_ratio": 0.47754876973040633
+    },
+    {
+      "block": 12392374,
+      "base_fee": 26,
+      "priority_fee_p50": 999999974,
+      "gas_used_ratio": 0.3977844661887871
+    },
+    {
+      "block": 12392375,
+      "base_fee": 26,
+      "priority_fee_p50": 999999974,
+      "gas_used_ratio": 0.28936384758060407
+    },
+    {
+      "block": 12392376,
+      "base_fee": 25,
+      "priority_fee_p50": 999999975,
+      "gas_used_ratio": 0.410308745
+    },
+    {
+      "block": 12392377,
+      "base_fee": 25,
+      "priority_fee_p50": 999999975,
+      "gas_used_ratio": 0.366022905
+    },
+    {
+      "block": 12392378,
+      "base_fee": 25,
+      "priority_fee_p50": 999999975,
+      "gas_used_ratio": 0.4357698582339076
+    },
+    {
+      "block": 12392379,
+      "base_fee": 25,
+      "priority_fee_p50": 10000000,
+      "gas_used_ratio": 0.40570571244895537
+    },
+    {
+      "block": 12392380,
+      "base_fee": 25,
+      "priority_fee_p50": 999999975,
+      "gas_used_ratio": 0.398603565
+    },
+    {
+      "block": 12392381,
+      "base_fee": 25,
+      "priority_fee_p50": 999999975,
+      "gas_used_ratio": 0.332496931540981
+    },
+    {
+      "block": 12392382,
+      "base_fee": 24,
+      "priority_fee_p50": 999999976,
+      "gas_used_ratio": 0.4139052471978435
+    },
+    {
+      "block": 12392383,
+      "base_fee": 24,
+      "priority_fee_p50": 999999976,
+      "gas_used_ratio": 0.28670059626635336
+    },
+    {
+      "block": 12392384,
+      "base_fee": 23,
+      "priority_fee_p50": 999999977,
+      "gas_used_ratio": 0.4318905977515887
+    },
+    {
+      "block": 12392385,
+      "base_fee": 23,
+      "priority_fee_p50": 200000,
+      "gas_used_ratio": 0.396969775
+    },
+    {
+      "block": 12392386,
+      "base_fee": 23,
+      "priority_fee_p50": 999999977,
+      "gas_used_ratio": 0.37883113
+    },
+    {
+      "block": 12392387,
+      "base_fee": 23,
+      "priority_fee_p50": 999999977,
+      "gas_used_ratio": 0.442043255
+    },
+    {
+      "block": 12392388,
+      "base_fee": 23,
+      "priority_fee_p50": 999999977,
+      "gas_used_ratio": 0.343920075
+    },
+    {
+      "block": 12392389,
+      "base_fee": 23,
+      "priority_fee_p50": 50000000,
+      "gas_used_ratio": 0.458478635
+    },
+    {
+      "block": 12392390,
+      "base_fee": 23,
+      "priority_fee_p50": 999999977,
+      "gas_used_ratio": 0.277963445
+    },
+    {
+      "block": 12392391,
+      "base_fee": 22,
+      "priority_fee_p50": 999999978,
+      "gas_used_ratio": 0.45551123177094205
+    },
+    {
+      "block": 12392392,
+      "base_fee": 22,
+      "priority_fee_p50": 999999978,
+      "gas_used_ratio": 0.3916905840645078
+    },
+    {
+      "block": 12392393,
+      "base_fee": 22,
+      "priority_fee_p50": 999999978,
+      "gas_used_ratio": 0.4225151928261395
+    },
+    {
+      "block": 12392394,
+      "base_fee": 22,
+      "priority_fee_p50": 999999978,
+      "gas_used_ratio": 0.3669293208350028
+    },
+    {
+      "block": 12392395,
+      "base_fee": 22,
+      "priority_fee_p50": 999999978,
+      "gas_used_ratio": 0.39260079
+    },
+    {
+      "block": 12392396,
+      "base_fee": 22,
+      "priority_fee_p50": 999999978,
+      "gas_used_ratio": 0.383273955
+    },
+    {
+      "block": 12392397,
+      "base_fee": 22,
+      "priority_fee_p50": 999999978,
+      "gas_used_ratio": 0.387380575
+    },
+    {
+      "block": 12392398,
+      "base_fee": 22,
+      "priority_fee_p50": 999999978,
+      "gas_used_ratio": 0.4550363179915162
+    },
+    {
+      "block": 12392399,
+      "base_fee": 22,
+      "priority_fee_p50": 999999978,
+      "gas_used_ratio": 0.5200077566074076
+    },
+    {
+      "block": 12392400,
+      "base_fee": 23,
+      "priority_fee_p50": 10000000,
+      "gas_used_ratio": 0.3278131
+    },
+    {
+      "block": 12392401,
+      "base_fee": 23,
+      "priority_fee_p50": 999999977,
+      "gas_used_ratio": 0.43030803
+    },
+    {
+      "block": 12392402,
+      "base_fee": 23,
+      "priority_fee_p50": 999999977,
+      "gas_used_ratio": 0.37718969
+    },
+    {
+      "block": 12392403,
+      "base_fee": 23,
+      "priority_fee_p50": 999999977,
+      "gas_used_ratio": 0.40504492
+    },
+    {
+      "block": 12392404,
+      "base_fee": 23,
+      "priority_fee_p50": 999999977,
+      "gas_used_ratio": 0.41693128633232424
+    },
+    {
+      "block": 12392405,
+      "base_fee": 23,
+      "priority_fee_p50": 999999977,
+      "gas_used_ratio": 0.28361400850477264
+    },
+    {
+      "block": 12392406,
+      "base_fee": 22,
+      "priority_fee_p50": 999999978,
+      "gas_used_ratio": 0.461393914858744
+    },
+    {
+      "block": 12392407,
+      "base_fee": 22,
+      "priority_fee_p50": 200000,
+      "gas_used_ratio": 0.3871064174377252
+    },
+    {
+      "block": 12392408,
+      "base_fee": 22,
+      "priority_fee_p50": 999999978,
+      "gas_used_ratio": 0.426677345
+    },
+    {
+      "block": 12392409,
+      "base_fee": 22,
+      "priority_fee_p50": 999999978,
+      "gas_used_ratio": 0.410883275
+    },
+    {
+      "block": 12392410,
+      "base_fee": 22,
+      "priority_fee_p50": 50000000,
+      "gas_used_ratio": 0.434825055582154
+    },
+    {
+      "block": 12392411,
+      "base_fee": 22,
+      "priority_fee_p50": 10000000,
+      "gas_used_ratio": 0.4000004270004078
+    },
+    {
+      "block": 12392412,
+      "base_fee": 22,
+      "priority_fee_p50": 999999978,
+      "gas_used_ratio": 0.6192055045727749
+    },
+    {
+      "block": 12392413,
+      "base_fee": 23,
+      "priority_fee_p50": 41637335,
+      "gas_used_ratio": 0.3426421794465627
+    },
+    {
+      "block": 12392414,
+      "base_fee": 23,
+      "priority_fee_p50": 999999977,
+      "gas_used_ratio": 0.3120251
+    },
+    {
+      "block": 12392415,
+      "base_fee": 22,
+      "priority_fee_p50": 999999978,
+      "gas_used_ratio": 0.290507545
+    },
+    {
+      "block": 12392416,
+      "base_fee": 21,
+      "priority_fee_p50": 999999979,
+      "gas_used_ratio": 0.45967509
+    },
+    {
+      "block": 12392417,
+      "base_fee": 21,
+      "priority_fee_p50": 999999979,
+      "gas_used_ratio": 0.3994967805785579
+    },
+    {
+      "block": 12392418,
+      "base_fee": 21,
+      "priority_fee_p50": 999999979,
+      "gas_used_ratio": 0.38510845777857716
+    },
+    {
+      "block": 12392419,
+      "base_fee": 21,
+      "priority_fee_p50": 999999979,
+      "gas_used_ratio": 0.528021855
+    },
+    {
+      "block": 12392420,
+      "base_fee": 22,
+      "priority_fee_p50": 1000000,
+      "gas_used_ratio": 0.489186195
+    },
+    {
+      "block": 12392421,
+      "base_fee": 22,
+      "priority_fee_p50": 999999977,
+      "gas_used_ratio": 0.430711575
+    },
+    {
+      "block": 12392422,
+      "base_fee": 22,
+      "priority_fee_p50": 999999978,
+      "gas_used_ratio": 0.538071295
+    },
+    {
+      "block": 12392423,
+      "base_fee": 23,
+      "priority_fee_p50": 350000000,
+      "gas_used_ratio": 0.6244891630145877
+    },
+    {
+      "block": 12392424,
+      "base_fee": 24,
+      "priority_fee_p50": 150000000,
+      "gas_used_ratio": 0.3462441506631639
+    },
+    {
+      "block": 12392425,
+      "base_fee": 24,
+      "priority_fee_p50": 250000000,
+      "gas_used_ratio": 0.44378881300259815
+    },
+    {
+      "block": 12392426,
+      "base_fee": 24,
+      "priority_fee_p50": 10000000,
+      "gas_used_ratio": 0.404917208391868
+    },
+    {
+      "block": 12392427,
+      "base_fee": 24,
+      "priority_fee_p50": 10000000,
+      "gas_used_ratio": 0.451119145
+    },
+    {
+      "block": 12392428,
+      "base_fee": 24,
+      "priority_fee_p50": 999999976,
+      "gas_used_ratio": 0.37079161
+    },
+    {
+      "block": 12392429,
+      "base_fee": 24,
+      "priority_fee_p50": 200000,
+      "gas_used_ratio": 0.405735505
+    },
+    {
+      "block": 12392430,
+      "base_fee": 24,
+      "priority_fee_p50": 999999976,
+      "gas_used_ratio": 0.372835834698554
+    },
+    {
+      "block": 12392431,
+      "base_fee": 24,
+      "priority_fee_p50": 999999976,
+      "gas_used_ratio": 0.5650704751534231
+    },
+    {
+      "block": 12392432,
+      "base_fee": 25,
+      "priority_fee_p50": 10000000,
+      "gas_used_ratio": 0.36973769513480903
+    },
+    {
+      "block": 12392433,
+      "base_fee": 25,
+      "priority_fee_p50": 5,
+      "gas_used_ratio": 0.8588033625154917
+    },
+    {
+      "block": 12392434,
+      "base_fee": 27,
+      "priority_fee_p50": 999999973,
+      "gas_used_ratio": 0.2714988303173499
+    },
+    {
+      "block": 12392435,
+      "base_fee": 26,
+      "priority_fee_p50": 5,
+      "gas_used_ratio": 0.6323297529145083
+    },
+    {
+      "block": 12392436,
+      "base_fee": 27,
+      "priority_fee_p50": 999999973,
+      "gas_used_ratio": 0.40458025120460417
+    },
+    {
+      "block": 12392437,
+      "base_fee": 27,
+      "priority_fee_p50": 999999973,
+      "gas_used_ratio": 0.33742774461499975
+    },
+    {
+      "block": 12392438,
+      "base_fee": 26,
+      "priority_fee_p50": 999999974,
+      "gas_used_ratio": 0.45317806538514593
+    },
+    {
+      "block": 12392439,
+      "base_fee": 26,
+      "priority_fee_p50": 999999974,
+      "gas_used_ratio": 0.37316587752981323
+    },
+    {
+      "block": 12392440,
+      "base_fee": 26,
+      "priority_fee_p50": 999999974,
+      "gas_used_ratio": 0.5947092170753543
+    },
+    {
+      "block": 12392441,
+      "base_fee": 27,
+      "priority_fee_p50": 150000000,
+      "gas_used_ratio": 0.3744224566964523
+    },
+    {
+      "block": 12392442,
+      "base_fee": 27,
+      "priority_fee_p50": 200000,
+      "gas_used_ratio": 0.59899755
+    },
+    {
+      "block": 12392443,
+      "base_fee": 28,
+      "priority_fee_p50": 999999972,
+      "gas_used_ratio": 0.525708095
+    },
+    {
+      "block": 12392444,
+      "base_fee": 29,
+      "priority_fee_p50": 200000,
+      "gas_used_ratio": 0.50223015
+    },
+    {
+      "block": 12392445,
+      "base_fee": 30,
+      "priority_fee_p50": 999999970,
+      "gas_used_ratio": 0.37377257
+    },
+    {
+      "block": 12392446,
+      "base_fee": 30,
+      "priority_fee_p50": 177134020,
+      "gas_used_ratio": 0.44584539
+    },
+    {
+      "block": 12392447,
+      "base_fee": 30,
+      "priority_fee_p50": 999999970,
+      "gas_used_ratio": 0.294305655
+    },
+    {
+      "block": 12392448,
+      "base_fee": 29,
+      "priority_fee_p50": 10000000,
+      "gas_used_ratio": 0.4933566148690334
+    },
+    {
+      "block": 12392449,
+      "base_fee": 29,
+      "priority_fee_p50": 200000,
+      "gas_used_ratio": 0.442038382146655
+    },
+    {
+      "block": 12392450,
+      "base_fee": 29,
+      "priority_fee_p50": 10000000,
+      "gas_used_ratio": 0.41736337
+    },
+    {
+      "block": 12392451,
+      "base_fee": 29,
+      "priority_fee_p50": 999999971,
+      "gas_used_ratio": 0.34550063
+    },
+    {
+      "block": 12392452,
+      "base_fee": 28,
+      "priority_fee_p50": 200000,
+      "gas_used_ratio": 0.478309095
+    },
+    {
+      "block": 12392453,
+      "base_fee": 28,
+      "priority_fee_p50": 200000,
+      "gas_used_ratio": 0.43474565304120566
+    },
+    {
+      "block": 12392454,
+      "base_fee": 28,
+      "priority_fee_p50": 999999972,
+      "gas_used_ratio": 0.324296121294666
+    },
+    {
+      "block": 12392455,
+      "base_fee": 27,
+      "priority_fee_p50": 999999973,
+      "gas_used_ratio": 0.41963890913187096
+    },
+    {
+      "block": 12392456,
+      "base_fee": 27,
+      "priority_fee_p50": 999999973,
+      "gas_used_ratio": 0.4992668461033418
+    },
+    {
+      "block": 12392457,
+      "base_fee": 27,
+      "priority_fee_p50": 200000,
+      "gas_used_ratio": 0.50597865
+    },
+    {
+      "block": 12392458,
+      "base_fee": 28,
+      "priority_fee_p50": 5,
+      "gas_used_ratio": 0.503523
+    },
+    {
+      "block": 12392459,
+      "base_fee": 29,
+      "priority_fee_p50": 999999971,
+      "gas_used_ratio": 0.37054055
+    },
+    {
+      "block": 12392460,
+      "base_fee": 29,
+      "priority_fee_p50": 999999971,
+      "gas_used_ratio": 0.426262225
+    },
+    {
+      "block": 12392461,
+      "base_fee": 29,
+      "priority_fee_p50": 999999971,
+      "gas_used_ratio": 0.39422849080383693
+    },
+    {
+      "block": 12392462,
+      "base_fee": 29,
+      "priority_fee_p50": 999999971,
+      "gas_used_ratio": 0.3908864482965581
+    },
+    {
+      "block": 12392463,
+      "base_fee": 29,
+      "priority_fee_p50": 10000000,
+      "gas_used_ratio": 0.6759931850983655
+    },
+    {
+      "block": 12392464,
+      "base_fee": 30,
+      "priority_fee_p50": 19999970,
+      "gas_used_ratio": 0.3023907425663183
+    },
+    {
+      "block": 12392465,
+      "base_fee": 29,
+      "priority_fee_p50": 999999971,
+      "gas_used_ratio": 0.43482388
+    },
+    {
+      "block": 12392466,
+      "base_fee": 29,
+      "priority_fee_p50": 999999971,
+      "gas_used_ratio": 0.391777885
+    },
+    {
+      "block": 12392467,
+      "base_fee": 29,
+      "priority_fee_p50": 200000,
+      "gas_used_ratio": 0.403978645
+    },
+    {
+      "block": 12392468,
+      "base_fee": 29,
+      "priority_fee_p50": 999999971,
+      "gas_used_ratio": 0.6011655762493141
+    },
+    {
+      "block": 12392469,
+      "base_fee": 30,
+      "priority_fee_p50": 999999970,
+      "gas_used_ratio": 0.31106713706911593
+    },
+    {
+      "block": 12392470,
+      "base_fee": 29,
+      "priority_fee_p50": 10000000,
+      "gas_used_ratio": 0.5614380362948586
+    },
+    {
+      "block": 12392471,
+      "base_fee": 30,
+      "priority_fee_p50": 999999970,
+      "gas_used_ratio": 0.32684568427525695
+    },
+    {
+      "block": 12392472,
+      "base_fee": 29,
+      "priority_fee_p50": 999999971,
+      "gas_used_ratio": 0.440277215
+    },
+    {
+      "block": 12392473,
+      "base_fee": 29,
+      "priority_fee_p50": 999999971,
+      "gas_used_ratio": 0.449244615
+    },
+    {
+      "block": 12392474,
+      "base_fee": 29,
+      "priority_fee_p50": 999999971,
+      "gas_used_ratio": 0.568829685
+    },
+    {
+      "block": 12392475,
+      "base_fee": 30,
+      "priority_fee_p50": 350000000,
+      "gas_used_ratio": 0.279236685
+    },
+    {
+      "block": 12392476,
+      "base_fee": 29,
+      "priority_fee_p50": 999999971,
+      "gas_used_ratio": 0.426844605
+    },
+    {
+      "block": 12392477,
+      "base_fee": 29,
+      "priority_fee_p50": 999999971,
+      "gas_used_ratio": 0.31532994203154063
+    },
+    {
+      "block": 12392478,
+      "base_fee": 28,
+      "priority_fee_p50": 999999972,
+      "gas_used_ratio": 0.48610971923478186
+    },
+    {
+      "block": 12392479,
+      "base_fee": 28,
+      "priority_fee_p50": 999999972,
+      "gas_used_ratio": 0.5449469711137334
+    },
+    {
+      "block": 12392480,
+      "base_fee": 29,
+      "priority_fee_p50": 999999971,
+      "gas_used_ratio": 0.3409585262307851
+    },
+    {
+      "block": 12392481,
+      "base_fee": 28,
+      "priority_fee_p50": 999999972,
+      "gas_used_ratio": 0.6474010442627746
+    },
+    {
+      "block": 12392482,
+      "base_fee": 29,
+      "priority_fee_p50": 999999971,
+      "gas_used_ratio": 0.3189161178237753
+    },
+    {
+      "block": 12392483,
+      "base_fee": 28,
+      "priority_fee_p50": 999999972,
+      "gas_used_ratio": 0.38345833826987435
+    },
+    {
+      "block": 12392484,
+      "base_fee": 28,
+      "priority_fee_p50": 999999972,
+      "gas_used_ratio": 0.3884878218183029
+    },
+    {
+      "block": 12392485,
+      "base_fee": 28,
+      "priority_fee_p50": 999999972,
+      "gas_used_ratio": 0.4139780098949393
+    },
+    {
+      "block": 12392486,
+      "base_fee": 28,
+      "priority_fee_p50": 999999972,
+      "gas_used_ratio": 0.3821423572810046
+    },
+    {
+      "block": 12392487,
+      "base_fee": 28,
+      "priority_fee_p50": 999999972,
+      "gas_used_ratio": 0.41446525100926024
+    },
+    {
+      "block": 12392488,
+      "base_fee": 28,
+      "priority_fee_p50": 999999972,
+      "gas_used_ratio": 0.29520629863389114
+    },
+    {
+      "block": 12392489,
+      "base_fee": 27,
+      "priority_fee_p50": 999999973,
+      "gas_used_ratio": 0.485255982393826
+    },
+    {
+      "block": 12392490,
+      "base_fee": 27,
+      "priority_fee_p50": 105000000,
+      "gas_used_ratio": 0.40346057634129845
+    },
+    {
+      "block": 12392491,
+      "base_fee": 27,
+      "priority_fee_p50": 999999973,
+      "gas_used_ratio": 0.42736627587767406
+    },
+    {
+      "block": 12392492,
+      "base_fee": 27,
+      "priority_fee_p50": 999999973,
+      "gas_used_ratio": 0.3779104485448186
+    },
+    {
+      "block": 12392493,
+      "base_fee": 27,
+      "priority_fee_p50": 999999973,
+      "gas_used_ratio": 0.2845498305459132
+    },
+    {
+      "block": 12392494,
+      "base_fee": 26,
+      "priority_fee_p50": 999999974,
+      "gas_used_ratio": 0.47666579532570547
+    },
+    {
+      "block": 12392495,
+      "base_fee": 26,
+      "priority_fee_p50": 999999974,
+      "gas_used_ratio": 0.4311624560703486
+    },
+    {
+      "block": 12392496,
+      "base_fee": 26,
+      "priority_fee_p50": 999999974,
+      "gas_used_ratio": 0.3788213895690628
+    },
+    {
+      "block": 12392497,
+      "base_fee": 26,
+      "priority_fee_p50": 999999974,
+      "gas_used_ratio": 0.4332160572518952
+    },
+    {
+      "block": 12392498,
+      "base_fee": 26,
+      "priority_fee_p50": 999999974,
+      "gas_used_ratio": 0.39370234103985935
+    },
+    {
+      "block": 12392499,
+      "base_fee": 26,
+      "priority_fee_p50": 999999974,
+      "gas_used_ratio": 0.3588481010618695
+    }
+  ]
+}

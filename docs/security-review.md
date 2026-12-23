@@ -201,7 +201,7 @@ No High or Medium finding is open. After the M-1 fix the gate was rerun: forge t
 
 - The Ed25519 and SHA-512 libraries are new code. They are tested against vectors and the audit gate, not externally audited.
 - Randomized differential fuzzing against curve25519-voi in a live loop is not run; the generated vector set is the differential test.
-- Calldata cost per header is not yet measured. It is part of the benchmark phase.
+- Calldata cost per header: measured in the benchmark phase. `submitHeader` is measured as a whole transaction, calldata included, for each validator count ([BENCHMARKS.md](../BENCHMARKS.md)).
 
 ## 7. Ethereum light client on Neutron (phase 5)
 
@@ -215,7 +215,7 @@ No High or Medium finding is open. After the M-1 fix the gate was rerun: forge t
 |---|---|---|
 | cargo test | `cargo test --workspace` | 39 passed, 0 failed; 13 in the light client |
 | real-data tests | `tests/sepolia.rs` on `fixtures/sepolia.json` | A real Sepolia bootstrap, the period-P update (485/512 signers) and the period-P+1 update (478/512) rotate the committee; the latest finality update applies; two execution headers are proven; a real `eth_getProof` verifies against the proven state root with the inbox's own query type |
-| Neutron devnet | `make bench-eth-light-client` | The same data applied by neutrond v11.1.0; the proven state root matches; gas in `benchmarks/data/devnet/eth-light-client-gas.json` |
+| Neutron devnet | `make bench-eth-light-client` | The same data applied by neutrond v11.1.0; the proven state root matches; gas in [BENCHMARKS.md](../BENCHMARKS.md#gas-on-neutron) (`benchmarks/data/<date>/eth-light-client-gas.json`) |
 | cargo clippy | `cargo clippy --all-targets -- -D warnings` with the workspace's security lints | clean |
 | cargo audit | `cargo audit` | no new advisories (C-1, C-2 unchanged) |
 | cosmwasm-check | on the optimizer artifact | pass; 367,658 bytes |

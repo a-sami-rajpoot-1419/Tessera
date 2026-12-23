@@ -16,7 +16,7 @@ concurrency:
 # Toolchains are pinned so CI runs exactly what was verified locally.
 # Actions are pinned by commit SHA (tag in the trailing comment).
 env:
-  FOUNDRY_VERSION: v1.8.1
+  FOUNDRY_VERSION: v1.10.1
   RUST_TOOLCHAIN: 1.100.1
   GO_VERSION: 1.27.5
   NODE_VERSION: 26
@@ -40,6 +40,9 @@ jobs:
       - name: Build
         run: forge build --sizes
       - name: Test
+        # Also fails when a vm.snapshotGas* figure differs from snapshots/*.json.
+        env:
+          FORGE_SNAPSHOT_CHECK: "true"
         run: forge test -vvv
       - name: Gas snapshot
         run: forge snapshot --check
@@ -173,6 +176,10 @@ jobs:
         run: pnpm test
       - name: Diagrams (parse, no drift)
         run: pnpm check:diagrams
+      # The /benchmark page's summary, BENCHMARKS.md and the charts match benchmarks/data.
+      - name: Benchmark report (no drift)
+        working-directory: .
+        run: python3 benchmarks/report.py --check
       - name: Build
         run: pnpm build
       - name: Dependency audit

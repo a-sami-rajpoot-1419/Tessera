@@ -220,7 +220,7 @@ The client stores `pending[id] = {submissionHash = keccak256(abi.encode(trustedH
 
 It then emits `HeaderSubmitted` and `SubmissionPublished(id, abi.encode(trustedHeight, sub))`. The second event carries the exact preimage of `submissionHash`, which a challenge must present ([§6.4](#64-signature-challenge)). Publishing it in a log is what makes A-3 sufficient: any watcher can rebuild the submission from `eth_getLogs`, which every RPC serves. Transaction calldata is not enough, because a contract or an EIP-7702 account can call `submitHeader` internally with the submission computed from other input.
 
-**What is not checked at submission:** the Ed25519 signatures. This is the optimistic step. Checking one costs about 0.5M gas (measured: 500,286 gas for one verification over a 128-byte message, `contracts-evm/snapshots/ed25519.json`), so checking every signature of a commit crosses the 16.7M per-transaction cap (S6) at about 30 signatures (measured per N in `contracts-evm/snapshots/full-verification.json`).
+**What is not checked at submission:** the Ed25519 signatures. This is the optimistic step. Checking one costs about 0.53M gas: one verification over a 128-byte message, as a transaction under Sepolia's Osaka gas rules. Checking every signature of a commit therefore passes the 2^24 per-transaction cap (S6): it fits up to 31 signatures and not at 32 (measured per N; [BENCHMARKS.md](BENCHMARKS.md), `contracts-evm/snapshots/`).
 
 ### 6.3 CometBFT encodings
 
@@ -360,7 +360,7 @@ The contract does not depend on the total field count, which changes with forks 
 
 **Queries:** `StateRoot { block_number }` (the inbox's query), `ExecutionBlock { block_number }`, `Finalized { slot }`, `Store {}`, `Config {}`.
 
-**Measured gas** on the Neutron v11.1.0 devnet with the recorded Sepolia data (`benchmarks/data/devnet/eth-light-client-gas.json`): a finality update 355,900; an update that learns the next committee 1,631,827; one that rotates committees 2,457,561; `ProveExecutionHeader` about 186,000; instantiation 3,136,241.
+**Measured gas** on the Neutron v11.1.0 devnet with the recorded Sepolia data: [BENCHMARKS.md, Gas on Neutron](BENCHMARKS.md#gas-on-neutron) (`make bench-eth-light-client`). A finality-only update costs about 0.36M gas, and an update that rotates sync committees about 2.5M.
 
 ### 7.2 MPT message proof (verified on Neutron)
 

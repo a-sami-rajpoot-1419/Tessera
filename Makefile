@@ -1,4 +1,4 @@
-.PHONY: abi abi-check setup build test test-db test-db-down lint audit audit-contracts wasm vectors fixtures-e2e fixtures-sepolia bench-eth-light-client e2e devnet-image devnet-up devnet-down devnet-status
+.PHONY: abi abi-check setup build test test-db test-db-down lint audit audit-contracts wasm vectors fixtures-e2e fixtures-sepolia bench-gas bench-eth-light-client bench-latency-devnet bench-report bench-report-check e2e devnet-image devnet-up devnet-down devnet-status
 
 # Pinned CosmWasm optimizer (rustc 1.86); see docs/research/spikes.md.
 OPTIMIZER := cosmwasm/optimizer@sha256:7e0b9229c1a4118d0c9a2af2e7f5d95a91f264c26a2ce5681c779926e74d7f85
@@ -41,7 +41,7 @@ test-db-down:
 
 test: test-db
 	@echo "── contracts-evm ──"
-	cd contracts-evm && forge test
+	cd contracts-evm && FORGE_SNAPSHOT_CHECK=true forge test
 	@echo "── contracts-cosmwasm ──"
 	cd contracts-cosmwasm && cargo test --workspace
 	@echo "── go ──"
@@ -77,6 +77,7 @@ lint: abi-check
 	cd frontend && pnpm lint
 	cd frontend && pnpm typecheck
 	cd frontend && pnpm check:diagrams
+	python3 benchmarks/report.py --check
 
 # Dependency, secret and contract audit. Findings and their triage are in
 # docs/security-review.md.
@@ -134,9 +135,34 @@ fixtures-sepolia:
 		-slot 0x0000000000000000000000000000000000000000000000000000000000000000 \
 		-out ../contracts-cosmwasm/contracts/eth-light-client/tests/fixtures/sepolia.json
 
+# ── Benchmarks (BENCHMARKS.md) ─────────────────────────────────────────────
+# Each run refuses uncommitted changes and writes raw data with its provenance to
+# benchmarks/data/<UTC date>/; make bench-report turns benchmarks/data into the tables,
+# charts and the website's summary.
+BENCH_DIR ?= benchmarks/data/$(shell date -u +%Y-%m-%d)
+BENCH_WINDOW ?= 60
+BENCH_TRANSFERS ?= 30
+
+# Sepolia-side gas per operation (Foundry, checked against anvil receipts).
+bench-gas:
+	scripts/bench/gas-evm.sh $(BENCH_DIR)
+
 # Gas of the eth-light-client on the local Neutron devnet, with the recorded Sepolia data.
 bench-eth-light-client: wasm
-	scripts/devnet/eth-light-client-gas.sh benchmarks/data/devnet/eth-light-client-gas.json
+	scripts/bench/require-clean.sh
+	scripts/devnet/eth-light-client-gas.sh $(BENCH_DIR)/eth-light-client-gas.json
+
+# Neutron -> Sepolia latency on the devnet:
+#   make bench-latency-devnet BENCH_WINDOW=60 BENCH_TRANSFERS=30
+bench-latency-devnet: wasm test-db
+	scripts/bench/latency-devnet.sh $(BENCH_WINDOW) $(BENCH_TRANSFERS) $(BENCH_DIR)
+
+bench-report:
+	python3 benchmarks/report.py
+
+# CI: the committed tables, charts and website summary match benchmarks/data.
+bench-report-check:
+	python3 benchmarks/report.py --check
 
 # ── Local devnet ────────────────────────────────────────────────────────────
 # To start over from a fresh genesis: run make devnet-down, delete

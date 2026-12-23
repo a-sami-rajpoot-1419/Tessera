@@ -180,9 +180,14 @@ Adding a new source chain = implementing this interface in a new Go file under `
 
 ## Live System Visibility
 
-Every component of the architecture above emits structured data that the frontend renders in real time. The benchmark page summarises end-to-end performance — proof fetch latency, transformation time, on-chain submission gas, and the full source-to-destination wall-clock — across recent submissions on both directions.
+Every component of the architecture above emits structured data that the frontend renders in real time. The benchmark page shows measured performance. It covers:
 
-![Benchmark page summarising end-to-end performance metrics.](./images/06-benchmark-desktop.png)
+- gas per operation on both chains;
+- the optimistic header against checking every signature, for each validator count;
+- Neutron → Sepolia latency by stage, from block timestamps;
+- the cost per transfer.
+
+Each figure links to the raw data and the commit it was measured at. The method is in [BENCHMARKS.md](../BENCHMARKS.md).
 
 This is what gives operators a single glance into whether the proof pipeline is healthy, where latency is concentrated, and how each plugin (Ethereum, Tendermint) is performing.
 

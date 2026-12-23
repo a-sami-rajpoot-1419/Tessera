@@ -178,6 +178,10 @@ func cmdLightClientSynthetic(args []string) error {
 		{name: "adjacent-4", n: 4, skip: 1, forged: -1, torsion: -1},
 		{name: "adjacent-10", n: 10, skip: 1, forged: -1, torsion: -1},
 		{name: "adjacent-25", n: 25, skip: 1, forged: -1, torsion: -1},
+		// 31 and 32 bracket the validator count at which checking every signature in one
+		// transaction passes the 2^24 per-transaction gas cap (BENCHMARKS.md).
+		{name: "adjacent-31", n: 31, skip: 1, forged: -1, torsion: -1},
+		{name: "adjacent-32", n: 32, skip: 1, forged: -1, torsion: -1},
 		{name: "adjacent-50", n: 50, skip: 1, forged: -1, torsion: -1},
 		{name: "adjacent-100", n: 100, skip: 1, forged: -1, torsion: -1},
 		{name: "adjacent-150", n: 150, skip: 1, forged: -1, torsion: -1},
