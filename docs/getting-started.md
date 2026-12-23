@@ -52,6 +52,7 @@ This builds the contracts, deploys them to both chains, starts the relayers and 
 | E3 | An attacker submits a header with a corrupted signature. A watcher challenges it, and the attacker's bond is slashed. |
 | E8 | A relayer is stopped halfway through a transfer and restarted. The transfer still completes exactly once. |
 | E7 | A user delivers their own transfer with no executor running. |
+| E12 | Every watcher is down, so a forged header becomes final. A restarted watcher reports it, the guardian freezes the light client, the owner recovers it, and the next transfer is delivered. |
 | API and pages | The website's figures match what the chains report. |
 
 The run stops at the first failed check and prints where it kept its logs.

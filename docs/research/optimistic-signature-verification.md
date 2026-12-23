@@ -62,14 +62,14 @@ Gas is for whole transactions under the Osaka rules, on synthetic commits in whi
 <!-- generated:validators -->
 | Validators | Submit + finalize | Challenge one signature | Check every signature | Fits in one transaction |
 |---:|---:|---:|---:|---|
-| 4 | 470,449 | 583,443 | 2,155,222 | Yes |
-| 10 | 547,840 | 609,380 | 5,339,358 | Yes |
-| 25 | 741,966 | 658,371 | 13,409,762 | Yes |
-| 31 | 819,586 | 684,858 | 16,613,838 | Yes |
-| 32 | 832,323 | 681,623 | 17,204,383 | **No** |
-| 50 | 1,067,666 | 745,656 | 27,043,762 | **No** |
-| 100 | 1,727,416 | 946,119 | 55,329,109 | **No** |
-| 150 | 2,405,431 | 1,124,827 | 84,513,236 | **No** |
+| 4 | 474,052 | 583,465 | 2,155,222 | Yes |
+| 10 | 551,443 | 609,402 | 5,339,358 | Yes |
+| 25 | 745,571 | 658,393 | 13,409,762 | Yes |
+| 31 | 823,192 | 684,880 | 16,613,838 | Yes |
+| 32 | 835,929 | 681,645 | 17,204,383 | **No** |
+| 50 | 1,071,274 | 745,678 | 27,043,762 | **No** |
+| 100 | 1,731,031 | 946,141 | 55,329,109 | **No** |
+| 150 | 2,409,052 | 1,124,849 | 84,513,236 | **No** |
 <!-- /generated:validators -->
 
 - Submitting and finalizing costs less than checking every signature at every size measured.

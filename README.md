@@ -69,8 +69,8 @@ These figures come from local chains, not a public testnet.
 
 | Measurement | Result |
 |---|---:|
-| Submit and finalize a header, 150 validators | <!-- v:optimistic_150 -->2,405,431<!-- /v --> gas |
-| Challenge one signature, 150 validators | <!-- v:challenge_150 -->1,124,827<!-- /v --> gas |
+| Submit and finalize a header, 150 validators | <!-- v:optimistic_150 -->2,409,052<!-- /v --> gas |
+| Challenge one signature, 150 validators | <!-- v:challenge_150 -->1,124,849<!-- /v --> gas |
 | Check every signature, 150 validators | <!-- v:full_150 -->84,513,236<!-- /v --> gas |
 | Neutron → Sepolia transfer, median time with a <!-- v:w60 -->60<!-- /v --> s window (<!-- v:n2s_samples_w60 -->30<!-- /v --> transfers) | <!-- v:n2s_total_w60 -->71.5<!-- /v --> s |
 | Ethereum gas per Neutron → Sepolia transfer | <!-- v:n2s_gas -->750,929<!-- /v --> |

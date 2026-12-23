@@ -286,10 +286,12 @@ func TestDecodeSepoliaEvents(t *testing.T) {
 		b.log("BondManager", c.BondManager, "Slashed", 11, []common.Hash{addrTopic(relayer), addrTopic(challenger)},
 			big.NewInt(5e15), big.NewInt(5e15)),
 		b.log("TesseraInbox", c.Inbox, "MessageExecuted", 12, []common.Hash{inID, addrTopic(relayer)}),
+		b.log("TendermintLightClient", c.TendermintLightClient, "Frozen", 13, []common.Hash{addrTopic(user)}),
+		b.log("TendermintLightClient", c.TendermintLightClient, "Recovered", 14, []common.Hash{uintTopic(60)}, common.HexToHash("0xcc")),
 	}
 	ops, err := d.decode(logs, blockTimes)
 	require.NoError(t, err)
-	require.Len(t, ops, 6, "ownership events are not indexed; the vault's Locked only supplies the sender")
+	require.Len(t, ops, 7, "ownership and freeze events are not indexed; the vault's Locked only supplies the sender")
 	require.NoError(t, applyAll(t, s, ops))
 	require.NoError(t, applyAll(t, s, ops), "indexing the same logs again is a no-op")
 
@@ -305,6 +307,13 @@ func TestDecodeSepoliaEvents(t *testing.T) {
 	var idx int32
 	require.NoError(t, env.Super.QueryRow(ctx, "select status, challenger, challenged_index from public.tm_headers").Scan(&status, &chal, &idx))
 	require.Equal(t, []any{"rejected", "0x" + hex.EncodeToString(challenger.Bytes()), int32(3)}, []any{status, chal, idx})
+
+	var recBlock, recHeight int64
+	var recIndex int32
+	var recHash []byte
+	require.NoError(t, env.Super.QueryRow(ctx, "select block, log_index, height, app_hash from tessera.tm_recoveries").
+		Scan(&recBlock, &recIndex, &recHeight, &recHash))
+	require.Equal(t, []any{int64(14), int32(10), int64(60), common.HexToHash("0xcc").Bytes()}, []any{recBlock, recIndex, recHeight, recHash})
 
 	var kinds []string
 	require.NoError(t, env.Super.QueryRow(ctx, "select array_agg(kind order by block) from public.bond_events").Scan(&kinds))

@@ -24,6 +24,7 @@ contract TendermintLightClientTest is Test {
     address internal relayer = makeAddr("relayer");
     address internal relayer2 = makeAddr("relayer2");
     address internal watcher = makeAddr("watcher");
+    address internal guardian = makeAddr("guardian");
 
     TendermintLightClient internal lc;
     BondManager internal bonds;
@@ -45,7 +46,15 @@ contract TendermintLightClientTest is Test {
 
     function _deploy(CometFixture.Fx memory f) internal {
         lc = new TendermintLightClient(
-            f.chainId, TRUSTING, DRIFT, W, MIN_BOND, f.trustedHeight, f.trusted, address(this)
+            f.chainId,
+            TRUSTING,
+            DRIFT,
+            W,
+            MIN_BOND,
+            f.trustedHeight,
+            f.trusted,
+            address(this),
+            guardian
         );
         bonds = lc.bonds();
         vm.warp(f.timeNs / 1e9 + 1);
@@ -521,6 +530,178 @@ contract TendermintLightClientTest is Test {
         assertEq(lc.latestHeight(), f.height + 1000);
     }
 
+    function test_guardianOrOwnerFreezes() public {
+        (CometFixture.Fx memory f, T.HeaderSubmission memory s) = _setup("devnet-adjacent");
+        vm.prank(relayer);
+        vm.expectRevert(T.NotGuardianOrOwner.selector);
+        lc.freeze();
+
+        vm.expectEmit(address(lc));
+        emit T.Frozen(guardian);
+        vm.prank(guardian);
+        lc.freeze();
+        assertTrue(lc.frozen());
+        vm.expectRevert(T.ClientFrozen.selector);
+        lc.finalizedAppHash(f.trustedHeight);
+        vm.expectRevert(T.ClientFrozen.selector);
+        _submit(f, s, relayer);
+        vm.prank(guardian);
+        vm.expectRevert(T.ClientFrozen.selector);
+        lc.freeze();
+
+        // The guardian can stop the client, never choose what it trusts.
+        vm.prank(guardian);
+        vm.expectRevert(
+            abi.encodeWithSelector(Ownable.OwnableUnauthorizedAccount.selector, guardian)
+        );
+        lc.recover(f.trustedHeight, f.trusted);
+        lc.recover(f.trustedHeight, f.trusted);
+        lc.freeze(); // the owner
+        assertTrue(lc.frozen());
+    }
+
+    function test_setGuardian() public {
+        _setup("devnet-adjacent");
+        assertEq(lc.guardian(), guardian);
+        vm.prank(guardian);
+        vm.expectRevert(
+            abi.encodeWithSelector(Ownable.OwnableUnauthorizedAccount.selector, guardian)
+        );
+        lc.setGuardian(relayer);
+        vm.expectRevert(T.InvalidParameter.selector);
+        lc.setGuardian(address(0));
+        vm.expectEmit(address(lc));
+        emit T.GuardianSet(relayer2);
+        lc.setGuardian(relayer2);
+        vm.prank(guardian);
+        vm.expectRevert(T.NotGuardianOrOwner.selector);
+        lc.freeze();
+        vm.prank(relayer2);
+        lc.freeze();
+    }
+
+    /// @dev A header still pending at recovery is discarded even when its window closes after
+    /// it, and the same header can then be submitted against the recovered state.
+    function test_recoveryDiscardsPendingHeaders() public {
+        (CometFixture.Fx memory f, T.HeaderSubmission memory s) = _setup("devnet-adjacent");
+        bytes32 id = _submit(f, s, relayer);
+        assertEq(lc.pendingHeader(id).epoch, 0);
+        vm.prank(guardian);
+        lc.freeze();
+        lc.recover(f.trustedHeight, f.trusted);
+        assertEq(lc.epoch(), 1);
+
+        vm.warp(block.timestamp + W);
+        vm.expectEmit(address(lc));
+        emit T.HeaderDiscarded(id);
+        lc.finalize(id);
+        assertEq(bonds.accountOf(relayer).locked, 0);
+        vm.expectRevert(abi.encodeWithSelector(T.NotFinalized.selector, f.height));
+        lc.finalizedAppHash(f.height);
+
+        id = _submit(f, s, relayer);
+        vm.warp(block.timestamp + W);
+        lc.finalize(id);
+        assertEq(lc.finalizedAppHash(f.height), f.appHash);
+    }
+
+    /// @dev Freezing and recovering do not save a forger's bond inside the window.
+    function test_forgedHeaderIsSlashedAfterRecovery() public {
+        (CometFixture.Fx memory f, T.HeaderSubmission memory s) =
+            _setup("synthetic-forged-signature");
+        bytes32 id = _submit(f, s, relayer);
+        lc.freeze();
+        lc.recover(f.trustedHeight, f.trusted);
+        vm.prank(watcher);
+        lc.challengeSignature(id, f.trustedHeight, s, 2);
+        assertEq(bonds.accountOf(relayer).balance, 1 ether - MIN_BOND);
+    }
+
+    // ── A missed forgery (assumption A-3 broken) is contained by freeze and recover
+    // ─
+
+    /// @dev If every watcher misses one window, a forged header can name the forger's own key
+    /// as the next validator set. The headers after it carry valid signatures and can sit at
+    /// heights the source chain has not reached, so no challenge or conflict stops them.
+    function test_missedForgeryIsFrozenAndRecovered() public {
+        (CometFixture.Fx memory f, T.HeaderSubmission memory real) = _setup("devnet-adjacent");
+        (bytes32 pub, bytes32 key) = vm.createEd25519Key(bytes32(uint256(1)));
+        T.Validator[] memory own = new T.Validator[](1);
+        own[0] = T.Validator({ pubKey: pub, power: 100 });
+
+        T.HeaderSubmission memory forged = f.sub();
+        forged.header.appHash = keccak256("forged");
+        forged.header.nextValidatorsHash = harness.validatorSetHash(own);
+        forged.commit.blockHash = harness.headerHash(forged.header);
+        bytes32 id = _submit(f, forged, relayer2);
+        vm.warp(block.timestamp + W);
+        lc.finalize(id);
+
+        uint64 far = f.height + 1_000_000;
+        T.HeaderSubmission memory next = _signedBy(f, own, key, far);
+        vm.prank(relayer2);
+        id = lc.submitHeader(f.height, next);
+        vm.expectRevert(abi.encodeWithSelector(T.SignatureValid.selector, 0));
+        lc.challengeSignature(id, f.height, next, 0);
+        vm.warp(block.timestamp + W);
+        lc.finalize(id);
+        assertEq(lc.latestHeight(), far);
+        vm.expectRevert(abi.encodeWithSelector(T.AlreadyFinalized.selector, f.height));
+        _submit(f, real, relayer);
+
+        // One more forged header is pending when the guardian acts.
+        T.HeaderSubmission memory last = _signedBy(f, own, key, far + 1);
+        vm.prank(relayer2);
+        id = lc.submitHeader(far, last);
+        vm.prank(guardian);
+        lc.freeze();
+        lc.recover(f.trustedHeight, f.trusted);
+
+        assertEq(lc.latestHeight(), f.trustedHeight);
+        vm.expectRevert(abi.encodeWithSelector(T.NotFinalized.selector, f.height));
+        lc.finalizedAppHash(f.height);
+        vm.expectRevert(abi.encodeWithSelector(T.NotFinalized.selector, far));
+        lc.finalizedAppHash(far);
+        // Neither the forged states nor the forged validator set can be built on again.
+        vm.prank(relayer2);
+        vm.expectRevert(abi.encodeWithSelector(T.NotFinalized.selector, far));
+        lc.submitHeader(far, last);
+        vm.warp(block.timestamp + W);
+        lc.finalize(id);
+        vm.expectRevert(abi.encodeWithSelector(T.NotFinalized.selector, far + 1));
+        lc.finalizedAppHash(far + 1);
+
+        // The real chain continues from the recovered state.
+        id = _submit(f, real, relayer);
+        vm.warp(block.timestamp + W);
+        lc.finalize(id);
+        assertEq(lc.finalizedAppHash(f.height), f.appHash);
+        assertEq(lc.latestHeight(), f.height);
+    }
+
+    function _signedBy(
+        CometFixture.Fx memory f,
+        T.Validator[] memory own,
+        bytes32 key,
+        uint64 height
+    ) internal view returns (T.HeaderSubmission memory s) {
+        s = f.sub();
+        s.header.height = height;
+        s.header.timeSeconds = uint64(block.timestamp);
+        s.header.appHash = keccak256(abi.encode("forged", height));
+        s.header.validatorsHash = harness.validatorSetHash(own);
+        s.header.nextValidatorsHash = s.header.validatorsHash;
+        s.validators = own;
+        s.trustedValidators = own;
+        s.trustedIndex = new uint256[](1);
+        T.CommitSig[] memory sigs = new T.CommitSig[](1);
+        sigs[0] = s.commit.signatures[0];
+        sigs[0].flag = 2;
+        s.commit.signatures = sigs;
+        s.commit.blockHash = harness.headerHash(s.header);
+        sigs[0].signature = vm.signEd25519("", harness.voteSignBytes(s, 0), key);
+    }
+
     function test_finalizeUnknown() public {
         _setup("devnet-adjacent");
         vm.expectRevert(abi.encodeWithSelector(T.UnknownPending.selector, bytes32(uint256(1))));
@@ -530,32 +711,44 @@ contract TendermintLightClientTest is Test {
     function test_constructorRejectsBadParameters() public {
         CometFixture.Fx memory f = CometFixture.load("devnet-adjacent");
         vm.expectRevert(T.InvalidParameter.selector);
-        new TendermintLightClient("", TRUSTING, DRIFT, W, MIN_BOND, 1, f.trusted, address(this));
-        vm.expectRevert(T.InvalidParameter.selector);
-        new TendermintLightClient(f.chainId, W, DRIFT, W, MIN_BOND, 1, f.trusted, address(this));
-        vm.expectRevert(T.InvalidParameter.selector);
         new TendermintLightClient(
-            f.chainId, TRUSTING, DRIFT, 0, MIN_BOND, 1, f.trusted, address(this)
+            "", TRUSTING, DRIFT, W, MIN_BOND, 1, f.trusted, address(this), guardian
         );
         vm.expectRevert(T.InvalidParameter.selector);
         new TendermintLightClient(
-            f.chainId, TRUSTING, DRIFT, W, MIN_BOND, 0, f.trusted, address(this)
+            f.chainId, W, DRIFT, W, MIN_BOND, 1, f.trusted, address(this), guardian
+        );
+        vm.expectRevert(T.InvalidParameter.selector);
+        new TendermintLightClient(
+            f.chainId, TRUSTING, DRIFT, 0, MIN_BOND, 1, f.trusted, address(this), guardian
+        );
+        vm.expectRevert(T.InvalidParameter.selector);
+        new TendermintLightClient(
+            f.chainId, TRUSTING, DRIFT, W, MIN_BOND, 0, f.trusted, address(this), guardian
+        );
+        vm.expectRevert(T.InvalidParameter.selector);
+        new TendermintLightClient(
+            f.chainId, TRUSTING, DRIFT, W, MIN_BOND, 1, f.trusted, address(this), address(0)
         );
         T.ConsensusState memory zero;
         vm.expectRevert(T.InvalidParameter.selector);
-        new TendermintLightClient(f.chainId, TRUSTING, DRIFT, W, MIN_BOND, 1, zero, address(this));
+        new TendermintLightClient(
+            f.chainId, TRUSTING, DRIFT, W, MIN_BOND, 1, zero, address(this), guardian
+        );
         vm.expectRevert(BondManager.InvalidParameter.selector);
-        new TendermintLightClient(f.chainId, TRUSTING, DRIFT, W, 1, 1, f.trusted, address(this));
+        new TendermintLightClient(
+            f.chainId, TRUSTING, DRIFT, W, 1, 1, f.trusted, address(this), guardian
+        );
     }
 
     function test_withdrawalDelayIsMaxOfTwoWindowsAndOneHour() public {
         CometFixture.Fx memory f = CometFixture.load("devnet-adjacent");
         TendermintLightClient a = new TendermintLightClient(
-            f.chainId, 3 hours, DRIFT, W, MIN_BOND, 1, f.trusted, address(this)
+            f.chainId, 3 hours, DRIFT, W, MIN_BOND, 1, f.trusted, address(this), guardian
         );
         assertEq(a.bonds().withdrawalDelay(), 1 hours);
         TendermintLightClient b = new TendermintLightClient(
-            f.chainId, 3 hours, DRIFT, 1 hours, MIN_BOND, 1, f.trusted, address(this)
+            f.chainId, 3 hours, DRIFT, 1 hours, MIN_BOND, 1, f.trusted, address(this), guardian
         );
         assertEq(b.bonds().withdrawalDelay(), 2 hours);
     }

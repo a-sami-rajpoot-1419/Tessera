@@ -86,6 +86,7 @@ Off-chain relayers carry headers, light-client updates and proofs. They are untr
 | I-6 | **Liveness.** Header relaying, light-client updates and message execution are permissionless. |
 | I-7 | **Accountability.** A Tendermint header containing an invalid counted signature can be rejected within the challenge window by anyone, and its submitter loses the locked bond. |
 | I-8 | **Freeze on conflict.** If two different headers are finalized for the same height, the Tendermint light client freezes and no message can be executed against it. |
+| I-9 | **Clean recovery.** After the Tendermint light client is recovered, no state finalized and no header submitted before the recovery is ever used again. |
 
 ## 4. Identifiers and messages
 
@@ -290,12 +291,14 @@ A verifier that is stricter would let a challenger slash an honest relayer. One 
 ### 6.6 Finalization and misbehaviour
 
 `finalize(bytes32 pendingId)`: anyone may call it once `block.timestamp ≥ deadline`.
-- If the client is frozen: the pending header is discarded, the submitter's bond is unlocked, and `HeaderDiscarded(pendingId)` is emitted. Nothing is stored.
+- If the client is frozen, or was recovered after the header was submitted (the pending header's `epoch` is not the current one): the pending header is discarded, the submitter's bond is unlocked, and `HeaderDiscarded(pendingId)` is emitted. Nothing is stored.
 - If no consensus state is finalized at `height`: store it, unlock the submitter's bond, and emit `HeaderFinalized(height, appHash)`.
 - If a **different** consensus state is already finalized at `height`: set `frozen = true` and emit `Misbehaviour(height)`. A frozen client accepts no submissions or executions until the owner recovers it ([§10](#10-governance-safety-rails-and-upgrades)).
 - If an **identical** one exists: just unlock the bond.
 
-Header states: `Pending → Finalized`, `Pending → Rejected`, and `Finalized + conflicting Finalized → Frozen`.
+Header states: `Pending → Finalized`, `Pending → Rejected`, `Pending → Discarded`, and `Finalized + conflicting Finalized → Frozen`.
+
+A conflict is found only between headers that were pending at the same time: once a height is finalized, `submitHeader` refuses another header for it (check 2). A forged header that outlives its window is therefore stopped by `freeze()` ([§10](#10-governance-safety-rails-and-upgrades)), not by submitting the real one.
 
 ### 6.7 ICS23 message proof (verified on Sepolia)
 
@@ -421,7 +424,7 @@ Each destination app has a token bucket with capacity `C` that refills linearly 
 | Role | Bonded? | Action |
 |---|---|---|
 | Header relayer | Yes, ETH in `BondManager` | `submitHeader`, `finalize` |
-| Watcher | No | Verifies every signature of every pending header off-chain; calls `challengeSignature` on an invalid one |
+| Watcher | No | Verifies every signature of every pending header off-chain; calls `challengeSignature` on an invalid one. Compares each finalized state with the source chain's block and alerts the guardian on a difference |
 | ETH updater | No | `Update`, `ProveExecutionHeader` on Neutron |
 | Executor | No | `execute` on either chain; earns the message fee |
 | User | No | Can do any of the above for their own message |
@@ -458,7 +461,8 @@ Relayers keep an index of chain data in Postgres (Supabase in the deployment). I
 - **Ownership:** every owned contract uses two-step transfer (`Ownable2Step`; on CosmWasm, `propose_owner` then `accept_owner`).
 - **Pause:** a guardian address, separate from the owner, can pause apps (no sends, no executions). Only the owner unpauses.
 - **No proxies.** An upgrade means deploying new contracts and re-registering. Message IDs include `srcApp` and `dstApp`, so old messages cannot be replayed into new apps.
-- **Light-client recovery:** if the Tendermint client is frozen, or its latest consensus state is past the trusting period, the owner may install a new trusted consensus state with `recover(height, consensusState)` (non-zero height and timestamp). It clears `frozen`. Otherwise it reverts `RecoveryNotNeeded`. This is a trusted action, documented as such in the threat model. On mainnet it would sit behind a timelock and multisig.
+- **Light-client freeze:** the Tendermint client has its own guardian, set at deployment and changed only by the owner (`setGuardian`). The guardian or the owner can call `freeze()` at any time. It has the same effect as a conflict (I-8) and emits `Frozen(by)`. The guardian cannot unfreeze the client or choose any state. Freezing answers a forged header that was finalized because no watcher challenged it: that header can name the forger's own key as the next validator set, and the headers built on it are validly signed, so neither a challenge nor a conflict stops them.
+- **Light-client recovery:** if the Tendermint client is frozen, or its latest consensus state is past the trusting period, the owner may restart it from one trusted consensus state with `recover(height, consensusState)` (non-zero height and timestamp). It starts a new `epoch`: every consensus state and pending header of earlier epochs is dropped (I-9), `latestHeight` becomes `height` even when that is lower, and `frozen` is cleared. A dropped pending header can still be challenged inside its window; otherwise `finalize` discards it and unlocks the bond. Without a freeze or an expiry, `recover` reverts `RecoveryNotNeeded`. This is a trusted action, documented as such in the threat model. On mainnet it would sit behind a timelock and multisig.
 - **Ethereum fork schedule:** the owner may add an entry for a future epoch only. An SSZ layout change requires a contract migration.
 
 ## 11. Conformance and test vectors
@@ -492,6 +496,8 @@ v2 replaces all v1 requirements. Each requirement is tested by the test named in
 | R-TLC-10 | Challenge verifies exactly one signature, ZIP-215 | 6.4, 6.5 |
 | R-TLC-11 | 50/50 slash of the locked bond | 6.4 |
 | R-TLC-12 | Freeze on conflicting finalization | 6.6 |
+| R-TLC-13 | The guardian or the owner can freeze the client; only the owner recovers it | 10 |
+| R-TLC-14 | A recovery drops every earlier state and pending header | 6.6, 10 |
 | R-ICS-1 | ICS23 IavlSpec + TendermintSpec verification with spec validation | 6.7 |
 | R-ELC-1 | Sync-committee update per consensus-specs, ≥ 342 participants | 7.1 |
 | R-ELC-2 | Execution header proven by hash, `stateRoot` from field 3 | 7.1 |

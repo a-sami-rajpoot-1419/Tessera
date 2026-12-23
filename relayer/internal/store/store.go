@@ -201,6 +201,28 @@ func (w Writer) RecordHeaderResolved(ctx context.Context, r HeaderResolved) (boo
 	return changed, mapErr("record header resolved", err)
 }
 
+// ClientRecovered is a TendermintLightClient Recovered event (SPEC §10): the state the
+// client starts from, at deployment and after each recovery. Earlier headers no longer count.
+type ClientRecovered struct {
+	Tx        Hash
+	LogIndex  int32
+	Block     uint64
+	BlockTime time.Time
+	Height    uint64
+	AppHash   Hash
+}
+
+func (w Writer) RecordClientRecovered(ctx context.Context, r ClientRecovered) (bool, error) {
+	ints, err := heights(map[string]uint64{"block": r.Block, "height": r.Height})
+	if err != nil {
+		return false, err
+	}
+	var inserted bool
+	err = w.q.QueryRow(ctx, "select tessera_api.record_tm_recovery($1, $2, $3, $4, $5, $6)",
+		r.Tx[:], r.LogIndex, ints["block"], r.BlockTime, ints["height"], r.AppHash[:]).Scan(&inserted)
+	return inserted, mapErr("record client recovery", err)
+}
+
 // EthUpdate is an eth-light-client update on Neutron (SPEC §7.1).
 type EthUpdate struct {
 	Tx            Hash

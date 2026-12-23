@@ -11,6 +11,10 @@
 #   E7  A visitor delivers their own transfer with no executor running: a burn through the
 #       website's API (signed as Keplr signs), then the website's execute call from the
 #       visitor's own Sepolia wallet.
+#   E12 With every watcher down, a forged header claiming a false state root outlives its
+#       window and is finalized. A restarted watcher reports it, the guardian freezes the
+#       client, the owner recovers it from a real Neutron header, the forged state is gone and
+#       a new transfer is delivered. Skipped in benchmark runs.
 #   eth-updater (when SEPOLIA_BEACON_URL is set): real Sepolia light-client updates are
 #       applied to the Neutron eth-light-client.
 #   API  The website's server (frontend, production build) on the same chains and index:
@@ -141,9 +145,13 @@ start_a() {
 }
 start_a
 # shellcheck disable=SC2030,SC2031
-(common; export TESSERA_OPERATOR=operator-b TESSERA_HTTP_ADDR=127.0.0.1:9202 RELAYER_EVM_PRIVATE_KEY=$RELAYER_B_KEY
-  exec "$WORK/tessera" run --roles watcher) >"$WORK/operator-b.log" 2>&1 &
-PIDS+=($!)
+start_b() {
+  (common; export TESSERA_OPERATOR=operator-b TESSERA_HTTP_ADDR=127.0.0.1:9202 RELAYER_EVM_PRIVATE_KEY=$RELAYER_B_KEY
+    exec "$WORK/tessera" run --roles watcher) >>"$WORK/operator-b.log" 2>&1 &
+  PID_B=$!
+  PIDS+=("$PID_B")
+}
+start_b
 ready() { curl -sf 127.0.0.1:9201/readyz >/dev/null && curl -sf 127.0.0.1:9202/readyz >/dev/null; }
 wait_for 60 "operators ready" ready
 pass "operators ready ($ROLES_A | watcher)"
@@ -463,6 +471,52 @@ if [ "${E2E_BENCH_TRANSFERS:-0}" -gt 0 ]; then
   done <"$E2E_BENCH_OUT.part"
   rm -f "$E2E_BENCH_OUT.part"
   pass "bench: $E2E_BENCH_TRANSFERS transfers recorded in $E2E_BENCH_OUT (W=${W}s)"
+fi
+
+# E12: the case one honest watcher prevents, and the way back from it.
+if [ "${E2E_BENCH_TRANSFERS:-0}" -eq 0 ]; then
+  kill "$PID_A" "$PID_B"
+  wait "$PID_A" "$PID_B" 2>/dev/null || true
+  [ -n "${C_NAME:-}" ] && docker rm -f "$C_NAME" >/dev/null 2>&1
+  FALSE_HASH=$(cast keccak "e2e forged state $$")
+  (common; ADVERSARY_EVM_PRIVATE_KEY=$ADVERSARY_KEY "$WORK/tessera-adversary" -app-hash "$FALSE_HASH") >"$WORK/adversary-e12.log" 2>&1 ||
+    { cat "$WORK/adversary-e12.log" >&2; fail "E12 forged header not submitted"; }
+  FORGED=$(grep '"forged header submitted"' "$WORK/adversary-e12.log")
+  FORGED_ID=$(jq -r .pending_id <<<"$FORGED") FORGED_H=$(jq -r .height <<<"$FORGED")
+  forged_final() {
+    cast send "$LC" "finalize(bytes32)" "$FORGED_ID" --rpc-url "$RPC" --private-key "$ADVERSARY_KEY" >/dev/null 2>&1
+  }
+  wait_for $((W + 30)) "E12 unwatched forged header finalized" forged_final
+  eq "$(cast call "$LC" "finalizedAppHash(uint64)(bytes32)" "$FORGED_H" --rpc-url "$RPC")" "$FALSE_HASH" "E12 forged state"
+
+  start_b
+  reported_b() { grep '"the light client finalized a state Neutron never had' "$WORK/operator-b.log" | grep -q "\"height\":$FORGED_H,"; }
+  wait_for 30 "E12 watcher reports the forged state" reported_b
+  curl -s 127.0.0.1:9202/metrics | grep -q 'tessera_role_alerts_total{alert="state_mismatch",role="watcher"}' || fail "E12 state_mismatch alert"
+
+  # The deployer is both guardian and owner here.
+  cast send "$LC" "freeze()" --rpc-url "$RPC" --private-key "$DEPLOYER_KEY" >/dev/null
+  cast call "$LC" "finalizedAppHash(uint64)(bytes32)" "$FORGED_H" --rpc-url "$RPC" >/dev/null 2>&1 && fail "E12 frozen client still serves states"
+  api12() { curl -sS -H 'x-forwarded-for: 198.51.100.12' "$WEB/api/v1/$1"; }
+  shown_frozen() { [ "$(api12 network/overview | jq -r .params.lightClient.frozen)" = true ]; }
+  wait_for 60 "E12 website shows the freeze" shown_frozen
+
+  # Recover from a real header, read as deploy.sh reads the first one.
+  TRUSTED=$(($(curl -sf http://127.0.0.1:26657/status | jq -r .result.sync_info.latest_block_height) - 1))
+  H=$(curl -sf "http://127.0.0.1:26657/commit?height=$TRUSTED" | jq .result.signed_header.header)
+  STATE="(0x$(jq -r .app_hash <<<"$H"),0x$(jq -r .validators_hash <<<"$H"),0x$(jq -r .next_validators_hash <<<"$H"),$(date -d "$(jq -r .time <<<"$H")" +%s%N))"
+  cast send "$LC" "recover(uint64,(bytes32,bytes32,bytes32,uint64))" "$TRUSTED" "$STATE" --rpc-url "$RPC" --private-key "$DEPLOYER_KEY" >/dev/null
+  cast call "$LC" "finalizedAppHash(uint64)(bytes32)" "$FORGED_H" --rpc-url "$RPC" >/dev/null 2>&1 && fail "E12 forged state survived the recovery"
+
+  case ,$ROLES_A, in *,executor,*) ;; *) ROLES_A=$ROLES_A,executor ;; esac
+  start_a
+  wait_for 60 "operators ready after the recovery" ready
+  R4=$(printf 'e2e-recipient-4-%s' "$$" | sha256sum | cut -c1-40)
+  burn "$R4" 100000000000000000000 1000000000000000000
+  wait_for "$DELIVERY_WAIT" "E12 recipient paid after the recovery" paid "$R4" 99000000000000000000
+  dropped() { [ "$(sql "$DB_NAME" "select superseded from public.tm_headers where pending_id = '$FORGED_ID'")" = t ]; }
+  wait_for "$INDEX_WAIT" "E12 index marks the forged header as dropped" dropped
+  pass "E12 missed forgery at height $FORGED_H: reported by a watcher, frozen, recovered at $TRUSTED, forged state gone, next transfer delivered"
 fi
 
 # E2E_HOLD_SECONDS keeps the chains, operators and website running after the checks, to

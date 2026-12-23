@@ -1,13 +1,16 @@
 package roles
 
 import (
+	"bytes"
 	"math/big"
 	"testing"
 	"time"
 
+	cmttypes "github.com/cometbft/cometbft/types"
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/core/types"
 
+	"github.com/tessera-bridge/tessera/internal/contracts"
 	"github.com/tessera-bridge/tessera/internal/ethereum"
 	"github.com/tessera-bridge/tessera/internal/store"
 )
@@ -141,5 +144,36 @@ func TestSubmittedHeaderReadsTheReceipt(t *testing.T) {
 	}
 	if _, _, err := submittedHeader(lc, []*types.Log{other}); err == nil {
 		t.Fatal("an event from another contract was accepted")
+	}
+}
+
+// The watcher tells a state Neutron had from one it never had, and from one its own Neutron
+// node cannot judge yet.
+func TestSameState(t *testing.T) {
+	at := time.Unix(1_700_000_000, 123).UTC()
+	header := func(height int64, tm time.Time) *cmttypes.Header {
+		return &cmttypes.Header{Height: height, Time: tm, AppHash: bytes.Repeat([]byte{1}, 32),
+			ValidatorsHash: bytes.Repeat([]byte{2}, 32), NextValidatorsHash: bytes.Repeat([]byte{3}, 32)}
+	}
+	good := contracts.ConsensusState{AppHash: [32]byte(bytes.Repeat([]byte{1}, 32)), ValidatorsHash: [32]byte(bytes.Repeat([]byte{2}, 32)),
+		NextValidatorsHash: [32]byte(bytes.Repeat([]byte{3}, 32)), TimestampNs: uint64(at.UnixNano())}
+	with := func(f func(*contracts.ConsensusState)) contracts.ConsensusState { c := good; f(&c); return c }
+	for _, tc := range []struct {
+		name           string
+		cs             contracts.ConsensusState
+		h              *cmttypes.Header
+		matches, known bool
+	}{
+		{"Neutron's own state", good, header(100, at), true, true},
+		{"another app hash", with(func(c *contracts.ConsensusState) { c.AppHash[0]++ }), header(100, at), false, true},
+		{"another validator set", with(func(c *contracts.ConsensusState) { c.ValidatorsHash[0]++ }), header(100, at), false, true},
+		{"another next validator set", with(func(c *contracts.ConsensusState) { c.NextValidatorsHash[0]++ }), header(100, at), false, true},
+		{"another time", with(func(c *contracts.ConsensusState) { c.TimestampNs++ }), header(100, at), false, true},
+		{"above Neutron's head, no newer than it", good, header(99, at), false, true},
+		{"above the head of a node that is behind", good, header(99, at.Add(-time.Second)), false, false},
+	} {
+		if m, k := sameState(tc.cs, 100, tc.h); m != tc.matches || k != tc.known {
+			t.Errorf("%s: matches %v known %v", tc.name, m, k)
+		}
 	}
 }

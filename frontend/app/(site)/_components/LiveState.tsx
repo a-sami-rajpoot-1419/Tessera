@@ -31,7 +31,7 @@ export function LiveState() {
             label="NEUTRON HEADER ON SEPOLIA"
             loading={net.loading}
             value={lc ? `#${count(lc.latestHeight)}` : null}
-            note={lc ? (lc.frozen ? 'client frozen after conflicting headers' : 'latest finalized height') : 'unavailable'}
+            note={lc ? (lc.frozen ? 'client frozen, delivery paused' : 'latest finalized height') : 'unavailable'}
             tone={lc?.frozen ? 'bad' : 'muted'}
             source="sepolia:TendermintLightClient.latestHeight"
           />

@@ -306,6 +306,50 @@ func TestStageAndLatencyComeFromChainData(t *testing.T) {
 	st, _ = stage(toSepolia.ID)
 	require.Equal(t, "provable", st)
 
+	// A client recovery drops every earlier header, whatever its height: nothing is provable
+	// until a header above the send height is finalized again.
+	superseded := func(id byte) (v bool) {
+		require.NoError(t, env.open(t, "anon").QueryRow(ctx,
+			"select superseded from public.tm_headers where pending_id = $1", "0x"+hexOf(h(id))).Scan(&v))
+		return v
+	}
+	require.False(t, superseded(12))
+	rec := ClientRecovered{Tx: h(30), LogIndex: 4, Block: 5, BlockTime: t0.Add(2 * time.Minute), Height: 50, AppHash: h(30)}
+	ok, err := s.RecordClientRecovered(ctx, rec)
+	require.NoError(t, err)
+	require.True(t, ok)
+	ok, err = s.RecordClientRecovered(ctx, rec)
+	require.NoError(t, err)
+	require.False(t, ok, "recording the same event again is a no-op")
+	changed := rec
+	changed.Height++
+	_, err = s.RecordClientRecovered(ctx, changed)
+	require.ErrorIs(t, err, ErrConflict)
+	st, _ = stage(toSepolia.ID)
+	require.Equal(t, "sent", st)
+	require.True(t, superseded(11), "pending at the recovery")
+	require.True(t, superseded(12), "finalized before the recovery")
+
+	// The state a client restarts from proves the messages below its height.
+	_, err = s.RecordClientRecovered(ctx, ClientRecovered{Tx: h(31), Block: 6, BlockTime: t0.Add(3 * time.Minute), Height: 51, AppHash: h(31)})
+	require.NoError(t, err)
+	st, _ = stage(toSepolia.ID)
+	require.Equal(t, "provable", st)
+	_, err = s.RecordClientRecovered(ctx, ClientRecovered{Tx: h(32), Block: 7, BlockTime: t0.Add(4 * time.Minute), Height: 50, AppHash: h(32)})
+	require.NoError(t, err)
+	st, _ = stage(toSepolia.ID)
+	require.Equal(t, "sent", st)
+	_, err = s.RecordHeaderSubmitted(ctx, HeaderSubmitted{PendingID: h(33), Height: 51, TrustedHeight: 50,
+		Submitter: acct(20, 1), HeaderHash: h(33), AppHash: h(33), Deadline: t0.Add(5 * time.Minute),
+		Tx: h(33), Block: 7, BlockTime: t0.Add(4 * time.Minute)})
+	require.NoError(t, err)
+	_, err = s.RecordHeaderResolved(ctx, HeaderResolved{PendingID: h(33), Status: HeaderFinalized,
+		Tx: h(34), Block: 8, BlockTime: t0.Add(5 * time.Minute)})
+	require.NoError(t, err)
+	require.False(t, superseded(33))
+	st, _ = stage(toSepolia.ID)
+	require.Equal(t, "provable", st)
+
 	// Executions may be indexed before their sends; an execution on the wrong chain is refused.
 	_, err = s.RecordMessageExecuted(ctx, MessageExecuted{ID: toSepolia.ID, Chain: Neutron, Tx: h(20), Block: 7,
 		BlockTime: t0, Executor: acct(20, 9)})
@@ -319,7 +363,7 @@ func TestStageAndLatencyComeFromChainData(t *testing.T) {
 	require.InDelta(t, 90, *lat, 0.001)
 
 	early := MessageExecuted{ID: h(77), Chain: Neutron, Tx: h(21), Block: 8, BlockTime: t0, Executor: acct(32, 9)}
-	ok, err := s.RecordMessageExecuted(ctx, early)
+	ok, err = s.RecordMessageExecuted(ctx, early)
 	require.NoError(t, err)
 	require.True(t, ok)
 	late := sent(77, Sepolia, Neutron, 101)

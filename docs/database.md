@@ -13,6 +13,7 @@ All tables are in the `tessera` schema.
 | `messages` | Messages sent from either chain |
 | `message_executions` | Deliveries. Kept apart because the two chains are indexed in either order. |
 | `tm_headers` | Neutron headers submitted to Sepolia, and how each ended |
+| `tm_recoveries` | States the Neutron light client started from: at deployment, and at each recovery |
 | `eth_updates` | Sync-committee updates applied on Neutron |
 | `eth_execution_headers` | Ethereum execution blocks proven on Neutron |
 | `bond_events` | Deposits, withdrawals and slashes |
@@ -22,7 +23,7 @@ All tables are in the `tessera` schema.
 | `rate_limits` | Request counters for the website, under hashed keys |
 | `benchmark_runs` | Reserved for testnet measurements. The benchmark page does not read it. |
 
-Views in the `public` schema expose this data for reading. The `messages` view works out each transfer's stage and duration.
+Views in the `public` schema expose this data for reading. The `messages` view works out each transfer's stage and duration. Headers dropped by a light-client recovery stay as history, and the `tm_headers` view marks them `superseded`; they never make a transfer deliverable.
 
 ## Rules
 

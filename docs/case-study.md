@@ -24,8 +24,8 @@ So signatures are checked optimistically. A relayer puts up a bond and submits a
 
 | At 150 validators | Gas |
 |---|---:|
-| Submit and finalize a header | <!-- v:optimistic_150 -->2,405,431<!-- /v --> |
-| Challenge one signature | <!-- v:challenge_150 -->1,124,827<!-- /v --> |
+| Submit and finalize a header | <!-- v:optimistic_150 -->2,409,052<!-- /v --> |
+| Challenge one signature | <!-- v:challenge_150 -->1,124,849<!-- /v --> |
 | Check every signature | <!-- v:full_150 -->84,513,236<!-- /v --> |
 
 The price is time. Every transfer from Neutron waits for the window.
@@ -70,3 +70,4 @@ Public testnet results do not exist yet. A full Sepolia → Neutron transfer has
 2. **Match the other system's behaviour, not its documentation.** The signature rule came from CometBFT's source and test results.
 3. **Generate numbers instead of typing them.** Every figure on this page is filled in from benchmark data by a script, and CI fails if one goes stale.
 4. **Look for prior work early.** The closest related design was already running in production.
+5. **Test what happens after an assumption fails.** Writing the recovery runbook showed that one missed forgery could have left the light client beyond repair. The fix lets a guardian freeze it, and a recovery now drops every earlier state. The end-to-end run rehearses the whole incident.

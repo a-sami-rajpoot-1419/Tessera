@@ -42,7 +42,7 @@ const components: Components = {
   ),
   tr: ({ children }) => <tr className="border-b border-stone-800/50">{children}</tr>,
   th: ({ children, style }) => <th scope="col" style={style} className="px-3 py-2.5 font-normal">{children}</th>,
-  td: ({ children, style }) => <td style={style} className="px-3 py-3 align-top text-stone-300">{children}</td>,
+  td: ({ children, style }) => <td style={style} className="px-3 py-3 align-top text-stone-300 first:[&_code]:whitespace-nowrap">{children}</td>,
   code: ({ children }) => (
     <code className="rounded-sm bg-stone-900 px-1 py-0.5 font-mono text-[0.88em] text-stone-200 [overflow-wrap:anywhere]">{children}</code>
   ),
