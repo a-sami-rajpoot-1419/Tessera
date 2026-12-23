@@ -63,3 +63,5 @@ deployments/devnet*.json
 # Rehearsals of a testnet deployment (local chains only)
 deployments/rehearsal.json
 deployments/records/rehearsal.json
+# Key files of testnet deployments (relayer/cmd/tessera-keys)
+.secrets/

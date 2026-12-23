@@ -41,6 +41,7 @@ import (
 	"github.com/tessera-bridge/tessera/internal/cosmwasm"
 	"github.com/tessera-bridge/tessera/internal/deployments"
 	"github.com/tessera-bridge/tessera/internal/ethereum"
+	"google.golang.org/protobuf/encoding/protowire"
 )
 
 func main() {
@@ -70,7 +71,6 @@ type deployer struct {
 	sender *evm.Sender
 	signer *cosmwasm.Signer
 	evmKey string // 0x-prefixed, for forge's environment
-	rpcURL string
 }
 
 func run(ctx context.Context, root, network string, check bool) error {
@@ -127,7 +127,7 @@ func newDeployer(ctx context.Context, root, network string) (*deployer, error) {
 			return nil, fmt.Errorf("%s is not set", k)
 		}
 	}
-	d := &deployer{root: root, rpcURL: env[0], evmKey: "0x" + strings.TrimPrefix(env[3], "0x")}
+	d := &deployer{root: root, evmKey: "0x" + strings.TrimPrefix(env[3], "0x")}
 	if d.cfg, err = loadConfig(filepath.Join(root, "deployments"), network); err != nil {
 		return nil, err
 	}
@@ -167,6 +167,15 @@ func (d *deployer) preflight(ctx context.Context) error {
 	}
 	slog.Info("deployer", "chain", "sepolia", "address", d.sender.Address(), "wei", (*big.Int)(&hexWei))
 	slog.Info("deployer", "chain", d.cfg.CosmosChainID, "address", d.signer.Address(), d.cfg.Chain.FeeDenom, fees)
+	unbonding, err := d.unbondingSeconds(ctx)
+	if err != nil {
+		return err
+	}
+	// CometBFT light clients are safe only while misbehaving validators can still lose their
+	// stake, so the trusting period stays within 2/3 of the unbonding period (SPEC §6.1).
+	if d.cfg.LightClient.TrustingPeriod > unbonding/3*2 {
+		return fmt.Errorf("the trusting period is %d s, above 2/3 of the chain's %d s unbonding period", d.cfg.LightClient.TrustingPeriod, unbonding)
+	}
 	if len(d.rec.Txs) > 0 {
 		if d.rec.SepoliaOwner != d.sender.Address().Hex() || d.rec.CosmosOwner != d.signer.Address() {
 			return errors.New("the recorded deployment was made with other keys")
@@ -180,6 +189,36 @@ func (d *deployer) preflight(ctx context.Context) error {
 		return fmt.Errorf("fund %s with at least %s%s", d.signer.Address(), &d.cfg.MinDeployerFees.Int, d.cfg.Chain.FeeDenom)
 	}
 	return nil
+}
+
+// unbondingSeconds reads the chain's unbonding period (cosmos.staking.v1beta1.Query/Params:
+// params is field 1, its unbonding_time field 1, whose seconds are varint field 1).
+func (d *deployer) unbondingSeconds(ctx context.Context) (uint64, error) {
+	res, err := d.neu.ABCIQuery(ctx, "/cosmos.staking.v1beta1.Query/Params", nil, 0, false)
+	if err != nil {
+		return 0, err
+	}
+	b := res.Value
+	for range 2 {
+		num, typ, n := protowire.ConsumeTag(b)
+		if n < 0 || num != 1 || typ != protowire.BytesType {
+			return 0, errors.New("staking params: unexpected encoding")
+		}
+		v, m := protowire.ConsumeBytes(b[n:])
+		if m < 0 {
+			return 0, protowire.ParseError(m)
+		}
+		b = v
+	}
+	num, typ, n := protowire.ConsumeTag(b)
+	if n < 0 || num != 1 || typ != protowire.VarintType {
+		return 0, errors.New("staking params: no unbonding period")
+	}
+	s, m := protowire.ConsumeVarint(b[n:])
+	if m < 0 {
+		return 0, protowire.ParseError(m)
+	}
+	return s, nil
 }
 
 func (d *deployer) done(name string) bool { return d.rec.Contracts[name] != "" }
@@ -291,7 +330,7 @@ func (d *deployer) sepolia(ctx context.Context) error {
 		return err
 	}
 	lc := d.cfg.LightClient
-	cmd := exec.CommandContext(ctx, "forge", "script", "script/Deploy.s.sol", "--broadcast", "--slow", "--non-interactive")
+	cmd := exec.CommandContext(ctx, "forge", "script", "script/Deploy.s.sol", "--rpc-url", "sepolia", "--broadcast", "--slow", "--non-interactive")
 	cmd.Dir = filepath.Join(d.root, "contracts-evm")
 	cmd.Stdout, cmd.Stderr = os.Stderr, os.Stderr
 	for _, kv := range os.Environ() {
@@ -300,7 +339,6 @@ func (d *deployer) sepolia(ctx context.Context) error {
 		}
 	}
 	for k, v := range map[string]string{
-		"ETH_RPC_URL":                     d.rpcURL,
 		"SEPOLIA_DEPLOYER_PRIVATE_KEY":    d.evmKey,
 		"NEUTRON_CHAIN_ID":                d.cfg.CosmosChainID,
 		"NEUTRON_OUTBOX":                  hexutil.Encode(outbox),

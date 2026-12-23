@@ -94,7 +94,7 @@ BROADCAST="$ROOT/contracts-evm/broadcast/Deploy.s.sol/$EVM_CHAIN_ID/run-latest.j
     TM_TRUSTED_HEIGHT=$TRUSTED TM_TRUSTED_APP_HASH=0x$(jq -r .app_hash <<<"$H") \
     TM_TRUSTED_VALIDATORS_HASH=0x$(jq -r .validators_hash <<<"$H") \
     TM_TRUSTED_NEXT_VALIDATORS_HASH=0x$(jq -r .next_validators_hash <<<"$H") TM_TRUSTED_TIMESTAMP_NS=$TIME_NS \
-    forge script script/Deploy.s.sol --rpc-url "$EVM_RPC" --private-key "$EVM_DEPLOYER_KEY" --broadcast --slow >&2
+    env -u SEPOLIA_DEPLOYER_PRIVATE_KEY forge script script/Deploy.s.sol --rpc-url "$EVM_RPC" --private-key "$EVM_DEPLOYER_KEY" --broadcast --slow >&2
 )
 created() { jq -r --arg n "$1" '[.transactions[] | select(.transactionType == "CREATE" and .contractName == $n) | .contractAddress][0]' "$BROADCAST"; }
 TUSDC=$(created TUSDC)
