@@ -104,6 +104,7 @@ describe('gas policy', () => {
     const max = go.match(/maxGas = ([\d_]+)/);
     expect([adjust?.[1], adjust?.[2]]).toEqual([String(GAS_ADJUSTMENT.numerator), String(GAS_ADJUSTMENT.denominator)]);
     expect(max?.[1].replaceAll('_', '')).toBe(String(MAX_GAS));
+    expect(SIMULATION_GAS).toBe(MAX_GAS);
   });
 });
 

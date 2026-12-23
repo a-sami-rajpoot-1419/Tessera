@@ -1,0 +1,36 @@
+# The testnet's two operators on one server: operator-a runs every role, operator-b only
+# watches and executes, with its own keys, so a header is never checked only by the operator
+# that submitted it. Setup: docs/operations.md, "Run the relayers on a server".
+#
+# Files beside this one, chmod 600, never committed: network.env (from network.env.example),
+# testnet-operator-a.env and testnet-operator-b.env (from relayer/cmd/tessera-keys).
+name: tessera
+
+x-operator: &operator
+  build: ../../relayer
+  image: tessera-relayer
+  restart: unless-stopped
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  mem_limit: 512m
+  volumes:
+    - ../../deployments:/etc/tessera/deployments:ro
+  logging:
+    driver: json-file
+    options: { max-size: 20m, max-file: "5" }
+
+services:
+  operator-a:
+    <<: *operator
+    command: run --roles indexer,header-relay,watcher,executor,eth-updater
+    env_file: [network.env, testnet-operator-a.env]
+    environment: { TESSERA_OPERATOR: operator-a }
+    ports: ["127.0.0.1:9301:9090"]
+
+  operator-b:
+    <<: *operator
+    command: run --roles watcher,executor
+    env_file: [network.env, testnet-operator-b.env]
+    environment: { TESSERA_OPERATOR: operator-b }
+    ports: ["127.0.0.1:9302:9090"]

@@ -47,6 +47,32 @@ The command:
 
 Before trusting the result, compare the two checkpoints in the record with a block explorer or another node. Commit the record and the manifest.
 
+## Publish the contract source
+
+With `ETHERSCAN_API_KEY` and `SEPOLIA_RPC_URL` set, `scripts/testnet/verify.sh` verifies every Sepolia contract of the deployment. It stops if the local build differs from what was deployed.
+
+## Run the relayers on a server
+
+[`deploy/relayers/compose.yml`](../deploy/relayers/compose.yml) runs both operators in containers that restart after a crash or a reboot. It needs Docker with the Compose plugin and about 1 GB of memory.
+
+1. **Copy the settings.** Next to `compose.yml`, copy `network.env.example` to `network.env` and fill in the database login. Add `testnet-operator-a.env` and `testnet-operator-b.env` from `.secrets/`. Run `chmod 600` on all three. The deployer's and adversary's keys stay off the server.
+
+2. **Bond** each operator, once. See [Run a relayer](run-a-relayer.md).
+
+3. **Start:**
+
+   ```bash
+   docker compose -f deploy/relayers/compose.yml up -d --build
+   ```
+
+4. **Check** that both report healthy:
+
+   ```bash
+   docker compose -f deploy/relayers/compose.yml ps
+   ```
+
+Health and metrics listen on the server's own loopback address only, so the firewall needs no open port except SSH.
+
 ## Alerts
 
 Each alert is a label on `tessera_role_alerts_total`.
