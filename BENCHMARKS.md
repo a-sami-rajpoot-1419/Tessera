@@ -169,7 +169,9 @@ Source: `benchmarks/data/2026-12-22/gas-evm.json` · commit `21f219e97271` · 20
 | Update: rotates sync committees | 2,457,724 |
 | ProveExecutionHeader (first) | 185,736 |
 | ProveExecutionHeader (second) | 186,043 |
-| bridge-mint Burn (W = 60 s run, n = 30; median, range) | 350,898 (350,862–350,899) |
+| bridge-mint Burn (W = 30 s run, n = 10; median, range) | 350,960 (350,929–350,966) |
+| bridge-mint Burn (W = 60 s run, n = 30; median, range) | 350,946 (350,862–350,995) |
+| bridge-mint Burn (W = 300 s run, n = 5; median, range) | 350,929 (350,929–350,962) |
 
 Source: `benchmarks/data/2026-12-22/eth-light-client-gas.json` · commit `107f2b264a4a` · 2026-12-22T22:43:25Z · neutrond 11.1.0 · wasm sha256 `1f882131ed0377e7…` · Sepolia data from block 11848969
 <!-- /generated:gas-neutron -->
@@ -185,18 +187,46 @@ Source: `benchmarks/data/2026-12-22/eth-light-client-gas.json` · commit `107f2b
 ## Latency, Neutron → Sepolia
 
 <!-- generated:latency -->
+**W = 30 s** · 10 transfers · anvil --block-time 1 (local, chain id 31337); 4-validator Neutron v11.1.0 localnet tessera-local-1 (docker, one host)
+
+| Measure | n | Median (95% CI) | p90 | p99 | Min | Max |
+|:---|---:|---:|---:|---:|---:|---:|
+| Total, burn block → execute block | 10 | 40.6 s (40.2 s–41.0 s) | 41.1 s | 41.2 s | 39.8 s | 41.2 s |
+|   burn block → header submitted | 10 | 6.6 s (6.2 s–7.0 s) | 7.1 s | 7.2 s | 5.8 s | 7.2 s |
+|   header submitted → finalized | 10 | 32.0 s (32.0 s–32.0 s) | 32.0 s | 32.0 s | 32.0 s | 32.0 s |
+|   finalized → executed | 10 | 2.0 s (2.0 s–2.0 s) | 2.0 s | 2.0 s | 2.0 s | 2.0 s |
+| Total minus W | 10 | 10.6 s (10.2 s–10.9 s) | 11.1 s | 11.2 s | 9.8 s | 11.2 s |
+| Wall clock, broadcast → recipient paid | 10 | 42.0 s (42.0 s–42.0 s) | 42.0 s | 42.2 s | 41.4 s | 42.2 s |
+
+Source: `benchmarks/data/2026-12-22/latency-n2s-w30.jsonl` · commit `cdf138ca38a2` · 2026-12-23T02:11:03Z
+
 **W = 60 s** · 30 transfers · anvil --block-time 1 (local, chain id 31337); 4-validator Neutron v11.1.0 localnet tessera-local-1 (docker, one host)
 
 | Measure | n | Median (95% CI) | p90 | p99 | Min | Max |
 |:---|---:|---:|---:|---:|---:|---:|
-| Total, burn block → execute block | 30 | 76.6 s (76.3 s–76.8 s) | 77.1 s | 77.3 s | 75.8 s | 77.3 s |
-|   burn block → header submitted | 30 | 6.6 s (6.3 s–6.8 s) | 7.1 s | 7.3 s | 5.8 s | 7.3 s |
-|   header submitted → finalized | 30 | 68.0 s (68.0 s–68.0 s) | 68.0 s | 68.0 s | 68.0 s | 68.0 s |
+| Total, burn block → execute block | 30 | 71.5 s (71.2 s–71.7 s) | 72.0 s | 72.2 s | 70.5 s | 72.2 s |
+|   burn block → header submitted | 30 | 7.5 s (7.2 s–7.7 s) | 8.0 s | 8.2 s | 6.5 s | 8.2 s |
+|   header submitted → finalized | 30 | 62.0 s (62.0 s–62.0 s) | 62.0 s | 62.0 s | 62.0 s | 62.0 s |
 |   finalized → executed | 30 | 2.0 s (2.0 s–2.0 s) | 2.0 s | 2.0 s | 2.0 s | 2.0 s |
-| Total minus W | 30 | 16.6 s (16.3 s–16.8 s) | 17.1 s | 17.3 s | 15.8 s | 17.3 s |
-| Wall clock, broadcast → recipient paid | 30 | 77.9 s (77.9 s–78.0 s) | 78.2 s | 78.2 s | 77.5 s | 78.2 s |
+| Total minus W | 30 | 11.6 s (11.2 s–11.7 s) | 12.0 s | 12.2 s | 10.5 s | 12.2 s |
+| Wall clock, broadcast → recipient paid | 30 | 72.0 s (71.9 s–72.1 s) | 72.2 s | 72.2 s | 71.3 s | 72.2 s |
 
-Source: `benchmarks/data/2026-12-22/latency-n2s-w60.jsonl` · commit `107f2b264a4a` · 2026-12-22T22:43:45Z
+Source: `benchmarks/data/2026-12-22/latency-n2s-w60.jsonl` · commit `141e90f7385d` · 2026-12-23T01:22:58Z
+
+**W = 300 s** · 5 transfers · anvil --block-time 1 (local, chain id 31337); 4-validator Neutron v11.1.0 localnet tessera-local-1 (docker, one host)
+
+| Measure | n | Median (95% CI) | p90 | p99 | Min | Max |
+|:---|---:|---:|---:|---:|---:|---:|
+| Total, burn block → execute block | 5 | 311.4 s (311.3 s–312.2 s) | 312.1 s | 312.2 s | 311.3 s | 312.2 s |
+|   burn block → header submitted | 5 | 7.4 s (7.3 s–8.2 s) | 8.1 s | 8.2 s | 7.3 s | 8.2 s |
+|   header submitted → finalized | 5 | 302.0 s (302.0 s–302.0 s) | 302.0 s | 302.0 s | 302.0 s | 302.0 s |
+|   finalized → executed | 5 | 2.0 s (2.0 s–2.0 s) | 2.0 s | 2.0 s | 2.0 s | 2.0 s |
+| Total minus W | 5 | 11.4 s (11.3 s–12.2 s) | 12.1 s | 12.2 s | 11.3 s | 12.2 s |
+| Wall clock, broadcast → recipient paid | 5 | 312.0 s (311.6 s–312.2 s) | 312.1 s | 312.2 s | 311.6 s | 312.2 s |
+
+Source: `benchmarks/data/2026-12-22/latency-n2s-w300.jsonl` · commit `67c79494e2b0` · 2026-12-23T02:28:02Z
+
+Least-squares fit over all 45 transfers: total = 11.1 s + 1.002 × W.
 <!-- /generated:latency -->
 
 ![Neutron to Sepolia latency by stage](benchmarks/charts/latency-stages.svg)
@@ -217,8 +247,18 @@ testnet.
 ## The challenge window
 
 The model is **latency = base + W**: the window is a fixed wait added to every Neutron →
-Sepolia transfer. The runs at W = 30, 60 and 300 s test it. The fitted slope above should be
-close to 1, and "total minus W" should be about the same for every window.
+Sepolia transfer. The runs at W = 30, 60 and 300 s confirm it on the devnet. The fitted slope
+in the latency section is 1 to within a few thousandths, and "total minus W" agrees across the
+three windows to about a second. The base is made of:
+
+- **relay:** the header that proves a burn at Neutron height S must be for S + 1 or later, so
+  the relayer waits for that block, verifies it and submits it;
+- **the window plus one poll:** the relayer finalizes its header on its first poll after the
+  deadline block;
+- **delivery:** the executor proves and executes the message on its next poll.
+
+On a public testnet each of these grows with block times and RPC latency; the window itself
+does not.
 
 **What W buys.** A forged header is caught only if an honest watcher both sees it and gets a
 challenge included before the window closes. W must therefore cover:
@@ -236,10 +276,10 @@ collected no cited sources for them.
 <!-- generated:cost -->
 | Sepolia transactions per transfer | Gas | Sepolia ETH |
 |:---|---:|---:|
-| Neutron → Sepolia: submitHeader + finalize + execute (one header per transfer) | 743,635 | 0.00074363 |
+| Neutron → Sepolia: submitHeader + finalize + execute (one header per transfer) | 750,929 | 0.00075093 |
 | Sepolia → Neutron: approve + lock | 132,282 | 0.00013228 |
 
-Gas price: median base fee + median priority fee over Sepolia blocks 12,391,476–12,392,499 = 1,000,000,000 wei/gas (p90 1,000,000,000), read 2026-12-22T22:44:03Z from https://ethereum-sepolia-rpc.publicnode.com. Sepolia ETH has no market value; no USD figure is given. The Neutron side adds the burn, 350,898 gas.
+Gas price: median base fee + median priority fee over Sepolia blocks 12,391,476–12,392,499 = 1,000,000,000 wei/gas (p90 1,000,000,000), read 2026-12-22T22:44:03Z from https://ethereum-sepolia-rpc.publicnode.com. Sepolia ETH has no market value; no USD figure is given. The Neutron side adds the burn, 350,946 gas.
 
 Source: `benchmarks/data/2026-12-22/sepolia-gas-price.json`
 <!-- /generated:cost -->

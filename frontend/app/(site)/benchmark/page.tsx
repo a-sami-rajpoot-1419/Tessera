@@ -3,7 +3,7 @@ import { benchmarks } from '@/lib/benchmarks';
 import BenchmarkView from './_components/BenchmarkView';
 
 export const metadata: Metadata = {
-  title: 'Benchmarks · Tessera',
+  title: 'Benchmarks',
   description: 'Gas and latency measured on Tessera’s code, with the raw data and commit behind every figure.',
 };
 

@@ -236,6 +236,150 @@
   "latency": {
     "neutronToSepolia": [
       {
+        "window": 30,
+        "source": "benchmarks/data/2026-12-22/latency-n2s-w30.jsonl",
+        "provenance": {
+          "method": "scripts/bench/latency-devnet.sh (scripts/devnet/e2e.sh, E2E_BENCH_TRANSFERS)",
+          "kind": "latency",
+          "direction": "neutron-to-sepolia",
+          "network": "devnet",
+          "networks": {
+            "sepolia_side": "anvil --block-time 1 (local, chain id 31337)",
+            "neutron_side": "4-validator Neutron v11.1.0 localnet tessera-local-1 (docker, one host)"
+          },
+          "rpc": "local nodes on the same host",
+          "commit": "cdf138ca38a27024863b2763097d4ea25c945c06",
+          "started_at": "2026-12-23T02:11:03Z",
+          "finished_at": "2026-12-23T02:25:52Z",
+          "params": {
+            "challenge_window_s": 30,
+            "transfers": 10,
+            "amount_tusdc": 1,
+            "fee_tusdc": 0.01,
+            "relayer_poll_interval": "2s",
+            "operators": "A: indexer, header-relay, watcher, executor; B: watcher"
+          },
+          "samples": 10,
+          "warmup": "the e2e checks (E2, E3, E8, E7) run first on the same stack; every bench transfer is kept",
+          "outliers": "none dropped",
+          "sequencing": "one transfer at a time; the next is sent after the recipient is paid",
+          "wall_clock": "broadcast = before the neutrond CLI call; paid = first 0.25 s poll of the recipient balance on anvil that shows the payment",
+          "tools": {
+            "anvil": "anvil Version: 1.10.1",
+            "neutrond": "11.1.0",
+            "go": "go version go1.27.5 linux/amd64",
+            "node": "v26.15.1",
+            "postgres": "postgres (PostgreSQL) 17.12"
+          },
+          "hardware": {
+            "cpu": "Intel(R) Core(TM) i5-10310U CPU @ 1.70GHz",
+            "cores": 8,
+            "memory_gb": 30,
+            "kernel": "Linux 7.2.15-76070215-generic",
+            "load_average_1_5_15m": {
+              "start": "1.86 1.18 1.05",
+              "end": "1.15 1.20 1.14"
+            }
+          }
+        },
+        "total": {
+          "n": 10,
+          "median": 40.61,
+          "median_ci95": [
+            40.24,
+            40.95
+          ],
+          "p90": 41.07,
+          "p99": 41.22,
+          "min": 39.77,
+          "max": 41.24
+        },
+        "stages": {
+          "relay": {
+            "n": 10,
+            "median": 6.61,
+            "median_ci95": [
+              6.24,
+              6.95
+            ],
+            "p90": 7.07,
+            "p99": 7.22,
+            "min": 5.77,
+            "max": 7.24
+          },
+          "window": {
+            "n": 10,
+            "median": 32.0,
+            "median_ci95": [
+              32.0,
+              32.0
+            ],
+            "p90": 32.0,
+            "p99": 32.0,
+            "min": 32.0,
+            "max": 32.0
+          },
+          "delivery": {
+            "n": 10,
+            "median": 2.0,
+            "median_ci95": [
+              2.0,
+              2.0
+            ],
+            "p90": 2.0,
+            "p99": 2.0,
+            "min": 2.0,
+            "max": 2.0
+          }
+        },
+        "wall": {
+          "n": 10,
+          "median": 41.97,
+          "median_ci95": [
+            41.95,
+            41.99
+          ],
+          "p90": 42.02,
+          "p99": 42.18,
+          "min": 41.42,
+          "max": 42.2
+        },
+        "minusWindow": {
+          "n": 10,
+          "median": 10.61,
+          "median_ci95": [
+            10.24,
+            10.95
+          ],
+          "p90": 11.07,
+          "p99": 11.22,
+          "min": 9.77,
+          "max": 11.24
+        },
+        "gas": {
+          "burn": {
+            "median": 350960,
+            "min": 350929,
+            "max": 350966
+          },
+          "submitHeader": {
+            "median": 374859,
+            "min": 374835,
+            "max": 374883
+          },
+          "finalize": {
+            "median": 131232,
+            "min": 131223,
+            "max": 131232
+          },
+          "execute": {
+            "median": 237262,
+            "min": 237022,
+            "max": 239978
+          }
+        }
+      },
+      {
         "window": 60,
         "source": "benchmarks/data/2026-12-22/latency-n2s-w60.jsonl",
         "provenance": {
@@ -248,9 +392,9 @@
             "neutron_side": "4-validator Neutron v11.1.0 localnet tessera-local-1 (docker, one host)"
           },
           "rpc": "local nodes on the same host",
-          "commit": "107f2b264a4a379c960fecde1e48d28fb904f2c9",
-          "started_at": "2026-12-22T22:43:45Z",
-          "finished_at": "2026-12-22T23:32:33Z",
+          "commit": "141e90f7385d7247e96f5d860582c9651a061a51",
+          "started_at": "2026-12-23T01:22:58Z",
+          "finished_at": "2026-12-23T02:08:28Z",
           "params": {
             "challenge_window_s": 60,
             "transfers": 30,
@@ -265,7 +409,7 @@
           "sequencing": "one transfer at a time; the next is sent after the recipient is paid",
           "wall_clock": "broadcast = before the neutrond CLI call; paid = first 0.25 s poll of the recipient balance on anvil that shows the payment",
           "tools": {
-            "anvil": "anvil Version: 1.8.1",
+            "anvil": "anvil Version: 1.10.1",
             "neutrond": "11.1.0",
             "go": "go version go1.27.5 linux/amd64",
             "node": "v26.15.1",
@@ -275,45 +419,49 @@
             "cpu": "Intel(R) Core(TM) i5-10310U CPU @ 1.70GHz",
             "cores": 8,
             "memory_gb": 30,
-            "kernel": "Linux 7.2.15-76070215-generic"
+            "kernel": "Linux 7.2.15-76070215-generic",
+            "load_average_1_5_15m": {
+              "start": "1.47 1.24 2.93",
+              "end": "1.51 0.96 0.97"
+            }
           }
         },
         "total": {
           "n": 30,
-          "median": 76.62,
+          "median": 71.55,
           "median_ci95": [
-            76.32,
-            76.84
+            71.24,
+            71.74
           ],
-          "p90": 77.14,
-          "p99": 77.26,
-          "min": 75.82,
-          "max": 77.27
+          "p90": 72.02,
+          "p99": 72.18,
+          "min": 70.54,
+          "max": 72.21
         },
         "stages": {
           "relay": {
             "n": 30,
-            "median": 6.62,
+            "median": 7.55,
             "median_ci95": [
-              6.32,
-              6.84
+              7.24,
+              7.74
             ],
-            "p90": 7.14,
-            "p99": 7.26,
-            "min": 5.82,
-            "max": 7.27
+            "p90": 8.02,
+            "p99": 8.18,
+            "min": 6.54,
+            "max": 8.21
           },
           "window": {
             "n": 30,
-            "median": 68.0,
+            "median": 62.0,
             "median_ci95": [
-              68.0,
-              68.0
+              62.0,
+              62.0
             ],
-            "p90": 68.0,
-            "p99": 68.0,
-            "min": 68.0,
-            "max": 68.0
+            "p90": 62.0,
+            "p99": 62.0,
+            "min": 62.0,
+            "max": 62.0
           },
           "delivery": {
             "n": 30,
@@ -330,53 +478,201 @@
         },
         "wall": {
           "n": 30,
-          "median": 77.93,
+          "median": 71.95,
           "median_ci95": [
-            77.91,
-            78.05
+            71.91,
+            72.09
           ],
-          "p90": 78.15,
-          "p99": 78.22,
-          "min": 77.53,
-          "max": 78.22
+          "p90": 72.15,
+          "p99": 72.2,
+          "min": 71.26,
+          "max": 72.2
         },
         "minusWindow": {
           "n": 30,
-          "median": 16.62,
+          "median": 11.55,
           "median_ci95": [
-            16.32,
-            16.84
+            11.24,
+            11.74
           ],
-          "p90": 17.14,
-          "p99": 17.26,
-          "min": 15.82,
-          "max": 17.27
+          "p90": 12.02,
+          "p99": 12.18,
+          "min": 10.54,
+          "max": 12.21
         },
         "gas": {
           "burn": {
-            "median": 350898,
+            "median": 350946,
             "min": 350862,
-            "max": 350899
+            "max": 350995
           },
           "submitHeader": {
-            "median": 374847,
-            "min": 374559,
+            "median": 374859,
+            "min": 374583,
+            "max": 374883
+          },
+          "finalize": {
+            "median": 131232,
+            "min": 131223,
+            "max": 131232
+          },
+          "execute": {
+            "median": 244838,
+            "min": 237250,
+            "max": 247927
+          }
+        }
+      },
+      {
+        "window": 300,
+        "source": "benchmarks/data/2026-12-22/latency-n2s-w300.jsonl",
+        "provenance": {
+          "method": "scripts/bench/latency-devnet.sh (scripts/devnet/e2e.sh, E2E_BENCH_TRANSFERS)",
+          "kind": "latency",
+          "direction": "neutron-to-sepolia",
+          "network": "devnet",
+          "networks": {
+            "sepolia_side": "anvil --block-time 1 (local, chain id 31337)",
+            "neutron_side": "4-validator Neutron v11.1.0 localnet tessera-local-1 (docker, one host)"
+          },
+          "rpc": "local nodes on the same host",
+          "commit": "67c79494e2b05043c52dad1b7792b24290fc1378",
+          "started_at": "2026-12-23T02:28:02Z",
+          "finished_at": "2026-12-23T03:15:11Z",
+          "params": {
+            "challenge_window_s": 300,
+            "transfers": 5,
+            "amount_tusdc": 1,
+            "fee_tusdc": 0.01,
+            "relayer_poll_interval": "2s",
+            "operators": "A: indexer, header-relay, watcher, executor; B: watcher"
+          },
+          "samples": 5,
+          "warmup": "the e2e checks (E2, E3, E8, E7) run first on the same stack; every bench transfer is kept",
+          "outliers": "none dropped",
+          "sequencing": "one transfer at a time; the next is sent after the recipient is paid",
+          "wall_clock": "broadcast = before the neutrond CLI call; paid = first 0.25 s poll of the recipient balance on anvil that shows the payment",
+          "tools": {
+            "anvil": "anvil Version: 1.10.1",
+            "neutrond": "11.1.0",
+            "go": "go version go1.27.5 linux/amd64",
+            "node": "v26.15.1",
+            "postgres": "postgres (PostgreSQL) 17.12"
+          },
+          "hardware": {
+            "cpu": "Intel(R) Core(TM) i5-10310U CPU @ 1.70GHz",
+            "cores": 8,
+            "memory_gb": 30,
+            "kernel": "Linux 7.2.15-76070215-generic",
+            "load_average_1_5_15m": {
+              "start": "1.48 1.14 1.12",
+              "end": "1.39 1.09 1.04"
+            }
+          }
+        },
+        "total": {
+          "n": 5,
+          "median": 311.4,
+          "median_ci95": [
+            311.31,
+            312.22
+          ],
+          "p90": 312.13,
+          "p99": 312.22,
+          "min": 311.31,
+          "max": 312.22
+        },
+        "stages": {
+          "relay": {
+            "n": 5,
+            "median": 7.4,
+            "median_ci95": [
+              7.31,
+              8.22
+            ],
+            "p90": 8.13,
+            "p99": 8.22,
+            "min": 7.31,
+            "max": 8.22
+          },
+          "window": {
+            "n": 5,
+            "median": 302.0,
+            "median_ci95": [
+              302.0,
+              302.0
+            ],
+            "p90": 302.0,
+            "p99": 302.0,
+            "min": 302.0,
+            "max": 302.0
+          },
+          "delivery": {
+            "n": 5,
+            "median": 2.0,
+            "median_ci95": [
+              2.0,
+              2.0
+            ],
+            "p90": 2.0,
+            "p99": 2.0,
+            "min": 2.0,
+            "max": 2.0
+          }
+        },
+        "wall": {
+          "n": 5,
+          "median": 311.99,
+          "median_ci95": [
+            311.6,
+            312.19
+          ],
+          "p90": 312.13,
+          "p99": 312.18,
+          "min": 311.6,
+          "max": 312.19
+        },
+        "minusWindow": {
+          "n": 5,
+          "median": 11.4,
+          "median_ci95": [
+            11.31,
+            12.22
+          ],
+          "p90": 12.13,
+          "p99": 12.22,
+          "min": 11.31,
+          "max": 12.22
+        },
+        "gas": {
+          "burn": {
+            "median": 350929,
+            "min": 350929,
+            "max": 350962
+          },
+          "submitHeader": {
+            "median": 374631,
+            "min": 374631,
             "max": 374871
           },
           "finalize": {
             "median": 131232,
-            "min": 131213,
+            "min": 131232,
             "max": 131232
           },
           "execute": {
-            "median": 237556,
-            "min": 230167,
-            "max": 244993
+            "median": 237286,
+            "min": 237190,
+            "max": 239978
           }
         }
       }
     ],
-    "model": null
+    "model": {
+      "slope": 1.002,
+      "intercept": 11.12,
+      "samples": 45
+    }
   },
   "cost": {
     "source": "benchmarks/data/2026-12-22/sepolia-gas-price.json",
@@ -395,10 +691,10 @@
       "p90": 1000000000
     },
     "neutronToSepolia": {
-      "sepoliaGas": 743635,
-      "neutronBurnGas": 350898,
+      "sepoliaGas": 750929,
+      "neutronBurnGas": 350946,
       "from": "benchmarks/data/2026-12-22/latency-n2s-w60.jsonl",
-      "sepoliaEth": "0.00074363"
+      "sepoliaEth": "0.00075093"
     },
     "sepoliaToNeutron": {
       "sepoliaGas": 132282,

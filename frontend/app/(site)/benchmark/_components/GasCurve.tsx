@@ -5,7 +5,7 @@ type Point = BenchmarkSummary['gas']['sepolia']['validators'][number];
 
 const W = 720;
 const H = 340;
-const PAD = { l: 64, r: 128, t: 20, b: 44 };
+const PAD = { l: 64, r: 160, t: 20, b: 44 };
 
 function ticks(top: number): number[] {
   const raw = top / 5;
