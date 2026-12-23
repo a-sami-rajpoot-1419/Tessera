@@ -64,6 +64,21 @@ STAGES = [
     ("delivery", "finalized → executed"),
 ]
 
+# The public testnets, per direction: its stages, the gas receipts kept with each transfer,
+# and which chain charged them.
+TESTNET = {
+    "n2s": {
+        "title": "Neutron side → Sepolia",
+        "stages": STAGES,
+        "gas": [("burn", "neutron"), ("submitHeader", "sepolia"), ("finalize", "sepolia"), ("execute", "sepolia")],
+    },
+    "s2n": {
+        "title": "Sepolia → Neutron side",
+        "stages": [("proof", "lock block → block proven to the light client"), ("delivery", "proven → executed")],
+        "gas": [("lock", "sepolia"), ("prove", "neutron"), ("execute", "neutron")],
+    },
+}
+
 
 # ── data ────────────────────────────────────────────────────────────────────
 
@@ -250,6 +265,53 @@ def latency() -> dict:
     return {"neutronToSepolia": runs, "model": model}
 
 
+def testnet_times(direction: str, t: dict) -> dict[str, float]:
+    sent, exe, proof = iso(t["sent"]["at"]), iso(t["executed"]["at"]), t["proof"]
+    if direction == "n2s":
+        sub, fin = iso(proof["submitted"]["at"]), iso(proof["finalized"]["at"])
+        return {"total": exe - sent, "relay": sub - sent, "window": fin - sub, "delivery": exe - fin}
+    proven = iso(proof["proven"]["at"])
+    return {"total": exe - sent, "proof": proven - sent, "delivery": exe - proven}
+
+
+def testnet_direction(direction: str, f: Path, samples: int, seed: int) -> dict:
+    spec = TESTNET[direction]
+    rows = [json.loads(line) for line in f.read_text().splitlines() if line.strip()]
+    if len(rows) != samples:
+        sys.exit(f"{rel(f)}: {len(rows)} transfers, provenance says {samples}")
+    for row in rows:
+        t = row["transfer"]
+        if t["stage"] != "executed" or not (t["sent"]["final"] and t["executed"]["final"]):
+            sys.exit(f"{rel(f)}: transfer {row['id']} is not executed and final")
+    times = [testnet_times(direction, row["transfer"]) for row in rows]
+    stats = {k: describe([t[k] for t in times], seed + i) for i, k in enumerate(times[0])}
+    gas = []
+    for op, chain in spec["gas"]:
+        used = [row["receipts"][op]["gas_used"] for row in rows]
+        gas.append({"id": op, "chain": chain, "median": round(quantile(used, 0.5)), "min": min(used), "max": max(used)})
+    return {
+        "source": rel(f),
+        "total": stats["total"],
+        "stages": [{"id": k, "label": label, **stats[k]} for k, label in spec["stages"]],
+        "gas": gas,
+    }
+
+
+def testnet() -> dict:
+    p = newest("testnet-latency.provenance.json")
+    if p is None:
+        sys.exit("no testnet-latency.provenance.json in benchmarks/data: run scripts/bench/latency-testnet.sh")
+    prov = load_json(p)
+    # Seeds far from latency_run's, so no two intervals share resamples.
+    return {
+        "provenance": prov,
+        **{
+            d: testnet_direction(d, p.parent / f"testnet-latency-{d}.jsonl", prov["samples"], BOOTSTRAP_SEED + 100_000 * (i + 1))
+            for i, d in enumerate(TESTNET)
+        },
+    }
+
+
 def cost(gas: dict, lat: dict) -> dict | None:
     p = newest("sepolia-gas-price.json")
     runs = lat["neutronToSepolia"]
@@ -379,6 +441,29 @@ def md_latency(lat: dict) -> str:
     return "\n\n".join(parts)
 
 
+def md_testnet(t: dict) -> str:
+    p, parts = t["provenance"], []
+    parts.append(
+        f"{p['networks']['sepolia_side']} and {p['networks']['neutron_side']} · {p['samples']} transfers per direction · "
+        f"W = {p['params']['challenge_window_s']} s"
+    )
+    for d, spec in TESTNET.items():
+        run = t[d]
+        rows = [["Total, sent → executed", run["total"]]] + [[f"  {s['label']}", s] for s in run["stages"]]
+        cells = [
+            [name, str(s["n"]), f"{secs(s['median'])} ({secs(s['median_ci95'][0])}–{secs(s['median_ci95'][1])})", secs(s["p90"]), secs(s["min"]), secs(s["max"])]
+            for name, s in rows
+        ]
+        gas = [
+            [f"`{g['id']}` on {'Sepolia' if g['chain'] == 'sepolia' else p['networks']['neutron_side']}", fmt(g["median"]), fmt(g["min"]), fmt(g["max"])]
+            for g in run["gas"]
+        ]
+        parts.append(f"**{spec['title']}**\n\n" + table(["Stage", "n", "Median (95% CI)", "p90", "Min", "Max"], cells, "lrrrrr"))
+        parts.append(table(["Gas used, from receipts", "Median", "Min", "Max"], gas, "lrrr"))
+        parts.append(prov_line(run["source"], p))
+    return "\n\n".join(parts)
+
+
 def md_cost(c: dict | None) -> str:
     if c is None:
         return "_Not run yet._"
@@ -504,18 +589,19 @@ def main() -> None:
     args = ap.parse_args()
 
     gs, gn, lat = gas_sepolia(), gas_neutron(), latency()
-    c = cost(gs, lat)
+    live, c = testnet(), cost(gs, lat)
     summary = {
         "generatedBy": "benchmarks/report.py",
         "bootstrap": {"resamples": BOOTSTRAP_RESAMPLES, "seed": BOOTSTRAP_SEED, "interval": "95% percentile bootstrap of the median"},
         "quantiles": "linear interpolation between order statistics (type 7)",
         "gas": {"sepolia": gs, "neutron": gn},
         "latency": lat,
+        "testnet": live,
         "cost": c,
         "notMeasured": [
-            {"what": "Sepolia → Neutron latency", "why": "needs a beacon chain with light-client updates; runs on the testnet (Phase 10)"},
-            {"what": "Latency on the public testnets", "why": "Phase 10 deployment"},
-            {"what": "Gas under Sepolia's Amsterdam rules", "why": "local tools disagree on Amsterdam pricing; testnet receipts (Phase 10) are authoritative"},
+            {"what": "Gas by validator count under Sepolia's current rules", "why": "local tools disagree on Amsterdam pricing, and the live chain has one validator set; receipts cover that set only"},
+            {"what": "Execute cost by proof depth", "why": "each chain gives one proof depth at a time"},
+            {"what": "Latency under load", "why": "the campaigns send transfers one at a time or a few minutes apart"},
         ],
     }
     outputs = {
@@ -528,6 +614,7 @@ def main() -> None:
                 "validators": md_validators(gs),
                 "gas-neutron": md_gas_neutron(gn, lat),
                 "latency": md_latency(lat),
+                "testnet": md_testnet(live),
                 "cost": md_cost(c),
             },
         ),

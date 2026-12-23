@@ -62,7 +62,7 @@ Measured on local chains:
 | Ethereum gas per Neutron → Sepolia transfer | <!-- v:n2s_gas -->750,929<!-- /v --> |
 | Ethereum gas per Sepolia → Neutron transfer | <!-- v:s2n_gas -->132,282<!-- /v --> |
 
-v2 was deployed to Sepolia and Fetch.ai's testnet on 2026-12-23. Transfers completed in both directions, and a forged header was rejected one block after it was submitted ([transactions](demo-evidence.md)). Latency there has not been benchmarked yet.
+v2 was deployed to Sepolia and Fetch.ai's testnet on 2026-12-23. Transfers completed in both directions, and a forged header was rejected one block after it was submitted ([transactions](demo-evidence.md)). Over <!-- v:live_samples -->30<!-- /v --> transfers in each direction, the median was <!-- v:live_n2s -->127<!-- /v --> s to Sepolia and <!-- v:live_s2n_min -->17<!-- /v --> minutes from Sepolia, where most of the time is Ethereum finality.
 
 ## Lessons
 

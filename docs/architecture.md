@@ -93,6 +93,7 @@ flowchart TB
 - **Relayer** (Go): one program with five roles. Each role is a loop that any operator can run. See [Run a relayer](run-a-relayer.md).
 - **Index** (Postgres): a searchable copy of both chains' events. No contract depends on it. See [Database](database.md).
 - **Website** (Next.js): the tUSDC app, the relayer console, the benchmarks and these docs. See [HTTP API](http-api.md).
+- **Attack demonstration** (Go, optional): a separate program with its own key and bond that forges a header when a visitor asks. The relayers do not know about it. See [Operations](operations.md#run-the-attack-demonstration).
 
 ## Layers
 

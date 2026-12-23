@@ -31,6 +31,14 @@ export type LatencyRun = {
   gas: Record<'burn' | 'submitHeader' | 'finalize' | 'execute', { median: number; min: number; max: number }>;
 };
 
+/** One direction of the campaign on the live deployment. */
+export type TestnetRun = {
+  source: string;
+  total: Spread;
+  stages: (Spread & { id: string; label: string })[];
+  gas: { id: string; chain: string; median: number; min: number; max: number }[];
+};
+
 export type BenchmarkSummary = {
   bootstrap: { resamples: number; seed: number; interval: string };
   gas: {
@@ -58,6 +66,15 @@ export type BenchmarkSummary = {
   latency: {
     neutronToSepolia: LatencyRun[];
     model: { slope: number; intercept: number; samples: number } | null;
+  };
+  testnet: {
+    provenance: Provenance & {
+      samples: number;
+      networks: { sepolia_side: string; neutron_side: string };
+      params: { challenge_window_s: number };
+    };
+    n2s: TestnetRun;
+    s2n: TestnetRun;
   };
   cost: {
     source: string;

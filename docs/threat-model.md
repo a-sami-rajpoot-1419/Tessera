@@ -87,7 +87,7 @@ Everything outside the two chains' consensus is untrusted for **safety**. Relaye
 | Relayer | **S**poofing: an RPC provider lies | The relayer verifies headers locally with CometBFT `light` and BLS before acting; on-chain verification is authoritative | Liveness only |
 | Relayer | **I**nformation disclosure: key leak | Keys only in `.env` or VM secret files (mode 600); separate keys per role and operator; gitleaks in CI | Operator hygiene |
 | Indexer / website | **T**ampering: wrong numbers displayed | Critical numbers read directly from chain; live figures name their source in a `data-source` attribute; no fallback values | Display only |
-| Attack demo API | **D**oS / abuse | **Not built yet (design).** Turnstile verified server-side; one attack per 10 min globally; secret compared in constant time | — |
+| Attack demo | **D**oS / abuse: draining the attacker's test ETH, or using it against the bridge | Turnstile checked on the server. The database, not the website, allows one attack per 10 minutes and 5 a day in total. The website only queues a request: it holds no key and the service has no open port. The service forges one signature of a genuine header, never its content. | A visitor can use up the day's attacks for everyone. If all watchers are down, the header finalizes, but the state it carries is true. |
 
 ## 5. Bridge-specific attacks
 

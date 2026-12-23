@@ -25,7 +25,7 @@
 
 | Item | Why |
 |---|---|
-| Latency on public testnets, as a benchmark | Only [single transfers](demo-evidence.md) have been timed |
+| Latency with many transfers at once | The [testnet campaign](../BENCHMARKS.md#latency-and-gas-on-the-public-testnets) sent them one at a time or minutes apart |
 | A sync-committee rotation on the live deployment | It happens about once a day; none has passed since the deployment. It is tested with recorded Sepolia data. |
 | Freeze and recovery on the live deployment | Tested on local chains only |
 | Gas under Sepolia's current Amsterdam rules | Local tools price it differently from each other, so the published benchmarks use the previous rules, Osaka. Live transactions [cost more](demo-evidence.md#gas-on-sepolia). |
@@ -33,9 +33,7 @@
 
 ## Roadmap
 
-1. Put the website and the relayers on public hosts.
-2. Benchmark latency and gas on the public testnets.
-3. Run an attack demonstration that visitors can start.
-4. Complete the final security review.
+1. Put the website, the relayers and the [attack demonstration](operations.md#run-the-attack-demonstration) on public hosts.
+2. Complete the final security review.
 
 Ideas beyond that, none of them started, are in the [research note](research/optimistic-signature-verification.md#open-questions).

@@ -64,7 +64,7 @@ The latency figures count finalized Sepolia blocks only.
 | `PAYLOAD_TOO_LARGE` | 413 | The body is over the limit |
 | `UNSUPPORTED_MEDIA_TYPE` | 415 | The body is not JSON |
 | `TX_REJECTED` | 422 | Neutron refused the transaction |
-| `RATE_LIMITED` | 429 | Too many requests in this minute |
+| `RATE_LIMITED` | 429 | Too many requests; the `Retry-After` header says when to try again |
 | `INTERNAL` | 500 | An unexpected failure. Quote the `ref` when reporting it. |
 | `CHAIN_UNAVAILABLE` | 503 | A chain's RPC is not answering |
 | `INDEX_UNAVAILABLE` | 503 | The database is not answering |

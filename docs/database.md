@@ -23,7 +23,7 @@ All tables are in the `tessera` schema.
 | `rate_limits` | Request counters for the website, under hashed keys |
 | `attack_requests` | Forged headers visitors asked for, and what each led to |
 | `attacker` | Whether the demonstration's attacker is running and holds a bond |
-| `benchmark_runs` | Reserved for testnet measurements. The benchmark page does not read it. |
+| `benchmark_runs` | Reserved and unused. Measurements are kept in `benchmarks/data`. |
 
 Views in the `public` schema expose this data for reading. The `messages` view works out each transfer's stage and duration. Headers dropped by a light-client recovery stay as history, and the `tm_headers` view marks them `superseded`; they never make a transfer deliverable.
 
