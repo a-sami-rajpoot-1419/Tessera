@@ -19,7 +19,7 @@ export type BurnParams = {
 export type Fee = { gasLimit: bigint; amount: { denom: string; amount: string } };
 
 /** Simulation ignores the signature but needs the gas limit set; the server bounds it. */
-export const SIMULATION_GAS = 10_000_000n;
+export const SIMULATION_GAS = 6_000_000n;
 
 export function burnBody({ sender, bridgeMint, denom, amount, fee, recipient }: BurnParams): Uint8Array {
   if (!/^0x[0-9a-fA-F]{40}$/.test(recipient)) throw new Error('recipient must be a 20-byte EVM address');

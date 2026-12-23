@@ -18,7 +18,7 @@ import { FEE_CAP_DIVISOR } from './tusdc';
 /** Simulated gas × 13/10: execution can use slightly more than simulation. */
 export const GAS_ADJUSTMENT = { numerator: 13n, denominator: 10n } as const;
 /** Gas above this is not a burn; the relayer uses the same bound for its largest call. */
-export const MAX_GAS = 10_000_000n;
+export const MAX_GAS = 6_000_000n;
 /** A signed burn is well under 1 KiB; anything larger is refused before decoding. */
 export const MAX_TX_BYTES = 4096;
 const MAX_MEMO = 256;

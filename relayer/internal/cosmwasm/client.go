@@ -36,8 +36,9 @@ type Node interface {
 const (
 	// gasAdjustment multiplies the simulated gas: execution can differ slightly from simulation.
 	gasAdjustNum, gasAdjustDen = 13, 10
-	// maxGas bounds one transaction (a sync-committee rotation measured 2.46M).
-	maxGas = 10_000_000
+	// maxGas bounds one transaction (creating the light client, the
+	// largest, measured 3.14M). dorado-1 refuses more, its block gas limit (SPEC §2.1).
+	maxGas = 6_000_000
 	// inclusionTimeout bounds waiting for a broadcast transaction to land in a block.
 	inclusionTimeout = time.Minute
 )

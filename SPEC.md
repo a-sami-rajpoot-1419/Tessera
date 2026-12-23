@@ -81,7 +81,8 @@ This document calls the CosmWasm side **Neutron**, the chain it was designed on 
 - Ed25519 validators, and an IAVL store under a simple-Merkle multistore (§5.3);
 - CosmWasm 2.1 or later with the BLS12-381 host functions (§7);
 - the Token Factory module with the `osmosis.tokenfactory.v1beta1` messages (§8), open to contracts;
-- secp256k1 accounts, and permission for the deployer to upload code.
+- secp256k1 accounts, and permission for the deployer to upload code;
+- a block gas limit of at least 6,000,000, the most a Tessera transaction may ask for.
 
 What differs between such chains is in the manifest, `deployments/<network>.json`, under `neutron.chain`: display name, bech32 prefix, fee denom and its symbol and decimals, and gas price. The relayer and the website read it from there. In the manifest, the database, the API and the event names, the side is called `neutron` whichever chain hosts it. The parameters of a deployment are in `deployments/config/<network>.json`; the reasons for the public testnet's choice are in [ADR 9](docs/adr/0009-fetchai-testnet-for-the-public-deployment.md).
 
