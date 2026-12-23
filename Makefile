@@ -1,4 +1,4 @@
-.PHONY: abi abi-check setup build test test-db test-db-down lint audit audit-contracts wasm vectors fixtures-e2e fixtures-sepolia bench-gas bench-eth-light-client bench-latency-devnet bench-report bench-report-check e2e devnet-image devnet-up devnet-down devnet-status
+.PHONY: abi abi-check setup build test test-db test-db-down lint audit audit-contracts wasm vectors fixtures-e2e fixtures-sepolia bench-gas bench-eth-light-client bench-latency-devnet bench-report bench-report-check docs docs-check e2e devnet-image devnet-up devnet-down devnet-status
 
 # Pinned CosmWasm optimizer (rustc 1.86); see docs/research/spikes.md.
 OPTIMIZER := cosmwasm/optimizer@sha256:7e0b9229c1a4118d0c9a2af2e7f5d95a91f264c26a2ce5681c779926e74d7f85
@@ -78,6 +78,7 @@ lint: abi-check
 	cd frontend && pnpm typecheck
 	cd frontend && pnpm check:diagrams
 	python3 benchmarks/report.py --check
+	python3 scripts/docs.py --check
 
 # Dependency, secret and contract audit. Findings and their triage are in
 # docs/security-review.md.
@@ -163,6 +164,15 @@ bench-report:
 # CI: the committed tables, charts and website summary match benchmarks/data.
 bench-report-check:
 	python3 benchmarks/report.py --check
+
+# ── Documentation ──────────────────────────────────────────────────────────
+# Fill in the figures, tables and diagrams in the docs, and write versions.txt and the
+# website's docs pages (frontend/data/docs.json).
+docs: bench-report
+	python3 scripts/docs.py
+
+docs-check:
+	python3 scripts/docs.py --check
 
 # ── Local devnet ────────────────────────────────────────────────────────────
 # To start over from a fresh genesis: run make devnet-down, delete

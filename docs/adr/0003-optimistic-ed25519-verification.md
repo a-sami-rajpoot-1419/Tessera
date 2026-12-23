@@ -10,6 +10,8 @@ Accepted
 
 Verifying a CometBFT commit on Ethereum needs one Ed25519 verification per signer. Measured cost is about 0.5M gas each with the Phase 4 implementation (500,286 gas for a 128-byte message; spike S9 measured about 0.75M with an older library). Sepolia caps a transaction's execution gas at 2^24 (S6). A 150-validator commit cannot be verified in one transaction. There is no Ed25519 precompile.
 
+*Added 2026-12-23:* the figures above count execution only. [BENCHMARKS.md](../../BENCHMARKS.md) has the current whole-transaction figures by validator count. NEAR's Rainbow Bridge already used single-signature challenges for NEAR headers; the [research note](../research/optimistic-signature-verification.md#related-work) compares the two.
+
 ## Decision
 
 Header submissions are bonded and checked cheaply on-chain (hashes, validator sets, claimed voting power). Signatures are presumed valid for a challenge window W. Anyone can force on-chain verification of one chosen signature; if it fails, the header is rejected and the submitter's bond is slashed. Verification follows ZIP-215 exactly. `Ed25519.sol` and `Sha512.sol` are written for this repository from RFC 8032, FIPS 180-4 and ZIP-215 (extended twisted Edwards coordinates, the `modexp` precompile for inversion and square roots, a joint double-and-add for `[S]B − [k]A`). No third-party code is included, so no attribution is needed.

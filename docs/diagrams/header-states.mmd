@@ -3,5 +3,7 @@ stateDiagram-v2
   Pending --> Rejected: challengeSignature finds an invalid signature (bond slashed 50/50)
   Pending --> Finalized: finalize after deadline (bond unlocked)
   Finalized --> Frozen: a different header finalizes at the same height
+  Pending --> Discarded: finalize while the client is frozen (bond unlocked)
   Rejected --> [*]
+  Discarded --> [*]
   Frozen --> Finalized: owner recover (trusted action)

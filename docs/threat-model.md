@@ -3,7 +3,7 @@
 Scope: the v2 protocol in [`SPEC.md`](../SPEC.md), deployed on testnets. Method: STRIDE per trust boundary, plus bridge-specific attacks. Each threat lists its mitigation and the **residual risk** that remains.
 
 Status labels:
-- **design:** the mitigation is specified and will be tested in the phase named.
+- **design:** the mitigation is specified but not built or not tested yet.
 - **verified:** the mitigation is covered by a passing test or a measurement.
 
 ## 1. Assets
@@ -22,7 +22,7 @@ Status labels:
 | ID | Assumption | If it fails |
 |---|---|---|
 | A-1 | Less than 1/3 of Neutron voting power is Byzantine, within the trusting period | Two conflicting headers can both carry valid quorums. The client freezes (I-8), but a forged-yet-validly-signed header can be finalized before the conflict appears. |
-| A-2 | At least 2/3 of the Ethereum sync committee is honest | Forged Sepolia → Neutron messages. The same assumption is made by every Ethereum light client. |
+| A-2 | Fewer than 342 of the 512 sync-committee members (2/3) sign a false header | Forged Sepolia → Neutron messages. The same assumption is made by every Ethereum light client. |
 | A-3 | At least **one** honest watcher is live and can land a transaction on Sepolia within W | A header with a forged signature finalizes, and forged Neutron → Sepolia messages execute. |
 | A-4 | The deployment checkpoints (Tendermint consensus state, Ethereum bootstrap root) are correct | Both light clients would follow a fake chain. Each checkpoint's source is published in `deployments/<network>.json` so anyone can check it. |
 | A-5 | Owner and guardian keys are not compromised | The owner can recover the client to an arbitrary state, which is effectively a trusted reset. Testnet only; mainnet would need a timelock and multisig. |
@@ -84,27 +84,27 @@ Everything outside the two chains' consensus is untrusted for **safety**. Relaye
 | BridgeVault / bridge-mint | **E**levation: draining through a forged message | Rate limit bounds the loss per hour; guardian pause | Up to C per hour plus W if A-3 fails |
 | Relayer | **S**poofing: an RPC provider lies | The relayer verifies headers locally with CometBFT `light` and BLS before acting; on-chain verification is authoritative | Liveness only |
 | Relayer | **I**nformation disclosure: key leak | Keys only in `.env` or VM secret files (mode 600); separate keys per role and operator; gitleaks in CI | Operator hygiene |
-| Indexer / website | **T**ampering: wrong numbers displayed | Critical numbers read directly from chain; every number carries a `data-source`; no fallbacks | Display only |
-| Attack demo API | **D**oS / abuse | Turnstile verified server-side; one attack per 10 min globally; secret compared in constant time | — |
+| Indexer / website | **T**ampering: wrong numbers displayed | Critical numbers read directly from chain; live figures name their source in a `data-source` attribute; no fallback values | Display only |
+| Attack demo API | **D**oS / abuse | **Not built yet (design).** Turnstile verified server-side; one attack per 10 min globally; secret compared in constant time | — |
 
 ## 5. Bridge-specific attacks
 
 | Attack | Mitigation | Status |
 |---|---|---|
-| Forged header, single bad signature | Challenge → reject, 50/50 slash | design (Phase 4); demonstrated live in the attack demo (Phase 10) |
-| Header that does not reach quorum | Power checked at submission | design (Phase 4) |
-| Equivocation (two valid headers at one height) | Freeze (I-8) | design (Phase 4) |
-| Long-range attack with old validator keys | Trusting period < unbonding period; expired client refuses updates | design (Phase 4) |
-| Hiding the submission (a contract or EIP-7702 account calls `submitHeader` internally, so calldata does not contain it) | `SubmissionPublished` logs the exact submission; watchers read it from logs, never from calldata | design; regression test `test_watcherRecoversAHiddenSubmissionFromLogs` |
+| Forged header, single bad signature | Challenge → reject, 50/50 slash | verified: `test_forgedSignatureIsSlashed`, and E3 in the end-to-end run |
+| Header that does not reach quorum | Power checked at submission | verified: `test_rejectsBadFlagsAndQuorum` |
+| Equivocation (two valid headers at one height) | Freeze (I-8) | verified: `test_conflictingHeadersFreezeAndOwnerRecovers` |
+| Long-range attack with old validator keys | Trusting period < unbonding period; expired client refuses updates | verified: `test_rejectsUnknownOrExpiredTrustedState` |
+| Hiding the submission (a contract or EIP-7702 account calls `submitHeader` internally, so calldata does not contain it) | `SubmissionPublished` logs the exact submission; watchers read it from logs, never from calldata | verified: `test_watcherRecoversAHiddenSubmissionFromLogs` |
 | Challenge censorship (the attacker fills blocks during W) | W ≥ 5 slots; two independent watchers; W can be raised per deployment | Residual: A-3 |
 | Front-running the executor | The fee goes to whoever executes; the recipient is unaffected | Accepted |
 | Fee griefing (fee = 0) | The user can self-execute | Accepted |
 | Message for a non-existent recipient | The source validates the recipient's length and that it is non-zero; Cosmos addresses are not further checked | Accepted: funds go to that address |
 | Light client expires (no headers for the trusting period) | Header relayer refreshes before expiry; owner recovery | Liveness |
-| Proof for a non-existent key presented as membership | Value fixed at `0x01`; key computed on-chain; non-existence proofs not accepted | design (Phase 3) |
-| ICS23 leaf/inner confusion (second preimage) | Leaf prefix `0x00` and inner prefixes validated as in ics23 `validateIavlOps` | design (Phase 3) |
-| MPT inline-node confusion | Nodes shorter than 32 bytes compared by value; exact path consumption | design (Phase 3) |
-| Rate-limit bypass by splitting into many messages | The bucket is per app and counts amounts, not messages | design (Phase 3) |
+| Proof for a non-existent key presented as membership | Value fixed at `0x01`; key computed on-chain; non-existence proofs not accepted | verified: `test_wrongKey`, `test_wrongValue`, `absent_key_is_an_error` |
+| ICS23 leaf/inner confusion (second preimage) | Leaf prefix `0x00` and inner prefixes validated as in ics23 `validateIavlOps` | verified: `test_leafPrefixMustStartWithZero`, `test_innerPrefixStartsWithLeafPrefix` |
+| MPT inline-node confusion | Nodes shorter than 32 bytes compared by value; exact path consumption | verified: `synthetic_trie_contains_embedded_nodes`, `wrong_root_key_and_tampering` |
+| Rate-limit bypass by splitting into many messages | The bucket is per app and counts amounts, not messages | verified: `invariant_rateLimitBoundsReleases` |
 
 ## 6. Out of scope
 

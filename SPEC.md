@@ -1,6 +1,6 @@
 # Tessera protocol specification, v2
 
-Status: **draft for implementation**. Date: 2026-12-21.
+Status: **implemented**, not yet deployed to a public testnet. Last changed: 2026-12-23.
 
 This document is normative for the v2 contracts, relayer and frontend. The key words MUST, MUST NOT, SHOULD and MAY are used as in RFC 2119. Every byte format here is pinned by a test vector in the repository (see [§11](#11-conformance-and-test-vectors)). If this document and a test vector disagree, it is a bug in one of them, and the build fails.
 
@@ -220,7 +220,7 @@ The client stores `pending[id] = {submissionHash = keccak256(abi.encode(trustedH
 
 It then emits `HeaderSubmitted` and `SubmissionPublished(id, abi.encode(trustedHeight, sub))`. The second event carries the exact preimage of `submissionHash`, which a challenge must present ([§6.4](#64-signature-challenge)). Publishing it in a log is what makes A-3 sufficient: any watcher can rebuild the submission from `eth_getLogs`, which every RPC serves. Transaction calldata is not enough, because a contract or an EIP-7702 account can call `submitHeader` internally with the submission computed from other input.
 
-**What is not checked at submission:** the Ed25519 signatures. This is the optimistic step. Checking one costs about 0.53M gas: one verification over a 128-byte message, as a transaction under Sepolia's Osaka gas rules. Checking every signature of a commit therefore passes the 2^24 per-transaction cap (S6): it fits up to 31 signatures and not at 32 (measured per N; [BENCHMARKS.md](BENCHMARKS.md), `contracts-evm/snapshots/`).
+**What is not checked at submission:** the Ed25519 signatures. This is the optimistic step. Checking one costs <!-- v:ed25519_gas -->530,814<!-- /v --> gas: one verification over a 128-byte message, as a transaction under Sepolia's Osaka gas rules. Checking every signature of a commit therefore passes the 2^24 per-transaction cap (S6): it fits up to <!-- v:full_verify_fits -->31<!-- /v --> signatures and not at <!-- v:full_verify_exceeds -->32<!-- /v --> (measured per N; [BENCHMARKS.md](BENCHMARKS.md), `contracts-evm/snapshots/`).
 
 ### 6.3 CometBFT encodings
 
@@ -360,7 +360,7 @@ The contract does not depend on the total field count, which changes with forks 
 
 **Queries:** `StateRoot { block_number }` (the inbox's query), `ExecutionBlock { block_number }`, `Finalized { slot }`, `Store {}`, `Config {}`.
 
-**Measured gas** on the Neutron v11.1.0 devnet with the recorded Sepolia data: [BENCHMARKS.md, Gas on Neutron](BENCHMARKS.md#gas-on-neutron) (`make bench-eth-light-client`). A finality-only update costs about 0.36M gas, and an update that rotates sync committees about 2.5M.
+**Measured gas** on the Neutron v11.1.0 devnet with the recorded Sepolia data: [BENCHMARKS.md, Gas on Neutron](BENCHMARKS.md#gas-on-neutron) (`make bench-eth-light-client`). A finality-only update costs <!-- v:neutron_update_finality -->356,063<!-- /v --> gas, and an update that rotates sync committees <!-- v:neutron_update_rotate -->2,457,724<!-- /v -->.
 
 ### 7.2 MPT message proof (verified on Neutron)
 
@@ -386,7 +386,7 @@ Proofs of non-existence are never accepted as existence.
 
 ### 8.1 Token model (lock and mint)
 
-- tUSDC (`TUSDC.sol`, 18 decimals) is canonical on Sepolia. The Neutron denom uses the same base units. Its public `claim()` faucet remains: 1,000 tUSDC per address per 24 hours.
+- tUSDC (`TUSDC.sol`, 18 decimals) is canonical on Sepolia. The Neutron denom uses the same base units. Its public `claim()` faucet remains: <!-- v:claim_amount -->1,000<!-- /v --> tUSDC per address per 24 hours.
 - On Neutron, `bridge-mint` creates the Token Factory denom `factory/<bridge-mint>/tusdc` at instantiation. It is the only minter and burner.
 - **Sepolia → Neutron:** `BridgeVault.lock` takes tUSDC into the vault. On execution, `bridge-mint` mints the same amount minus the fee.
 - **Neutron → Sepolia:** `bridge-mint.Burn` burns the funds sent with it. On execution, `BridgeVault` releases tUSDC.
@@ -412,7 +412,7 @@ abi.encode(uint8 recipientLength, bytes32 recipient, uint256 amount, uint256 fee
 
 ### 8.3 Rate limit
 
-Each destination app has a token bucket with capacity `C` that refills linearly at `C` per hour. An execution whose `amount` exceeds the available capacity reverts with `RateLimited(available)`. The message stays executable later. Testnet `C` = 100,000 tUSDC.
+Each destination app has a token bucket with capacity `C` that refills linearly at `C` per hour. An execution whose `amount` exceeds the available capacity reverts with `RateLimited(available)`. The message stays executable later. Testnet `C` = <!-- v:rate_limit -->100,000<!-- /v --> tUSDC.
 
 ## 9. Roles, economics and parameters
 

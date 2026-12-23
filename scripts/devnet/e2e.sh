@@ -194,9 +194,11 @@ ADV=$(cast wallet address "$ADVERSARY_KEY")
 (common; ADVERSARY_EVM_PRIVATE_KEY=$ADVERSARY_KEY "$WORK/tessera-adversary" -wait "$((W - 5))s") >"$WORK/adversary.log" 2>&1 ||
   { cat "$WORK/adversary.log" >&2; fail "E3 forged header not rejected inside the window"; }
 ADV_BAL=$(cast call "$BONDS" "accountOf(address)((uint256,uint256,uint256,uint64))" "$ADV" --rpc-url "$RPC" | tr -d '()' | cut -d' ' -f1 | tr -d ,)
-[ "$ADV_BAL" = 900000000000000000 ] || fail "E3 adversary bond is $ADV_BAL, want 0.9 ETH"
-[ "$(cast call "$BONDS" "totalBurned()(uint256)" --rpc-url "$RPC" | cut -d' ' -f1)" = 50000000000000000 ] || fail "E3 burned"
-pass "E3 forged header rejected by a watcher; adversary bond 1.0 -> 0.9 ETH, 0.05 burned, 0.05 to the challenger"
+MIN_BOND=$(cast call "$BONDS" "minBond()(uint256)" --rpc-url "$RPC" | cut -d' ' -f1)
+HALF_BOND=$((MIN_BOND / 2))
+[ "$ADV_BAL" = $((1000000000000000000 - MIN_BOND)) ] || fail "E3 adversary bond is $ADV_BAL wei, want 1 ETH less the minimum bond ($MIN_BOND)"
+[ "$(cast call "$BONDS" "totalBurned()(uint256)" --rpc-url "$RPC" | cut -d' ' -f1)" = "$((MIN_BOND - HALF_BOND))" ] || fail "E3 burned"
+pass "E3 forged header rejected by a watcher; adversary bond down by $MIN_BOND wei, half burned, half to the challenger"
 
 # E8: kill operator A once its header is submitted, before the window closes; restart.
 R2=$(printf 'e2e-recipient-2-%s' "$$" | sha256sum | cut -c1-40)
@@ -296,18 +298,20 @@ for p in "/|Each chain checks the other." "/network|Who is keeping the bridge ho
   "/network/headers|Every header, and what became of it." "/network/bonds|What a forged header costs." \
   "/network/onboard|Run a relayer in five steps." "/tusdc|Move tUSDC between" \
   "/tusdc/transfers|Your transfers, both directions." "/tusdc/transfers/$ID|← My transfers" \
-  "/tusdc/faucet|Test tUSDC, free."; do
+  "/tusdc/faucet|Test tUSDC, free." "/docs|did this really happen on the source chain?" \
+  "/docs/run-a-relayer|Anyone can run a relayer." "/benchmark|Benchmarks"; do
   OUT=$(page "${p%%|*}")
   eq "$(tail -1 <<<"$OUT")" 200 "page ${p%%|*}"
   grep -qF "${p#*|}" <<<"$OUT" || fail "page ${p%%|*} lacks '${p#*|}'"
 done
 eq "$(page /network/relayers/0x12 | tail -1)" 404 "invalid relayer page"
 eq "$(page /tusdc/transfers/0x12 | tail -1)" 404 "invalid transfer page"
+eq "$(page /docs/no-such-page | tail -1)" 404 "unknown docs page"
 # The browser must get the page's own scripts and styles, or nothing on it runs.
 ASSETS=$(page /network | grep -oE '/_next/static/[^"]+\.(js|css)' | sort -u)
 [ -n "$ASSETS" ] || fail "console page references no assets"
 for a in $ASSETS; do eq "$(curl -sS -o /dev/null -w '%{http_code}' "$WEB$a")" 200 "asset $a"; done
-pass "landing page, console and tUSDC pages render with their scripts and styles; invalid relayer and transfer IDs are a 404"
+pass "landing page, console, tUSDC, docs and benchmark pages render with their scripts and styles; invalid relayer and transfer IDs are a 404"
 
 # API: typed errors, headers and the rate limit.
 H=$(mktemp -p "$WORK")

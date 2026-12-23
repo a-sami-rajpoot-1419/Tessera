@@ -38,7 +38,7 @@ func newRunCmd() *cobra.Command {
 		Short: "Run relayer roles until interrupted",
 		Long: `Runs the given roles against the deployment in $TESSERA_DEPLOYMENTS_DIR/$TESSERA_NETWORK.json.
 Configuration is read from the environment and validated before anything starts;
-see .env.example and docs/07-developer-guide.mdx.`,
+see .env.example and docs/run-a-relayer.md.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			cfg, err := config.FromEnv(roles)

@@ -26,12 +26,12 @@ NODE=${NEUTRON_CONTAINER:-neutron-node0-1}
 NEUTRON_RPC=${NEUTRON_RPC:-http://127.0.0.1:26657}
 CHAIN_ID=tessera-local-1
 
-# Light-client parameters (SPEC §6.1). The trusting period stays below the devnet's
-# unbonding period; the window is the testnet value.
-TM_TRUSTING_PERIOD=${TM_TRUSTING_PERIOD:-1209600}
-TM_MAX_CLOCK_DRIFT=${TM_MAX_CLOCK_DRIFT:-15}
+# Light-client parameters, the values of SPEC §6.1 (scripts/docs.py checks they agree).
+# The trusting period is 2/3 of the devnet's 30-minute unbonding period (genesis.sh).
+TM_TRUSTING_PERIOD=${TM_TRUSTING_PERIOD:-1200}
+TM_MAX_CLOCK_DRIFT=${TM_MAX_CLOCK_DRIFT:-10}
 TM_CHALLENGE_WINDOW=${TM_CHALLENGE_WINDOW:-60}
-TM_MIN_BOND=${TM_MIN_BOND:-100000000000000000}
+TM_MIN_BOND=${TM_MIN_BOND:-10000000000000000}
 VAULT_RATE_LIMIT=${VAULT_RATE_LIMIT:-100000000000000000000000}
 
 nd() { docker exec "$NODE" neutrond "$@"; }

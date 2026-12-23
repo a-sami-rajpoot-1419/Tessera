@@ -1,66 +1,21 @@
-## Foundry
+# Sepolia contracts
 
-**Foundry is a blazing fast, portable and modular toolkit for Ethereum application development written in Rust.**
+Solidity contracts for the Ethereum side of Tessera, built with [Foundry](https://getfoundry.sh/). What each one does is in [Architecture](../docs/architecture.md), and the exact rules are in the [specification](../SPEC.md).
 
-Foundry consists of:
-
-- **Forge**: Ethereum testing framework (like Truffle, Hardhat and DappTools).
-- **Cast**: Swiss army knife for interacting with EVM smart contracts, sending transactions and getting chain data.
-- **Anvil**: Local Ethereum node, akin to Ganache, Hardhat Network.
-- **Chisel**: Fast, utilitarian, and verbose solidity REPL.
-
-## Documentation
-
-https://book.getfoundry.sh/
-
-## Usage
-
-### Build
-
-```shell
-$ forge build
+```bash
+forge build
 ```
 
-### Test
-
-```shell
-$ forge test
+```bash
+FORGE_SNAPSHOT_CHECK=true forge test
 ```
 
-### Format
+| Folder | Contents |
+|---|---|
+| `src/` | Contracts, interfaces and libraries |
+| `test/unit`, `test/e2e` | Unit tests, and tests with real Neutron headers and proofs |
+| `test/invariant`, `test/fuzz`, `test/symbolic` | Invariants, echidna and medusa targets, and halmos properties |
+| `test/bench` | Gas measurements, recorded in `snapshots/` |
+| `script/Deploy.s.sol` | Deployment. All parameters come from the environment. |
 
-```shell
-$ forge fmt
-```
-
-### Gas Snapshots
-
-```shell
-$ forge snapshot
-```
-
-### Anvil
-
-```shell
-$ anvil
-```
-
-### Deploy
-
-```shell
-$ forge script script/Counter.s.sol:CounterScript --rpc-url <your_rpc_url> --private-key <your_private_key>
-```
-
-### Cast
-
-```shell
-$ cast <subcommand>
-```
-
-### Help
-
-```shell
-$ forge --help
-$ anvil --help
-$ cast --help
-```
+After a deliberate gas change, run `forge test` and `forge snapshot`, then commit the updated files.

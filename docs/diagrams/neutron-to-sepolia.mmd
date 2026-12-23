@@ -13,7 +13,8 @@ sequenceDiagram
   M->>O: Send(payload)
   O-->>O: store 0x01 ‖ id = 0x01
   H->>T: submitHeader(trusted, header H+1, commit, validators), bond locked
-  W->>T: read submission, verify every signature off-chain
+  T-->>W: SubmissionPublished log
+  W-->>W: verify every signature off-chain
   Note over T: challenge window W
   H->>T: finalize(pendingId), bond unlocked
   X->>I: execute(message, H+1, ICS23 proof from height H)
