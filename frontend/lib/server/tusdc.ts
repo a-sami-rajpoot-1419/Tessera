@@ -8,6 +8,7 @@ import { ApiError } from './errors';
 import { neutronBytes } from './manifest';
 import { smartQuery } from './neutron';
 import { chainRead, sepolia } from './sepolia';
+import { unfinalized, type LiveMessage, type Unfinalized } from './unfinalized';
 
 // The tUSDC app: lock-and-mint backing, limits and transfers.
 
@@ -100,7 +101,7 @@ export async function tusdcOverview() {
   };
 }
 
-type MessageRow = {
+export type MessageRow = {
   id: string;
   src_chain: string;
   dst_chain: string;
@@ -118,7 +119,62 @@ type MessageRow = {
   executor: string | null;
   stage: 'sent' | 'provable' | 'executed';
   latency_seconds: string | null;
+  /** Read from Sepolia blocks that are not finalized yet, so a reorg could still undo it. */
+  sent_unfinalized?: boolean;
+  executed_unfinalized?: boolean;
 };
+
+/** A transfer sent on Sepolia above the index, as the index will hold it. */
+function liveRow(m: LiveMessage): MessageRow {
+  return {
+    id: m.id,
+    src_chain: 'sepolia',
+    dst_chain: 'neutron',
+    nonce: m.nonce,
+    sender: m.sender,
+    recipient: m.recipient,
+    amount: m.amount,
+    fee: m.fee,
+    sent_tx: m.tx,
+    sent_block: String(m.block),
+    sent_block_time: m.at,
+    executed_tx: null,
+    executed_block: null,
+    executed_block_time: null,
+    executor: null,
+    stage: 'sent',
+    latency_seconds: null,
+    sent_unfinalized: true,
+  };
+}
+
+/** Brings an indexed Neutron → Sepolia transfer up to Sepolia's newest block. */
+export function withLive(m: MessageRow, live: Unfinalized | null): MessageRow {
+  if (!live || m.src_chain !== 'neutron' || m.stage === 'executed') return m;
+  const x = live.executed.get(m.id);
+  if (x) {
+    return {
+      ...m,
+      stage: 'executed',
+      executed_tx: x.tx,
+      executed_block: String(x.block),
+      executed_block_time: x.at,
+      executor: x.executor,
+      latency_seconds: String((x.at.getTime() - m.sent_block_time.getTime()) / 1000),
+      executed_unfinalized: true,
+    };
+  }
+  // SPEC §6.7: provable against a finalized header above the burn, or the state the client
+  // restarted from. A recovery drops what came before it, including what the index knows.
+  const sent = Number(m.sent_block);
+  const after = live.recovered?.block ?? -1;
+  const provable =
+    (m.stage === 'provable' && !live.recovered) ||
+    (live.recovered !== null && live.recovered.height > sent) ||
+    [...live.headers.values()].some((h) => h.status === 'finalized' && h.height > sent && h.submitted.block >= after) ||
+    (!live.recovered && [...live.resolved.values()].some((h) => h.status === 'finalized' && h.height > sent));
+  return { ...m, stage: provable ? 'provable' : 'sent' };
+}
 
 function transferView(m: MessageRow) {
   return {
@@ -130,13 +186,14 @@ function transferView(m: MessageRow) {
     recipient: m.recipient,
     amount: m.amount,
     fee: m.fee,
-    sent: { tx: m.sent_tx, block: Number(m.sent_block), at: m.sent_block_time.toISOString() },
+    sent: { tx: m.sent_tx, block: Number(m.sent_block), at: m.sent_block_time.toISOString(), final: !m.sent_unfinalized },
     executed: m.executed_tx
       ? {
           tx: m.executed_tx,
           block: Number(m.executed_block),
           at: m.executed_block_time?.toISOString() ?? null,
           executor: m.executor,
+          final: !m.executed_unfinalized,
         }
       : null,
     latencySeconds: m.latency_seconds === null ? null : Number(m.latency_seconds),
@@ -148,69 +205,123 @@ const MESSAGE_ID = /^0x[0-9a-f]{64}$/;
 export async function transferById(id: string) {
   const lower = id.toLowerCase();
   if (!MESSAGE_ID.test(lower)) throw new ApiError('BAD_REQUEST', 'A transfer ID is 32 bytes of hex.');
-  const rows = await query<MessageRow>((db) => db`select * from public.messages where id = ${lower}`);
-  if (!rows[0]) throw new ApiError('NOT_FOUND', 'No transfer with this ID has been indexed yet.');
-  const m = rows[0];
+  const live = await unfinalized();
+  const [row] = await query<MessageRow>((db) => db`select * from public.messages where id = ${lower}`);
+  const liveSent = live?.sent.get(lower);
+  if (!row && !liveSent) throw new ApiError('NOT_FOUND', 'No transfer with this ID has been indexed yet.');
+  const m = withLive(row ?? liveRow(liveSent!), live);
+  const proof =
+    m.src_chain === 'neutron'
+      ? headerProof(mergeHeaders(await headersAbove(m.sent_block), live, Number(m.sent_block)), m)
+      : await blockProof(m);
   // What the transfer waits for next, so the UI can say it without guessing.
   let waitingFor: unknown = null;
   if (m.stage === 'sent' && m.src_chain === 'neutron') {
-    const [h] = await query<{ height: string; deadline: Date }>(
-      (db) => db`select height, deadline from public.tm_headers
-                  where status = 'pending' and not superseded and height > ${m.sent_block}
-                  order by deadline asc limit 1`,
-    );
-    waitingFor = h
-      ? { kind: 'header-challenge-window', height: Number(h.height), until: h.deadline.toISOString() }
-      : { kind: 'header-submission', afterHeight: Number(m.sent_block) };
+    waitingFor =
+      proof?.kind === 'neutron-header'
+        ? { kind: 'header-challenge-window', height: proof.height, until: proof.deadline }
+        : { kind: 'header-submission', afterHeight: Number(m.sent_block) };
   } else if (m.stage === 'sent' && m.src_chain === 'sepolia') {
     waitingFor = { kind: 'ethereum-finality', block: Number(m.sent_block) };
   } else if (m.stage === 'provable') {
     waitingFor = { kind: 'execution' };
   }
-  return { ...transferView(m), waitingFor, proof: await proofOf(m) };
+  return { ...transferView(m), waitingFor, proof, sepoliaLive: live !== null };
 }
 
-type HeaderRow = {
+export type HeaderRow = {
+  pending_id: string;
   height: string;
   submitter: string;
   status: 'pending' | 'finalized';
+  superseded: boolean;
   deadline: Date;
   submitted_tx: string;
   submitted_block_time: Date;
   resolved_tx: string | null;
+  resolved_block: string | null;
   resolved_block_time: Date | null;
 };
 type ExecHeaderRow = { block_number: string; proven_tx: string; proven_block_time: Date };
 
-/**
- * What makes the transfer provable on the other chain: for Neutron → Sepolia, the Neutron
- * header above the burn's height relayed to Sepolia (a finalized one first, else the
- * earliest still in its challenge window; rejected or discarded ones never prove anything,
- * nor do headers a client recovery dropped, unless the transfer was executed by then);
- * for Sepolia → Neutron, the first Sepolia execution header at or above the lock's
- * block proven to Neutron's light client. Null while there is none.
- */
-async function proofOf(m: MessageRow) {
-  if (m.src_chain === 'neutron') {
-    const [h] = await query<HeaderRow>(
-      (db) => db`select height, submitter, status, deadline, submitted_tx, submitted_block_time, resolved_tx, resolved_block_time
-                   from public.tm_headers
-                  where height > ${m.sent_block} and status in ('pending', 'finalized')
-                    and (not superseded or resolved_block <= ${m.executed_block})
-                  order by status = 'finalized' desc, superseded asc, submitted_block_time asc, height asc limit 1`,
+/** Candidates to prove a burn at this height: more than enough to outlast rejected ones. */
+const HEADER_CANDIDATES = 20;
+
+const headersAbove = (sentBlock: string) =>
+  query<HeaderRow>(
+    (db) => db`select pending_id, height, submitter, status, superseded, deadline, submitted_tx, submitted_block_time,
+                      resolved_tx, resolved_block, resolved_block_time
+                 from public.tm_headers
+                where height > ${sentBlock} and status in ('pending', 'finalized')
+                order by superseded asc, status = 'finalized' desc, submitted_block_time asc, height asc
+                limit ${HEADER_CANDIDATES}`,
+  );
+
+/** The indexed headers brought up to Sepolia's newest block, plus those submitted since. */
+export function mergeHeaders(indexed: HeaderRow[], live: Unfinalized | null, sentBlock: number): HeaderRow[] {
+  if (!live) return indexed;
+  const out: HeaderRow[] = [];
+  const seen = new Set<string>();
+  for (const h of indexed) {
+    seen.add(h.pending_id);
+    const row = { ...h, superseded: h.superseded || live.recovered !== null };
+    const r = h.status === 'pending' ? live.resolved.get(h.pending_id) : undefined;
+    if (r?.status === 'dropped') continue;
+    out.push(
+      r
+        ? { ...row, status: 'finalized', resolved_tx: r.resolved.tx, resolved_block: String(r.resolved.block), resolved_block_time: r.resolved.at }
+        : row,
     );
-    return h
-      ? {
-          kind: 'neutron-header' as const,
-          height: Number(h.height),
-          submitter: h.submitter,
-          status: h.status,
-          deadline: h.deadline.toISOString(),
-          submitted: { tx: h.submitted_tx, at: h.submitted_block_time.toISOString() },
-          finalized: h.resolved_tx && h.resolved_block_time ? { tx: h.resolved_tx, at: h.resolved_block_time.toISOString() } : null,
-        }
-      : null;
   }
+  for (const [id, h] of live.headers) {
+    if (seen.has(id) || h.height <= sentBlock) continue;
+    out.push({
+      pending_id: id,
+      height: String(h.height),
+      submitter: h.submitter,
+      status: h.status,
+      superseded: live.recovered !== null && h.submitted.block < live.recovered.block,
+      deadline: h.deadline,
+      submitted_tx: h.submitted.tx,
+      submitted_block_time: h.submitted.at,
+      resolved_tx: h.resolved?.tx ?? null,
+      resolved_block: h.resolved ? String(h.resolved.block) : null,
+      resolved_block_time: h.resolved?.at ?? null,
+    });
+  }
+  return out;
+}
+
+/**
+ * The Neutron header that proves a burn on Sepolia: a finalized one first, else the earliest
+ * still in its challenge window. Rejected or discarded ones never prove anything, nor do
+ * headers a client recovery dropped, unless the transfer was executed by then.
+ */
+export function headerProof(headers: HeaderRow[], m: MessageRow) {
+  const [h] = headers
+    .filter((x) => !x.superseded || (x.resolved_block !== null && m.executed_block !== null && Number(x.resolved_block) <= Number(m.executed_block)))
+    .sort(
+      (a, b) =>
+        Number(b.status === 'finalized') - Number(a.status === 'finalized') ||
+        Number(a.superseded) - Number(b.superseded) ||
+        a.submitted_block_time.getTime() - b.submitted_block_time.getTime() ||
+        Number(a.height) - Number(b.height),
+    );
+  return h
+    ? {
+        kind: 'neutron-header' as const,
+        height: Number(h.height),
+        submitter: h.submitter,
+        status: h.status,
+        deadline: h.deadline.toISOString(),
+        submitted: { tx: h.submitted_tx, at: h.submitted_block_time.toISOString() },
+        finalized: h.resolved_tx && h.resolved_block_time ? { tx: h.resolved_tx, at: h.resolved_block_time.toISOString() } : null,
+      }
+    : null;
+}
+
+/** The first Sepolia execution header at or above the lock's block proven to Neutron's light client. */
+async function blockProof(m: MessageRow) {
   const [x] = await query<ExecHeaderRow>(
     (db) => db`select block_number, proven_tx, proven_block_time from public.eth_execution_headers
                 where block_number >= ${m.sent_block} order by proven_block_time asc limit 1`,
@@ -232,8 +343,15 @@ export function accountHex(raw: string, prefix: string): string {
 
 export async function transfersOf(account: string, limit: number) {
   const hex = accountHex(account, (await deployment()).neutron.chain.bech32_prefix);
+  const live = await unfinalized();
   const rows = await query<MessageRow>((db) => db`select * from public.account_transfers(${hex}, ${limit})`);
-  return rows.map(transferView);
+  const known = new Set(rows.map((m) => m.id));
+  const sent = [...(live?.sent.values() ?? [])].filter((m) => !known.has(m.id) && (m.sender === hex || m.recipient === hex)).map(liveRow);
+  const transfers = [...sent, ...rows.map((m) => withLive(m, live))]
+    .sort((a, b) => b.sent_block_time.getTime() - a.sent_block_time.getTime())
+    .slice(0, limit)
+    .map(transferView);
+  return { transfers, sepoliaLive: live !== null };
 }
 
 /**

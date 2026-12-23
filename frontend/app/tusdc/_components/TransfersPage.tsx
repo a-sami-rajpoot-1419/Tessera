@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useId, useState } from 'react';
 import { isAddress } from 'viem';
 import { LiveError } from '@/components/ui/LiveNote';
+import { Notice } from '@/components/ui/Notice';
 import { Eyebrow } from '@/components/ui/Section';
 import { useNow } from '@/components/ui/use-now';
 import { appHref, usePublicConfig } from '@/lib/client/config';
@@ -65,7 +66,7 @@ export function TransfersPage({ watch }: { watch: string | null }) {
         {watched ? `Transfers of ${short(watched, 10, 6)}` : 'Your transfers, both directions.'}
       </h1>
       <p className="mt-2.5 max-w-2xl text-stone-300">
-        Read from the index of both chains. Every transfer has its own watch-only page, which needs no wallet.
+        Read from the index of both chains and Sepolia’s newest blocks. Every transfer has its own watch-only page, which needs no wallet.
       </p>
 
       <form
@@ -105,6 +106,12 @@ export function TransfersPage({ watch }: { watch: string | null }) {
         <LiveError live={a} what="transfers" />
         <LiveError live={b} what={`${cosmos} transfers`} />
       </div>
+
+      {(a.data?.sepoliaLive === false || b.data?.sepoliaLive === false) && (
+        <Notice tone="warn" title="Sepolia is not answering" className="mt-3">
+          Until it does, steps on Sepolia appear here only once Ethereum has finalized them.
+        </Notice>
+      )}
 
       {accounts.length === 0 ? (
         <div className="mt-6 rounded-[10px] border border-dashed border-stone-700 p-6 text-center">

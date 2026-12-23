@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { Hash } from '@/components/ui/Hash';
 import { LiveError } from '@/components/ui/LiveNote';
+import { Notice } from '@/components/ui/Notice';
 import { useNow } from '@/components/ui/use-now';
 import { appHref, neutronTxUrl, sepoliaTxUrl, usePublicConfig } from '@/lib/client/config';
 import { clock, countdown, duration, short, units } from '@/lib/client/format';
@@ -231,6 +232,12 @@ export function TransferPage({ id }: { id: string }) {
         </div>
       )}
 
+      {!d.sepoliaLive && d.executed === null && (
+        <Notice tone="warn" title="Sepolia is not answering" className="mt-6">
+          Until it does, steps on Sepolia appear here only once Ethereum has finalized them.
+        </Notice>
+      )}
+
       <div className="mt-8 flex flex-wrap items-start gap-6">
         <section className="min-w-0 flex-[999_1_560px] rounded-xl border border-stone-800 bg-stone-900 p-7" aria-labelledby="stages">
           <h2 id="stages" className="m-0 font-mono text-[11px] font-normal tracking-[0.15em] text-stone-400">
@@ -239,6 +246,12 @@ export function TransferPage({ id }: { id: string }) {
           <ol className="mt-5 flex list-none flex-col p-0" data-source="index">
             {stages}
           </ol>
+          {(!d.sent.final || d.executed?.final === false) && (
+            <p className="mt-5 border-t border-stone-800 pt-4 text-[13px] text-stone-400" role="status">
+              {d.executed ? 'The delivery' : 'The lock'} is on Sepolia, but Ethereum has not finalized it yet. Until it does, a chain
+              reorganization could still undo it.
+            </p>
+          )}
         </section>
         <aside className="flex flex-[1_1_320px] flex-col gap-4">
           <DeliverYourself transfer={d} onDelivered={t.retry} />

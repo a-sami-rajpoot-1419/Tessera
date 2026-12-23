@@ -30,7 +30,7 @@ Views in the `public` schema expose this data for reading. The `messages` view w
 - **Writes go through functions.** The relayer and the website cannot write to a table directly.
 - **Writing twice is safe.** Recording the same event again changes nothing. Recording different data under the same key is refused.
 - **Chain time is separate from database time.** Columns ending in `_block_time` come from block headers, and only those are used to measure latency.
-- **Only final blocks are indexed,** so a reorganization does not leave false records.
+- **Only final blocks are indexed,** so a reorganization does not leave false records. For a transfer's current stage, the website adds Sepolia's newest events when it answers a request, and [marks them as not final](http-api.md#finality). They are never stored.
 - **Applied migrations never change.** A checksum stops the run if one has been edited.
 
 ## Roles
