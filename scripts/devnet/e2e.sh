@@ -370,7 +370,11 @@ cast send "$(jq -r .to <<<"$DEL")" "$(jq -r .data <<<"$DEL")" --rpc-url "$RPC" -
 [ "$(bal "0x$R3")" = 49500000000000000000 ] || fail "E7 recipient balance"
 [ "$(echo "$(bal "$USER_ADDR") - $USER_BEFORE" | bc)" = 500000000000000000 ] || fail "E7 executor fee to the visitor"
 [ "$(bal "$VAULT")" = 650000000000000000000 ] || fail "E7 vault balance"
-executed_by_user() { [ "$(lc "$(api7 "tusdc/transfers/$ID3" | jq -r .executed.executor)")" = "$(lc "$USER_ADDR")" ]; }
+# The page shows the delivery from Sepolia's newest blocks, before the index has it.
+e7_live() { [ "$(api7 "tusdc/transfers/$ID3" | jq -r '"\(.stage) \(.executed.final)"')" = "executed false" ]; }
+wait_for 20 "E7 delivery shown before finality" e7_live
+eq "$(sql "$DB_NAME" "select count(executed_tx) from public.messages where id = '$ID3'")" 0 "E7 delivery not indexed before finality"
+executed_by_user() { [ "$(lc "$(api7 "tusdc/transfers/$ID3" | jq -r 'select(.executed.final) | .executed.executor')")" = "$(lc "$USER_ADDR")" ]; }
 wait_for "$INDEX_WAIT" "E7 execution indexed with the visitor as executor" executed_by_user
 eq "$(api7 "tusdc/transfers/$ID3/delivery" | jq -r .status)" executed "E7 delivery after execution"
 pass "E7 self-delivery: burn via the website API, header finalized, execute from the visitor's wallet; recipient 49.5, visitor fee 0.5, vault 650"

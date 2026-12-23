@@ -35,9 +35,9 @@ const timeoutAfter = (ms: number) =>
   new Promise<never>((_, reject) => setTimeout(() => reject(new Error('deadline')), ms).unref?.());
 
 /** Runs a Sepolia read with the chain deadline; failures become typed API errors. */
-export async function chainRead<T>(what: string, op: () => Promise<T>): Promise<T> {
+export async function chainRead<T>(what: string, op: () => Promise<T>, deadlineMs: number = POLICIES.chain.deadlineMs): Promise<T> {
   try {
-    return await Promise.race([op(), timeoutAfter(POLICIES.chain.deadlineMs)]);
+    return await Promise.race([op(), timeoutAfter(deadlineMs)]);
   } catch (err) {
     if (err instanceof BaseError) {
       const reverted = err.walk((e) => (e as BaseError).name === 'ContractFunctionRevertedError');

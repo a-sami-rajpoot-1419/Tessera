@@ -43,6 +43,8 @@ Each transfer has its own page, which anyone can open without a wallet.
 | Provable | The header is final. Anyone can now deliver the transfer. |
 | Executed | Delivered. The page shows who delivered it and the transaction. |
 
+Steps on Sepolia show up within seconds. Until Ethereum finalizes the lock or the delivery, the page says so, because a reorganization could still undo it.
+
 ## Deliver it yourself
 
 If a Neutron → Sepolia transfer stays at **Provable**, use **Deliver it yourself** on its page. The website builds the proof, and your wallet simulates the call and sends it. You pay the gas and receive the fee.

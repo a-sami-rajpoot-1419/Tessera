@@ -38,6 +38,15 @@ The website serves a read API under `/api/v1`. It is what the site itself uses. 
 
 The two Neutron `POST` routes accept only a tUSDC burn on this deployment, so they cannot be used as a general relay. The browser signs the transaction, and the site never sees a key.
 
+## Finality
+
+The index holds Sepolia only up to its last finalized block. The transfer routes add what happened since, read from Sepolia's newest blocks:
+
+- `sent.final` and `executed.final` are `false` while Ethereum has not finalized that transaction. A reorganization could still undo it.
+- `sepoliaLive` is `false` when Sepolia could not be read. The answer then comes from the index alone and can trail the chain by the time finality takes.
+
+Every other figure from the index, including latency, counts finalized Sepolia blocks only.
+
 ## Errors
 
 <!-- generated:api_errors -->
