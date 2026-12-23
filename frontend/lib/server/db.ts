@@ -15,6 +15,13 @@ export function sql(): postgres.Sql {
     max: 5,
     idle_timeout: 20,
     connect_timeout: 5,
+    // A pooler can keep a connection open and lose the reply, and Supavisor before 2.10 does
+    // so for pipelined queries. One query at a time per connection avoids that; the limits
+    // end any query left without an answer, also those not made through query() below, and
+    // close its connection.
+    max_pipeline: 1,
+    query_timeout: POLICIES.index.timeoutMs / 1000,
+    cancel_timeout: 2,
     // Supabase's transaction pooler cannot keep prepared statements across transactions.
     prepare: false,
     connection: { application_name: 'tessera-web' },
@@ -31,6 +38,7 @@ const TRANSIENT_CLIENT = new Set([
   'CONNECTION_CLOSED',
   'CONNECTION_ENDED',
   'CONNECTION_DESTROYED',
+  'QUERY_TIMEOUT',
   'ECONNREFUSED',
   'ECONNRESET',
   'ETIMEDOUT',
