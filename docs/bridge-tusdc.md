@@ -57,7 +57,7 @@ The app offers the maximum fee, 1% of the amount, to whoever delivers the transf
 
 | What you see | Why | What to do |
 |---|---|---|
-| "The Neutron light client is frozen" | Two conflicting headers became final | Wait for the operator. Transfers resume after recovery. |
+| "The Neutron light client is frozen" | Two conflicting headers became final, or its guardian stopped it | Wait for the operator. Transfers resume after recovery. |
 | "Not provable yet" | No final header covers the transfer | Wait for the challenge window to end |
 | Delivery reverts with `RateLimited` | The hourly limit is used up | Try again later. The transfer does not expire. |
 | Delivery reverts with `AlreadyExecuted` | Someone else delivered it | Nothing. The recipient has been paid. |

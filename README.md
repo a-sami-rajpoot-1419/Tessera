@@ -57,7 +57,7 @@ The [threat model](docs/threat-model.md) covers what happens if each one fails.
 | Question | Answer |
 |---|---|
 | What does a forged header cost? | The bond locked behind it. Half goes to the challenger, and half is burned. |
-| What could one gain? | If no watcher acts, up to the vault's rate limit, plus what refills until the guardian pauses it. The testnet bond does not cover that; safety there rests on the watcher. |
+| What could one gain? | If no watcher acts, up to the vault's rate limit, plus what refills until the guardian pauses it or freezes the light client. The testnet bond does not cover that; safety there rests on the watcher. |
 | Who pays? | Users pay gas and an optional fee of at most 1%. |
 | Who is paid? | Whoever delivers a message earns its fee. A successful challenger earns half the bond. Header relayers are not paid. |
 

@@ -24,7 +24,7 @@ So the cost of checking every signature grows with the validator count until it 
 2. **Challenge.** Until the window *W* closes, anyone may present the submission and the index of one signature. The contract rebuilds the signed message and verifies that signature. If it is invalid, the header is deleted and the bond is slashed. If it is valid, the call reverts.
 3. **Finalize.** After *W*, anyone may finalize the header.
 
-If two different headers are finalized at one height, the client freezes.
+If two different headers are finalized at one height, the client freezes. A guardian can also freeze it. This matters because one missed window can hand control of the client to the forger: the forged header can name the forger's key as the next validator set, and the headers built on it carry valid signatures. Recovery therefore drops every state finalized before it.
 
 The full rules are in [SPEC §6](../../SPEC.md#6-neutron--sepolia).
 
@@ -89,7 +89,7 @@ Reading that contract next to ours shows these differences:
 | Source consensus | NEAR, one epoch at a time | CometBFT, with skipping between heights |
 | Pending headers | One at a time. A sufficiently newer block may replace it. | Many at once, each with its own bond |
 | Signatures | Written to contract storage | Kept as a hash, with the submission in an event log |
-| Conflicting headers | Heights only move forward | Client freezes |
+| Conflicting headers | Heights only move forward | Client freezes; recovery drops all earlier states |
 | Forger's lost deposit | Half to the challenger, the rest kept in the contract | Half to the challenger, half burned |
 
 We have not compared the two signature verifiers or measured that contract's gas.

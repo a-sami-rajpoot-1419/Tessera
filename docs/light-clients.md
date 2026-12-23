@@ -74,7 +74,11 @@ Ed25519 has edge cases where two correct-looking libraries disagree. If the cont
 
 ### When validators sign two blocks
 
-If two different headers become final at one height, the client freezes. No message can be executed until the owner installs a new trusted state. A challenge cannot catch this case, because every signature is genuine.
+If two different headers become final at one height, the client freezes. No message can be executed until the owner recovers it. A challenge cannot catch this case, because every signature is genuine.
+
+The guardian or the owner can also freeze the client directly. This is the answer to a forged header that became final because no watcher was awake. Such a header can name the forger's own key as the next validator set. The headers built on it are then validly signed, so challenges fail. Watchers compare every finalized state with Neutron's own block and raise an alert when they differ.
+
+Recovery starts the client again from one state that the owner chooses. Every state and pending header from before it is dropped, so nothing forged stays usable.
 
 ### Trust expires
 

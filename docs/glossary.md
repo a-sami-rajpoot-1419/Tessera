@@ -16,7 +16,7 @@
 | Executor | Whoever delivers a message on the destination chain |
 | Finality | The point after which a block can no longer be replaced |
 | Fraud proof | Evidence, checked on-chain, that a submission is false. Here, it is one invalid signature. |
-| Guardian | An address that can pause an application but not resume it |
+| Guardian | An address that can pause an application or freeze the Neutron light client, but not resume either |
 | ICS23 | The Cosmos standard for proofs about a chain's stored data |
 | Inbox, outbox | The contracts that receive and send messages on each chain |
 | Light client | A contract or program that follows a chain by checking its headers only |

@@ -2,7 +2,7 @@
 
 Procedures for whoever runs a deployment. For running a single relayer, see [Run a relayer](run-a-relayer.md).
 
-The recovery steps below follow the contracts and their unit tests. They have not been rehearsed on a public testnet.
+The recovery steps below follow the contracts and their unit tests. The end-to-end run also freezes and recovers a client on the local devnet. They have not been rehearsed on a public testnet.
 
 ## Alerts
 
@@ -10,10 +10,11 @@ Each alert is a label on `tessera_role_alerts_total`.
 
 | Alert | Role | Meaning | What to do |
 |---|---|---|---|
-| `challenge_missed` | watcher | A forged header outlived its window | **Pause both applications now.** Then recover the light client. |
+| `challenge_missed` | watcher | A forged header outlived its window | **Freeze the light client and pause both applications now.** Then recover the client. |
+| `state_mismatch` | watcher | The light client finalized a state that is not Neutron's | **Freeze the light client and pause both applications now.** Then recover the client. |
 | `equivocation` | watcher | A header is validly signed but is not the block Neutron committed | Pause both applications. Find out which chain is right before resuming. |
 | `verifier_disagreement` | watcher | The contract accepts a signature that CometBFT rejects | Pause both applications. This is a bug in the verifier. |
-| `client_frozen` | header-relay | Two conflicting headers became final | Recover the light client |
+| `client_frozen` | header-relay, executor | Two conflicting headers became final, or the guardian or owner froze the client | Recover the light client |
 | `trust_expired` | header-relay | No header was finalized within the trusting period | Recover the light client |
 | `bond_insufficient` | header-relay | Not enough unlocked bond to submit | Deposit more |
 | `submission_mismatch` | watcher | The RPC returned a log that does not match the chain | Switch RPC provider |
@@ -33,7 +34,13 @@ On Neutron, send `{"pause":{}}` to `bridge-mint`. Use `unpause()` and `{"unpause
 
 ## Recover the Neutron light client
 
-`recover` works only when the client is frozen or its newest trusted state has expired. It is a trusted action: whatever state the owner installs is believed.
+If a forged header became final, freeze the client first, from the guardian or the owner account. This stops every Neutron → Sepolia delivery and every new header:
+
+```bash
+cast send "$LIGHT_CLIENT" "freeze()" --rpc-url "$SEPOLIA_RPC_URL" --interactive
+```
+
+`recover` works only when the client is frozen or its newest trusted state has expired. It is a trusted action: whatever state the owner installs is believed. It drops every state and pending header from before it. Transfers in flight are not lost: they wait for a new header.
 
 1. Pause both applications.
 2. Choose a recent Neutron height. Read its header from at least two independent RPC providers and compare them.
@@ -43,7 +50,7 @@ On Neutron, send `{"pause":{}}` to `bridge-mint`. Use `unpause()` and `{"unpause
    cast send "$LIGHT_CLIENT" "recover(uint64,(bytes32,bytes32,bytes32,uint64))" "$HEIGHT" "($APP_HASH,$VALIDATORS_HASH,$NEXT_VALIDATORS_HASH,$TIME_NS)" --rpc-url "$SEPOLIA_RPC_URL" --interactive
    ```
 
-4. Check `frozen()` and `latestHeight()`.
+4. Check that `frozen()` is false, `latestHeight()` is the height you installed, and `epoch()` went up by one. Header relayers continue from there on their own.
 5. Resume the applications.
 
 If a forged header became final, find out what was executed against it before you resume. Recovery does not undo a release.

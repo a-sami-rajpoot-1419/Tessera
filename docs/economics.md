@@ -54,7 +54,7 @@ A challenge that fails costs the challenger only gas. The submitter loses nothin
 
 ## What a forged header could gain
 
-The bond alone does not make forging unprofitable. If no watcher is awake, a forged header becomes final, and the attacker can release tUSDC from the vault. The vault's rate limit bounds the loss: at most the full allowance at once, plus what refills each hour until the guardian pauses the vault.
+The bond alone does not make forging unprofitable. If no watcher is awake, a forged header becomes final, and the attacker can release tUSDC from the vault. The vault's rate limit bounds the loss: at most the full allowance at once, plus what refills each hour until the guardian pauses the vault or freezes the light client.
 
 - **On testnet**, that amount is worth nothing, and safety rests on having one honest watcher.
 - **On mainnet**, the bond would have to exceed what the rate limits allow an attacker to take before someone reacts. [SPEC §9.3](../SPEC.md#93-bond-sizing) describes that calculation. No mainnet values are proposed.

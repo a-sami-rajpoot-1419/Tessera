@@ -4,9 +4,9 @@
 
 | Limit | What it means |
 |---|---|
-| One honest watcher is required | If no watcher acts during the window, a forged Neutron header becomes final. The rate limit bounds the loss but does not prevent it. |
+| One honest watcher is required | If no watcher acts during the window, a forged Neutron header becomes final. The rate limit bounds the loss but does not prevent it. The guardian must then freeze the light client, and the owner recover it, before deliveries can resume. |
 | The window delays every transfer | Neutron → Sepolia always waits for the full window, even when nobody suspects fraud. |
-| The owner is trusted | The owner can install a new trusted state when the client is frozen or expired, unpause, and change the rate limit. On mainnet this would need a multisig and a timelock. |
+| The owner is trusted | The owner can freeze the light client and restart it from a state it chooses, unpause, and change the rate limit. On mainnet this would need a multisig and a timelock. |
 | Starting checkpoints are trusted | Each light client begins from a header the deployer chose. Anyone can check it, but the contract cannot. |
 | Sync committees are a smaller guarantee than full consensus | The committee has 512 members, and Ethereum has no slashing for a committee that signs a false header. |
 | Relaying headers is unpaid | Someone has to run the header relay and ETH updater at their own cost. |
