@@ -1,8 +1,11 @@
 package cosmwasm
 
 import (
+	"bytes"
 	"encoding/hex"
 	"testing"
+
+	"github.com/tessera-bridge/tessera/internal/deployments"
 )
 
 // The vector uses the secp256k1 generator point G as the public key. Its
@@ -40,18 +43,29 @@ func TestKeyFromMnemonicMatchesTheCosmosVector(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s, err := NewSigner(nil, keyHex)
+	s, err := NewSigner(nil, deployments.CosmosChain{Bech32Prefix: "cosmos"}, keyHex)
 	if err != nil {
 		t.Fatal(err)
 	}
-	addr, err := cosmosAddress(s.privKey.PubKey().SerializeCompressed(), "cosmos")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if addr != "cosmos19rl4cm2hmr8afy4kldpxz3fka4jguq0auqdal4" {
+	if addr := s.Address(); addr != "cosmos19rl4cm2hmr8afy4kldpxz3fka4jguq0auqdal4" {
 		t.Fatalf("address %s", addr)
 	}
 	if _, err := KeyFromMnemonic("abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon"); err == nil {
 		t.Fatal("bad checksum accepted")
+	}
+}
+
+// The fee is priced in the chain's own denom, so one relayer serves chains with 6 or 18 decimals.
+func TestFeeUsesTheChainsDenomAndPrice(t *testing.T) {
+	chain := deployments.CosmosChain{FeeDenom: "atestfet", GasPrice: deployments.GasPrice{Num: 1_000_000_000, Den: 1}}
+	coin, err := field(encodeFee(chain, 2_500_000), 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var want []byte
+	want = appendField(want, 1, []byte("atestfet"))
+	want = appendField(want, 2, []byte("2500000000000000"))
+	if !bytes.Equal(coin, want) {
+		t.Fatalf("fee coin %q, want %q", coin, want)
 	}
 }

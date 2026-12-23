@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Freshness, LiveError } from '@/components/ui/LiveNote';
 import { Eyebrow, SectionRule } from '@/components/ui/Section';
 import { duration } from '@/lib/client/format';
+import { useCosmosName } from '@/lib/client/config';
 import { useLive } from '@/lib/client/live';
 import type { HeadersResponse, NetworkOverview } from '@/lib/client/types';
 import { cn } from '@/lib/utils';
@@ -20,6 +21,7 @@ const FILTERS = [
 ] as const;
 
 export function HeadersPage() {
+  const cosmos = useCosmosName();
   const [status, setStatus] = useState<(typeof FILTERS)[number]['value']>(null);
   const live = useLive<HeadersResponse>(`/api/v1/network/headers?limit=100${status ? `&status=${status}` : ''}`, 5_000);
   const ov = useLive<NetworkOverview>('/api/v1/network/overview', 30_000);
@@ -27,10 +29,10 @@ export function HeadersPage() {
   const w = ov.data?.params.lightClient.challengeWindowSeconds;
   return (
     <>
-      <Eyebrow>NEUTRON HEADERS ON SEPOLIA</Eyebrow>
+      <Eyebrow>{cosmos.toUpperCase()} HEADERS ON SEPOLIA</Eyebrow>
       <h1 className="mt-2.5 font-display text-5xl text-stone-100">Every header, and what became of it.</h1>
       <p className="mt-4 max-w-3xl leading-relaxed text-stone-300">
-        A bonded relayer submits a Neutron header with its validator signatures. Sepolia checks everything except the
+        A bonded relayer submits a {cosmos} header with its validator signatures. Sepolia checks everything except the
         signatures at once; for the next {w === undefined ? 'challenge window' : duration(w)} any watcher can prove one
         signature invalid on-chain, which rejects the header and slashes the submitter. Unchallenged, it is finalized and
         messages can be proven against it.
@@ -60,7 +62,7 @@ export function HeadersPage() {
           {live.loading && <div aria-hidden="true" className="skeleton h-40 rounded-[10px]" />}
           {live.data && live.data.headers.length === 0 && (
             <p className="rounded-[10px] border border-stone-800 bg-stone-900 p-6 text-stone-400">
-              {status ? 'No header has this status.' : 'No Neutron header has been submitted to Sepolia yet.'}
+              {status ? 'No header has this status.' : `No ${cosmos} header has been submitted to Sepolia yet.`}
             </p>
           )}
           {live.data && live.data.headers.length > 0 && (

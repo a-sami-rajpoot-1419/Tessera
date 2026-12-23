@@ -83,6 +83,7 @@ export function TransferPage({ id }: { id: string }) {
   }
 
   const n2s = d.direction === 'neutron-to-sepolia';
+  const cosmos = cfg.neutron.name;
   const executed = d.stage === 'executed';
   const p = d.proof;
   const srcTx = n2s ? neutronTxUrl(cfg, d.sent.tx) : sepoliaTxUrl(cfg, d.sent.tx);
@@ -106,14 +107,14 @@ export function TransferPage({ id }: { id: string }) {
     const windowSeconds = header ? (Date.parse(header.deadline) - Date.parse(header.submitted.at)) / 1000 : null;
     stages = (
       <>
-        <Stage state="done" title="Burned on Neutron">
+        <Stage state="done" title={`Burned on ${cosmos}`}>
           height {d.sent.block}
           {sep}
           {amt(d.amount)} tUSDC, fee {amt(d.fee)}
           {sep}
           <Hash value={d.sent.tx} href={srcTx} />
         </Stage>
-        <Stage state={header || executed ? 'done' : 'active'} title="Neutron header relayed to Sepolia">
+        <Stage state={header || executed ? 'done' : 'active'} title={`${cosmos} header relayed to Sepolia`}>
           {executed && !header ? null : header ? (
             <>
               header #{header.height} by {operatorName(byAddress, header.submitter) ?? <Hash value={header.submitter} />}
@@ -172,7 +173,7 @@ export function TransferPage({ id }: { id: string }) {
           {sep}
           <Hash value={d.sent.tx} href={srcTx} />
         </Stage>
-        <Stage state={block || executed ? 'done' : 'active'} title="Sepolia block finalized and proven to Neutron">
+        <Stage state={block || executed ? 'done' : 'active'} title={`Sepolia block finalized and proven to ${cosmos}`}>
           {block ? (
             <>
               block #{block.block}
@@ -182,10 +183,10 @@ export function TransferPage({ id }: { id: string }) {
               <Hash value={block.proven.tx} href={neutronTxUrl(cfg, block.proven.tx)} />
             </>
           ) : (
-            `Waiting for Ethereum to finalize block ${d.sent.block} and an updater to prove it to Neutron.`
+            `Waiting for Ethereum to finalize block ${d.sent.block} and an updater to prove it to ${cosmos}.`
           )}
         </Stage>
-        <Stage state={executed ? 'done' : d.stage === 'provable' ? 'active' : 'todo'} title="Proven and executed on Neutron" last>
+        <Stage state={executed ? 'done' : d.stage === 'provable' ? 'active' : 'todo'} title={`Proven and executed on ${cosmos}`} last>
           {d.executed ? (
             <>
               {amt(receive)} tUSDC to {to}, {amt(d.fee)} tUSDC to the executor
@@ -210,7 +211,7 @@ export function TransferPage({ id }: { id: string }) {
       <div className="mt-3.5 flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
           <div className="font-mono text-[11px] tracking-[0.2em] text-stone-400">
-            {n2s ? 'NEUTRON → SEPOLIA' : 'SEPOLIA → NEUTRON'} · NONCE {d.nonce}
+            {n2s ? `${cosmos.toUpperCase()} → SEPOLIA` : `SEPOLIA → ${cosmos.toUpperCase()}`} · NONCE {d.nonce}
           </div>
           <h1 className="mt-2 font-display text-4xl text-stone-100 sm:text-[52px]">
             {amt(d.amount)} tUSDC, {executed ? 'delivered.' : 'on its way.'}
@@ -245,10 +246,10 @@ export function TransferPage({ id }: { id: string }) {
             <h2 className="m-0 font-mono text-[11px] font-normal tracking-[0.15em] text-stone-400">SECURED BY</h2>
             <p className="mt-2.5 text-sm leading-relaxed text-stone-300">
               {n2s
-                ? `Neutron’s validator signatures, checked optimistically on Sepolia, and an ICS23 proof of the burn against ${
+                ? `${cosmos}’s validator signatures, checked optimistically on Sepolia, and an ICS23 proof of the burn against ${
                     p?.kind === 'neutron-header' ? `header #${p.height}’s` : 'a relayed header’s'
                   } app hash.`
-                : `Sepolia’s sync committee signatures, checked with BLS on Neutron, and a Merkle-Patricia proof of the lock against ${
+                : `Sepolia’s sync committee signatures, checked with BLS on ${cosmos}, and a Merkle-Patricia proof of the lock against ${
                     p?.kind === 'sepolia-block' ? `block #${p.block}’s` : 'a finalized block’s'
                   } state root.`}
             </p>

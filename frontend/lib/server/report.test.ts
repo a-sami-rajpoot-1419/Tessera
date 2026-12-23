@@ -14,6 +14,7 @@ const ctx = {
   chainId: vector.domain.chainId as number,
   bondManager: vector.domain.verifyingContract as `0x${string}`,
   nowSeconds: vector.report.issuedAt as number,
+  bech32Prefix: 'neutron',
 };
 
 const envelope = (over: Record<string, unknown> = {}, report: Record<string, unknown> = {}) => ({

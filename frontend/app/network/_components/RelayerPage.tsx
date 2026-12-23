@@ -24,19 +24,19 @@ const ROLE_OF: Record<string, string> = {
 };
 
 /** One activity row in words, from the indexed event and its detail fields only. */
-export function describeActivity(a: Activity, token: { decimals: number; symbol: string } | null): string {
+export function describeActivity(a: Activity, token: { decimals: number; symbol: string } | null, cosmos: string): string {
   const d = (a.detail ?? {}) as Detail;
   const num = (k: string) => (typeof d[k] === 'number' ? count(d[k] as number) : '?');
   const wei = (k: string) => (typeof d[k] === 'string' ? eth(d[k] as string) : '?');
   switch (a.kind) {
     case 'header_submitted':
-      return `Submitted Neutron header #${num('height')} · now ${String(d.status ?? 'unknown')}`;
+      return `Submitted ${cosmos} header #${num('height')} · now ${String(d.status ?? 'unknown')}`;
     case 'challenge_won':
       return `Proved signature ${num('index')} of header #${num('height')} invalid · header rejected`;
     case 'message_executed': {
       const amount = typeof d.amount === 'string' ? BigInt(d.amount) : null;
       const fee = typeof d.fee === 'string' ? BigInt(d.fee) : null;
-      const where = a.chain === 'sepolia' ? 'Sepolia' : 'Neutron';
+      const where = a.chain === 'sepolia' ? 'Sepolia' : cosmos;
       if (amount === null || fee === null || !token) return `Executed a message on ${where}`;
       return `Executed a message on ${where} · ${units(amount - fee, token.decimals)} ${token.symbol} to the recipient, fee ${units(fee, token.decimals)} ${token.symbol}`;
     }
@@ -139,7 +139,7 @@ export function RelayerPage({ address }: { address: `0x${string}` }) {
                 <>
                   <div className="mt-5 space-y-3">
                     <SyncLine label="Sepolia · indexed block (to finalized)" reported={r.sync.sepoliaBlock} head={ov.data?.index.sepolia.head} />
-                    <SyncLine label="Neutron · indexed height" reported={r.sync.neutronHeight} head={ov.data?.index.neutron.head} />
+                    <SyncLine label={`${cfg.neutron.name} · indexed height`} reported={r.sync.neutronHeight} head={ov.data?.index.neutron.head} />
                   </div>
                   {r.sync.sepoliaBlock === null && (
                     <p className="mt-3 text-sm text-stone-400">Only the indexer role reports sync heights.</p>
@@ -230,7 +230,7 @@ export function RelayerPage({ address }: { address: `0x${string}` }) {
                         <tr key={`${a.tx}-${a.kind}`}>
                           <td className="font-mono text-xs whitespace-nowrap">{a.blockTime ? clock(a.blockTime) : `block ${count(a.block)}`}</td>
                           <td className="font-mono text-xs">{ROLE_OF[a.kind] ?? 'bond'}</td>
-                          <td>{describeActivity(a, token)}</td>
+                          <td>{describeActivity(a, token, cfg.neutron.name)}</td>
                           <td className="text-sm">
                             <Hash value={a.tx} href={a.chain === 'neutron' ? neutronTxUrl(cfg, a.tx) : sepoliaTxUrl(cfg, a.tx)} />
                           </td>

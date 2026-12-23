@@ -2,6 +2,7 @@
 
 import { useCallback, useRef, useState } from 'react';
 import { ApiClientError, apiGet, apiPost } from '@/lib/client/api';
+import { usePublicConfig } from '@/lib/client/config';
 import { useNeutronWallet } from '@/lib/client/keplr';
 import { authInfo, burnBody, SIMULATION_GAS, txBase64, type BurnParams } from '@/lib/client/neutron-burn';
 import type { BurnSimulation, BurnStatus, NeutronAccount } from '@/lib/client/types';
@@ -37,6 +38,7 @@ function failure(err: unknown, title: string): Extract<BurnState, { step: 'faile
 
 export function useNeutronBurn() {
   const w = useNeutronWallet();
+  const { name, feeSymbol } = usePublicConfig().neutron;
   const [state, setState] = useState<BurnState>({ step: 'idle' });
   const busy = useRef(false);
 
@@ -53,7 +55,7 @@ export function useNeutronBurn() {
         setState({ step: 'simulating' });
         const acct = await apiGet<NeutronAccount>(`/api/v1/tusdc/neutron/accounts/${w.address}`);
         if (!acct.account) {
-          setState({ step: 'failed', title: 'This account has no transactions on Neutron yet', detail: 'Fund it with NTRN for gas first.' });
+          setState({ step: 'failed', title: `This account has no transactions on ${name} yet`, detail: `Fund it with ${feeSymbol} for gas first.` });
           return null;
         }
         const sequence = BigInt(acct.account.sequence);
@@ -61,7 +63,7 @@ export function useNeutronBurn() {
         // Simulation ignores the signature; the server bounds the gas and returns the fee.
         const unsigned = txBase64(
           body,
-          authInfo(w.pubKey, sequence, { gasLimit: SIMULATION_GAS, amount: { denom: acct.gasPrice.denom, amount: '0' } }),
+          authInfo(w.pubKey, sequence, { gasLimit: SIMULATION_GAS, amount: { denom: acct.feeDenom, amount: '0' } }),
           new Uint8Array(64),
         );
         const sim = await apiPost<BurnSimulation>('/api/v1/tusdc/neutron/simulate', { tx: unsigned });
@@ -111,7 +113,7 @@ export function useNeutronBurn() {
         busy.current = false;
       }
     },
-    [w],
+    [w, name, feeSymbol],
   );
 
   return { state, burn, reset: () => setState({ step: 'idle' }) };

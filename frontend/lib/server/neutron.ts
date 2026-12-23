@@ -1,4 +1,5 @@
 import 'server-only';
+import { deployment } from './deployment';
 import { ApiError } from './errors';
 import { serverEnv } from './env';
 import { log } from './log';
@@ -79,7 +80,7 @@ async function withEndpoints<T>(op: (url: string, signal: AbortSignal) => Promis
   } catch (err) {
     if (err instanceof RetryExhaustedError) {
       log.warn('neutron rpc unavailable', { attempts: err.attempts, cause: (err.last as Error)?.message });
-      throw new ApiError('CHAIN_UNAVAILABLE', 'Neutron is not answering right now.', 15);
+      throw new ApiError('CHAIN_UNAVAILABLE', `${(await deployment()).neutron.chain.name} is not answering right now.`, 15);
     }
     throw err;
   }

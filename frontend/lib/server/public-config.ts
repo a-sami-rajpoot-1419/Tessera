@@ -4,10 +4,9 @@ import type { PublicConfig } from '@/lib/client/config';
 import { deployment } from './deployment';
 import { serverEnv } from './env';
 
-// Block explorers of the public networks, by chain ID. A devnet has none, and the UI then
+// Block explorers of the public EVM networks, by chain ID (the manifest names the other side's). A devnet has none, and the UI then
 // shows hashes without links rather than links to the wrong chain.
 const SEPOLIA_EXPLORERS: Record<number, string> = { 11155111: 'https://sepolia.etherscan.io' };
-const NEUTRON_EXPLORERS: Record<string, string> = { 'pion-1': 'https://neutron.celat.one/pion-1' };
 
 /** Link prefixes for a request to `host` (see PublicConfig.links). */
 export function linkPrefixes(
@@ -27,6 +26,7 @@ export function linkPrefixes(
 export async function publicConfig(): Promise<PublicConfig> {
   const env = serverEnv();
   const dep = await deployment();
+  const { chain } = dep.neutron;
   const scheme = env.env === 'testnet' ? 'https' : 'http';
   const host = (await headers()).get('host');
   return {
@@ -44,7 +44,15 @@ export async function publicConfig(): Promise<PublicConfig> {
     },
     neutron: {
       chainId: dep.neutron.chain_id,
-      explorer: NEUTRON_EXPLORERS[dep.neutron.chain_id] ?? null,
+      name: chain.name,
+      prefix: chain.bech32_prefix,
+      feeDenom: chain.fee_denom,
+      feeSymbol: chain.fee_symbol,
+      feeDecimals: chain.fee_decimals,
+      gasPrice: Number(chain.gas_price),
+      rpc: chain.rpc ?? null,
+      rest: chain.rest ?? null,
+      explorerTx: chain.explorer_tx ?? null,
       contracts: { bridgeMint: dep.neutron.contracts.bridge_mint },
     },
     links: linkPrefixes(host, env.hosts, scheme),

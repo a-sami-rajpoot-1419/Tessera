@@ -60,3 +60,6 @@ Thumbs.db
 
 # Per-run devnet manifests (deploy tooling writes them; testnet manifests are committed)
 deployments/devnet*.json
+# Rehearsals of a testnet deployment (local chains only)
+deployments/rehearsal.json
+deployments/records/rehearsal.json

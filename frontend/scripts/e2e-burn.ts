@@ -25,12 +25,12 @@ async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   return body as T;
 }
 
-const wallet = await DirectSecp256k1HdWallet.fromMnemonic(mnemonic, { prefix: 'neutron' });
+const dep = await api<{ neutron: { chain_id: string; chain: { name: string; bech32_prefix: string }; contracts: { bridge_mint: string } } }>('protocol/deployment');
+const wallet = await DirectSecp256k1HdWallet.fromMnemonic(mnemonic, { prefix: dep.neutron.chain.bech32_prefix });
 const [{ address, pubkey }] = await wallet.getAccounts();
-const dep = await api<{ neutron: { chain_id: string; contracts: { bridge_mint: string } } }>('protocol/deployment');
 const overview = await api<{ token: { neutronDenom: string } }>('tusdc/overview');
-const acct = await api<{ account: { number: string; sequence: string } | null }>(`tusdc/neutron/accounts/${address}`);
-if (!acct.account) throw new Error(`${address} has no account on Neutron`);
+const acct = await api<{ account: { number: string; sequence: string } | null; feeDenom: string }>(`tusdc/neutron/accounts/${address}`);
+if (!acct.account) throw new Error(`${address} has no account on ${dep.neutron.chain.name}`);
 
 const body = burnBody({
   sender: address,
@@ -43,7 +43,7 @@ const body = burnBody({
 const sequence = BigInt(acct.account.sequence);
 const unsigned = txBase64(
   body,
-  authInfo(pubkey, sequence, { gasLimit: SIMULATION_GAS, amount: { denom: 'untrn', amount: '0' } }),
+  authInfo(pubkey, sequence, { gasLimit: SIMULATION_GAS, amount: { denom: acct.feeDenom, amount: '0' } }),
   new Uint8Array(64),
 );
 const sim = await api<{ gasLimit: string; fee: { denom: string; amount: string } }>('tusdc/neutron/simulate', {

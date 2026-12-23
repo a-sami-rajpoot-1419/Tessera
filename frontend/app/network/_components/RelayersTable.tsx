@@ -57,7 +57,7 @@ export function RelayersTable({
             <th scope="col" className="w-[18%]">OPERATOR</th>
             <th scope="col" className="w-[24%]">ROLES</th>
             <th scope="col" className="w-[15%]">SEPOLIA SYNC</th>
-            <th scope="col" className="w-[15%]">NEUTRON SYNC</th>
+            <th scope="col" className="w-[15%]">{cfg.neutron.name.toUpperCase()} SYNC</th>
             <th scope="col" className="w-[14%]">BOND FREE</th>
             <th scope="col" className="w-[14%]">STATUS</th>
           </tr>

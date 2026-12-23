@@ -6,7 +6,7 @@ import { MsgExecuteContract } from 'cosmjs-types/cosmwasm/wasm/v1/tx';
 import { describe, expect, it } from 'vitest';
 import { authInfo, burnBody, SIMULATION_GAS, txBase64, type BurnParams } from '@/lib/client/neutron-burn';
 import { ApiError } from './errors';
-import { GAS_ADJUSTMENT, GAS_PRICE, MAX_GAS, parseBurnTx } from './neutron-tx';
+import { GAS_ADJUSTMENT, MAX_GAS, parseBurnTx } from './neutron-tx';
 import { limitClass } from './ratelimit';
 
 const mint = toBech32('neutron', new Uint8Array(32).fill(3));
@@ -100,10 +100,8 @@ describe('parseBurnTx', () => {
 describe('gas policy', () => {
   it('matches the relayer’s', () => {
     const go = readFileSync(path.resolve(__dirname, '../../../relayer/internal/cosmwasm/client.go'), 'utf8');
-    const price = go.match(/gasPriceNum, gasPriceDen = (\d+), (\d+)/);
     const adjust = go.match(/gasAdjustNum, gasAdjustDen = (\d+), (\d+)/);
     const max = go.match(/maxGas = ([\d_]+)/);
-    expect([price?.[1], price?.[2]]).toEqual([String(GAS_PRICE.numerator), String(GAS_PRICE.denominator)]);
     expect([adjust?.[1], adjust?.[2]]).toEqual([String(GAS_ADJUSTMENT.numerator), String(GAS_ADJUSTMENT.denominator)]);
     expect(max?.[1].replaceAll('_', '')).toBe(String(MAX_GAS));
   });

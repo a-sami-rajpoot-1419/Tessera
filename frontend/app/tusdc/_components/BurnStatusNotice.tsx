@@ -13,13 +13,13 @@ export function BurnStatusNotice({ state }: { state: BurnState }) {
     case 'idle':
       return null;
     case 'simulating':
-      return <Notice tone="wait" title="Checking the burn">Simulating it on Neutron first, so a failure costs nothing.</Notice>;
+      return <Notice tone="wait" title="Checking the burn">Simulating it on {cfg.neutron.name} first, so a failure costs nothing.</Notice>;
     case 'signing':
       return <Notice tone="wait" title="Waiting for your signature">Approve the burn in Keplr.</Notice>;
     case 'pending':
       return <Notice tone="wait" title="Sent · waiting for a block">{tx(state.hash)}</Notice>;
     case 'committed':
-      return <Notice tone="ok" title="Burned on Neutron">{tx(state.hash)}</Notice>;
+      return <Notice tone="ok" title={`Burned on ${cfg.neutron.name}`}>{tx(state.hash)}</Notice>;
     case 'failed':
       return (
         <Notice tone="error" title={state.title}>

@@ -135,6 +135,90 @@ func (b *Beacon) PeriodUpdate(ctx context.Context, period uint64) (Update, error
 	return u, nil
 }
 
+// Checkpoint is what an eth-light-client starts from (SPEC §7.1): the beacon chain's genesis
+// and fork schedule, and the bootstrap of a finalized block. The contract checks that the
+// bootstrap hashes to BlockRoot; that BlockRoot is on the real chain is the deployer's
+// trust decision (weak subjectivity), so it is recorded and can be compared with any
+// other beacon node.
+type Checkpoint struct {
+	GenesisValidatorsRoot string
+	GenesisTime           string
+	Forks                 []Fork
+	Slot                  uint64
+	BlockRoot             string
+	Bootstrap             json.RawMessage
+}
+
+// Fork is one entry of the fork schedule, as the contract takes it.
+type Fork struct {
+	Epoch   string `json:"epoch"`
+	Version string `json:"version"`
+}
+
+// FinalizedCheckpoint reads a checkpoint at the latest finalized block.
+func (b *Beacon) FinalizedCheckpoint(ctx context.Context) (Checkpoint, error) {
+	var genesis struct {
+		Data struct {
+			Time string `json:"genesis_time"`
+			Root string `json:"genesis_validators_root"`
+		} `json:"data"`
+	}
+	var forks struct {
+		Data []struct {
+			Epoch   string `json:"epoch"`
+			Version string `json:"current_version"`
+		} `json:"data"`
+	}
+	var head struct {
+		Data struct {
+			Root   string `json:"root"`
+			Header struct {
+				Message struct {
+					Slot string `json:"slot"`
+				} `json:"message"`
+			} `json:"header"`
+		} `json:"data"`
+	}
+	for path, v := range map[string]any{
+		"/eth/v1/beacon/genesis":           &genesis,
+		"/eth/v1/config/fork_schedule":     &forks,
+		"/eth/v1/beacon/headers/finalized": &head,
+	} {
+		if err := b.get(ctx, path, v); err != nil {
+			return Checkpoint{}, err
+		}
+	}
+	c := Checkpoint{GenesisValidatorsRoot: genesis.Data.Root, GenesisTime: genesis.Data.Time, BlockRoot: head.Data.Root}
+	var err error
+	if c.Slot, err = strconv.ParseUint(head.Data.Header.Message.Slot, 10, 64); err != nil {
+		return Checkpoint{}, fmt.Errorf("finalized slot: %w", err)
+	}
+	if _, err := hexutil.Decode(c.BlockRoot); err != nil || len(c.BlockRoot) != 66 {
+		return Checkpoint{}, errors.New("beacon returned a malformed finalized block root")
+	}
+	for _, f := range forks.Data {
+		c.Forks = append(c.Forks, Fork{Epoch: f.Epoch, Version: f.Version})
+	}
+	var boot versioned
+	if err := b.get(ctx, "/eth/v1/beacon/light_client/bootstrap/"+c.BlockRoot, &boot); err != nil {
+		return Checkpoint{}, err
+	}
+	c.Bootstrap = boot.Data
+	return c, nil
+}
+
+// InstantiateMsg is the eth-light-client's instantiate message for this checkpoint.
+func (c Checkpoint) InstantiateMsg(owner string) (json.RawMessage, error) {
+	raw, err := json.Marshal(map[string]any{
+		"owner": owner, "genesis_validators_root": c.GenesisValidatorsRoot, "genesis_time": c.GenesisTime,
+		"fork_schedule": c.Forks, "trusted_block_root": c.BlockRoot, "bootstrap": c.Bootstrap,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return StripHex(raw)
+}
+
 func (b *Beacon) get(ctx context.Context, path string, v any) error {
 	return retry.Do(ctx, b.policy, "beacon "+strings.SplitN(path, "?", 2)[0], func(ctx context.Context) error {
 		req, err := http.NewRequestWithContext(ctx, http.MethodGet, b.base+path, nil)

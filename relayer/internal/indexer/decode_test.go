@@ -37,7 +37,7 @@ func neutronAddr(t *testing.T, fill byte) string {
 	}
 	conv, err := bech32.ConvertBits(b, 8, 5, true)
 	require.NoError(t, err)
-	s, err := bech32.Encode(deployments.NeutronPrefix, conv)
+	s, err := bech32.Encode("neutron", conv)
 	require.NoError(t, err)
 	return s
 }
@@ -57,6 +57,7 @@ func deployment(t *testing.T, sepoliaChain uint64, neutronChain string, vault co
 	d.Neutron.ChainID = neutronChain
 	d.Neutron.Domain = deployments.Domain("cosmos:" + neutronChain)
 	d.Neutron.StartHeight = 1
+	d.Neutron.Chain.Bech32Prefix = "neutron"
 	d.Neutron.Contracts.Outbox = devOutbox
 	d.Neutron.Contracts.Inbox = neutronAddr(t, 0x11)
 	d.Neutron.Contracts.EthLightClient = devEthClient
@@ -150,7 +151,7 @@ func TestDecodeRealNeutronTransactions(t *testing.T) {
 	require.NoError(t, applyAll(t, s, ops))
 	require.NoError(t, applyAll(t, s, ops), "indexing the same transactions again is a no-op")
 
-	signer, err := deployments.NeutronAccount(devSigner)
+	signer, err := d.dep.Neutron.Account(devSigner)
 	require.NoError(t, err)
 	var src, dst, sender, amount, fee, stage string
 	require.NoError(t, env.Super.QueryRow(ctx, `select src_chain, dst_chain, sender, amount, fee, stage

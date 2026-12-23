@@ -32,7 +32,7 @@ export function SiteHeader() {
           </a>
         </nav>
         <span className="font-mono text-xs tracking-[0.15em] text-stone-400" data-source={cfg.source}>
-          SEPOLIA · NEUTRON · {cfg.env.toUpperCase()}
+          SEPOLIA · {cfg.neutron.name.toUpperCase()} · {cfg.env.toUpperCase()}
         </span>
       </div>
     </header>

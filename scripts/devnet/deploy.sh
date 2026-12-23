@@ -138,7 +138,9 @@ jq -n --arg net "$NETWORK" --argjson cid "$EVM_CHAIN_ID" --arg sd "$SEPOLIA_DOMA
     network: $net, version: 2,
     sepolia: {chain_id: $cid, domain: $sd, start_block: $sb, contracts: {
       outbox: $ob, inbox: $ib, tendermint_light_client: $lc, bond_manager: $bm, bridge_vault: $v, tusdc: $t}},
-    neutron: {chain_id: $ncid, domain: $nd, start_height: $sh, contracts: {
+    neutron: {chain_id: $ncid, domain: $nd, start_height: $sh,
+      chain: {name: "Neutron", bech32_prefix: "neutron", fee_denom: "untrn", fee_symbol: "NTRN",
+        fee_decimals: 6, gas_price: "0.01"}, contracts: {
       outbox: $nob, inbox: $nib, eth_light_client: $elc, bridge_mint: $nbm}}
   }' >"$OUT"
 echo "wrote $OUT" >&2

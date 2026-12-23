@@ -214,7 +214,7 @@ func buildRoles(ctx context.Context, cfg *config.Config, dep *deployments.Deploy
 		if err != nil {
 			return nil, "", err
 		}
-		if signer, err = cosmwasm.NewSigner(neu, key); err != nil {
+		if signer, err = cosmwasm.NewSigner(neu, dep.Neutron.Chain, key); err != nil {
 			return nil, "", err
 		}
 		slog.Info("neutron account loaded", "address", signer.Address())

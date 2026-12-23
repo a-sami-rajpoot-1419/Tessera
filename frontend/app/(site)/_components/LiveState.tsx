@@ -1,6 +1,7 @@
 'use client';
 
 import { count, duration, units } from '@/lib/client/format';
+import { useCosmosName } from '@/lib/client/config';
 import { useLive } from '@/lib/client/live';
 import type { NetworkOverview, TusdcOverview } from '@/lib/client/types';
 import { Freshness, LiveError } from '@/components/ui/LiveNote';
@@ -12,6 +13,7 @@ export function LiveState() {
   const tusdc = useLive<TusdcOverview>('/api/v1/tusdc/overview', 15_000);
   const n = net.data;
   const t = tusdc.data;
+  const cosmos = useCosmosName();
   const lc = n?.params.lightClient;
   const eth = n?.ethLightClient;
   const backing = t?.backing;
@@ -28,7 +30,7 @@ export function LiveState() {
       <div className="mt-5">
         <StatRow busy={net.loading || tusdc.loading}>
           <Stat
-            label="NEUTRON HEADER ON SEPOLIA"
+            label={`${cosmos.toUpperCase()} HEADER ON SEPOLIA`}
             loading={net.loading}
             value={lc ? `#${count(lc.latestHeight)}` : null}
             note={lc ? (lc.frozen ? 'client frozen, delivery paused' : 'latest finalized height') : 'unavailable'}
@@ -36,7 +38,7 @@ export function LiveState() {
             source="sepolia:TendermintLightClient.latestHeight"
           />
           <Stat
-            label="SEPOLIA SLOT ON NEUTRON"
+            label={`SEPOLIA SLOT ON ${cosmos.toUpperCase()}`}
             loading={net.loading}
             value={eth ? count(eth.finalizedSlot) : null}
             note={
@@ -64,8 +66,8 @@ export function LiveState() {
             note={
               backing
                 ? backing.holds
-                  ? 'locked on Sepolia ≥ minted on Neutron'
-                  : 'VIOLATED: more minted on Neutron than locked on Sepolia'
+                  ? `locked on Sepolia ≥ minted on ${cosmos}`
+                  : `VIOLATED: more minted on ${cosmos} than locked on Sepolia`
                 : 'unavailable'
             }
             tone={backing ? (backing.holds ? 'ok' : 'bad') : 'muted'}

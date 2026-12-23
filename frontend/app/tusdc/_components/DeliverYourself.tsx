@@ -23,6 +23,7 @@ const button =
  */
 export function DeliverYourself({ transfer, onDelivered }: { transfer: TransferDetail; onDelivered: () => void }) {
   const cfg = usePublicConfig();
+  const cosmos = cfg.neutron.name;
   const evm = useWallet();
   const tx = useSepoliaWrite();
   const [fetching, setFetching] = useState(false);
@@ -33,8 +34,8 @@ export function DeliverYourself({ transfer, onDelivered }: { transfer: TransferD
       <section className={panel}>
         <h2 className={title}>DELIVER IT YOURSELF</h2>
         <p className="mt-2.5 text-sm leading-relaxed text-stone-300">
-          Transfers to Neutron are delivered by executors with a Merkle-Patricia proof of the lock. Delivery from this page covers
-          Neutron → Sepolia; anyone can run an executor for this direction.
+          Transfers to {cosmos} are delivered by executors with a Merkle-Patricia proof of the lock. Delivery from this page covers
+          {cosmos} → Sepolia; anyone can run an executor for this direction.
         </p>
         <a href={appHref(cfg, 'network', '/onboard')} className="mt-2.5 inline-block text-sm">
           Run a relayer →
@@ -72,13 +73,13 @@ export function DeliverYourself({ transfer, onDelivered }: { transfer: TransferD
       return;
     }
     if (d.status === 'frozen') {
-      setProblem({ title: 'The Neutron light client is frozen', detail: 'No transfer can be proven until it is recovered.' });
+      setProblem({ title: `The ${cosmos} light client is frozen`, detail: 'No transfer can be proven until it is recovered.' });
       return;
     }
     if (d.status === 'waiting') {
       setProblem({
         title: 'Not provable yet',
-        detail: `The proof needs a finalized Neutron header at height ${d.needsHeight} or above; the latest is ${d.finalizedHeight}.`,
+        detail: `The proof needs a finalized ${cosmos} header at height ${d.needsHeight} or above; the latest is ${d.finalizedHeight}.`,
       });
       return;
     }

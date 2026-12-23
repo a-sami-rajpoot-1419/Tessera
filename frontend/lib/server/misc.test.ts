@@ -108,9 +108,9 @@ describe('indexFailure', () => {
 
 describe('accountHex', () => {
   it('accepts EVM and neutron addresses', () => {
-    expect(accountHex('0xABCDEF0123456789abcdef0123456789ABCDEF01')).toBe('0xabcdef0123456789abcdef0123456789abcdef01');
-    expect(accountHex('neutron1qypqxpq9qcrsszg2pvxq6rs0zqg3yyc5ma9uum')).toBe('0x0102030405060708090a0b0c0d0e0f1011121314');
-    expect(() => accountHex("x' or 1=1")).toThrow(ApiError);
+    expect(accountHex('0xABCDEF0123456789abcdef0123456789ABCDEF01', 'neutron')).toBe('0xabcdef0123456789abcdef0123456789abcdef01');
+    expect(accountHex('neutron1qypqxpq9qcrsszg2pvxq6rs0zqg3yyc5ma9uum', 'neutron')).toBe('0x0102030405060708090a0b0c0d0e0f1011121314');
+    expect(() => accountHex("x' or 1=1", 'neutron')).toThrow(ApiError);
   });
 });
 

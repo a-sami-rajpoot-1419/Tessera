@@ -23,7 +23,6 @@ export type Recipient =
   | { ok: true; chain: 'sepolia'; address: Hex }
   | { ok: false; reason: string };
 
-const NEUTRON_PREFIX = 'neutron';
 const BECH32_MAX_LENGTH = 90;
 
 /**
@@ -31,7 +30,7 @@ const BECH32_MAX_LENGTH = 90;
  * BridgeVault.lock takes the address bytes left-aligned in a bytes32 with their length
  * (20 for an account, 32 for a contract); on Sepolia, BridgeMint takes 40 hex digits.
  */
-export function parseRecipient(text: string, to: 'neutron' | 'sepolia'): Recipient {
+export function parseRecipient(text: string, to: 'neutron' | 'sepolia', chain: { name: string; prefix: string }): Recipient {
   const t = text.trim();
   if (to === 'sepolia') {
     if (!isAddress(t, { strict: false })) return { ok: false, reason: 'Enter a 0x Sepolia address.' };
@@ -42,11 +41,11 @@ export function parseRecipient(text: string, to: 'neutron' | 'sepolia'): Recipie
   try {
     decoded = fromBech32(t, BECH32_MAX_LENGTH);
   } catch {
-    return { ok: false, reason: 'Enter a neutron1… address.' };
+    return { ok: false, reason: `Enter a ${chain.prefix}1… address.` };
   }
-  if (decoded.prefix !== NEUTRON_PREFIX) return { ok: false, reason: `This is a ${decoded.prefix} address, not a Neutron one.` };
+  if (decoded.prefix !== chain.prefix) return { ok: false, reason: `This is a ${decoded.prefix} address, not a ${chain.name} one.` };
   const n = decoded.data.length;
-  if (n !== 20 && n !== 32) return { ok: false, reason: 'A Neutron address is 20 or 32 bytes.' };
+  if (n !== 20 && n !== 32) return { ok: false, reason: `A ${chain.name} address is 20 or 32 bytes.` };
   if (decoded.data.every((b) => b === 0)) return { ok: false, reason: 'The zero address cannot receive tokens.' };
   const word = new Uint8Array(32);
   word.set(decoded.data);

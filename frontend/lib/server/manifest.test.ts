@@ -1,6 +1,6 @@
 import { toBech32 } from '@cosmjs/encoding';
 import { describe, expect, it } from 'vitest';
-import { domainOf, neutronBytes, parseDeployment } from './manifest';
+import { domainOf, gasFee, neutronBytes, parseDeployment } from './manifest';
 
 const contract = (b: number) => toBech32('neutron', new Uint8Array(32).fill(b));
 const evm = (b: number) => `0x${b.toString(16).padStart(2, '0').repeat(20)}`;
@@ -26,6 +26,14 @@ function manifest() {
       chain_id: 'tessera-local-1',
       domain: domainOf('cosmos:tessera-local-1'),
       start_height: 1,
+      chain: {
+        name: 'Neutron',
+        bech32_prefix: 'neutron',
+        fee_denom: 'untrn',
+        fee_symbol: 'NTRN',
+        fee_decimals: 6,
+        gas_price: '0.01',
+      } as Record<string, unknown>,
       contracts: { outbox: contract(1), inbox: contract(2), eth_light_client: contract(3), bridge_mint: contract(4) },
     },
   };
@@ -76,17 +84,49 @@ describe('parseDeployment', () => {
     expect(() => parse(m)).toThrow(/start_height/);
     expect(() => parse({ ...manifest(), version: 1 })).toThrow(/version/);
   });
+
+  // The same cases as the relayer's TestParseRejects (relayer/internal/deployments).
+  it('refuses chain settings the relayer refuses', () => {
+    const cases: [Record<string, unknown>, RegExp][] = [
+      [{ bech32_prefix: 'fetch' }, /expected fetch/],
+      [{ gas_price: '0.0' }, /out of range/],
+      [{ gas_price: '-1' }, /decimal/],
+      [{ gas_price: '1000000000001' }, /out of range/],
+      [{ fee_denom: 'a b' }, /fee_denom/],
+      [{ rpc: 'https://rpc.example' }, /both rpc and rest/],
+      [{ rpc: 'http://a', rest: 'https://b' }, /rpc/],
+    ];
+    for (const [edit, want] of cases) {
+      const m = manifest();
+      Object.assign(m.neutron.chain, edit);
+      expect(() => parse(m), JSON.stringify(edit)).toThrow(want);
+    }
+  });
+
+  it('survives JSON unchanged, as the deployment API serves it to operators', () => {
+    expect(JSON.parse(JSON.stringify(parse(manifest())))).toEqual(manifest());
+  });
+});
+
+// The same cases as the relayer's TestGasPriceFee.
+describe('gasFee', () => {
+  it('rounds up and handles 6- and 18-decimal denoms', () => {
+    expect(gasFee('0.01', 100n)).toBe(1n);
+    expect(gasFee('0.01', 101n)).toBe(2n);
+    expect(gasFee('0.0055', 1_000_000n)).toBe(5500n);
+    expect(gasFee('1000000000', 10_000_000n)).toBe(10n ** 16n);
+  });
 });
 
 describe('neutronBytes', () => {
   it('decodes 20- and 32-byte neutron addresses only', () => {
-    expect(neutronBytes(toBech32('neutron', new Uint8Array(20).fill(9)))).toHaveLength(20);
-    expect(() => neutronBytes(toBech32('neutron', new Uint8Array(16)))).toThrow(/16 bytes/);
-    expect(() => neutronBytes('neutron1notbech32')).toThrow();
+    expect(neutronBytes(toBech32('neutron', new Uint8Array(20).fill(9)), 'neutron')).toHaveLength(20);
+    expect(() => neutronBytes(toBech32('neutron', new Uint8Array(16)), 'neutron')).toThrow(/16 bytes/);
+    expect(() => neutronBytes('neutron1notbech32', 'neutron')).toThrow();
   });
 
   it('refuses a string longer than bech32 allows', () => {
-    expect(neutronBytes(toBech32('neutron', new Uint8Array(32).fill(7)))).toHaveLength(32);
-    expect(() => neutronBytes(toBech32('neutron', new Uint8Array(64), 200))).toThrow(/length|limit/i);
+    expect(neutronBytes(toBech32('neutron', new Uint8Array(32).fill(7)), 'neutron')).toHaveLength(32);
+    expect(() => neutronBytes(toBech32('neutron', new Uint8Array(64), 200), 'neutron')).toThrow(/length|limit/i);
   });
 });
