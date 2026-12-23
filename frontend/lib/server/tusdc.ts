@@ -156,7 +156,7 @@ export async function transferById(id: string) {
   if (m.stage === 'sent' && m.src_chain === 'neutron') {
     const [h] = await query<{ height: string; deadline: Date }>(
       (db) => db`select height, deadline from public.tm_headers
-                  where status = 'pending' and height > ${m.sent_block}
+                  where status = 'pending' and not superseded and height > ${m.sent_block}
                   order by deadline asc limit 1`,
     );
     waitingFor = h
@@ -185,7 +185,8 @@ type ExecHeaderRow = { block_number: string; proven_tx: string; proven_block_tim
 /**
  * What makes the transfer provable on the other chain: for Neutron → Sepolia, the Neutron
  * header above the burn's height relayed to Sepolia (a finalized one first, else the
- * earliest still in its challenge window; rejected or discarded ones never prove anything);
+ * earliest still in its challenge window; rejected or discarded ones never prove anything,
+ * nor do headers a client recovery dropped, unless the transfer was executed by then);
  * for Sepolia → Neutron, the first Sepolia execution header at or above the lock's
  * block proven to Neutron's light client. Null while there is none.
  */
@@ -195,7 +196,8 @@ async function proofOf(m: MessageRow) {
       (db) => db`select height, submitter, status, deadline, submitted_tx, submitted_block_time, resolved_tx, resolved_block_time
                    from public.tm_headers
                   where height > ${m.sent_block} and status in ('pending', 'finalized')
-                  order by status = 'finalized' desc, submitted_block_time asc, height asc limit 1`,
+                    and (not superseded or resolved_block <= ${m.executed_block})
+                  order by status = 'finalized' desc, superseded asc, submitted_block_time asc, height asc limit 1`,
     );
     return h
       ? {

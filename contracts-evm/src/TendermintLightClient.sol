@@ -25,10 +25,15 @@ contract TendermintLightClient is ILightClient, ITendermintLightClient, Ownable2
     uint64 public immutable challengeWindow;
     BondManager public immutable bonds;
 
-    bool public frozen;
     uint64 public latestHeight;
+    /// @notice May freeze the client, as the owner may; only the owner recovers it.
+    address public guardian;
+    /// @notice Counts recoveries. States and pending headers belong to the epoch they were
+    /// created in, and a recovery starts a new one, so nothing accepted before it is used again.
+    uint64 public epoch;
+    bool public frozen;
 
-    mapping(uint64 height => ConsensusState) private _states;
+    mapping(uint64 epoch => mapping(uint64 height => ConsensusState)) private _states;
     mapping(bytes32 pendingId => PendingHeader) private _pending;
 
     /// @param chainId The source chain ID, e.g. "pion-1".
@@ -41,11 +46,12 @@ contract TendermintLightClient is ILightClient, ITendermintLightClient, Ownable2
         uint256 minBond,
         uint64 trustedHeight,
         ConsensusState memory trusted,
-        address owner_
+        address owner_,
+        address guardian_
     ) Ownable(owner_) {
         if (
             chainId.length == 0 || trustingPeriod_ <= challengeWindow_ || challengeWindow_ == 0
-                || trustedHeight == 0 || trusted.timestampNs == 0
+                || trustedHeight == 0 || trusted.timestampNs == 0 || guardian_ == address(0)
         ) revert InvalidParameter();
         chainIdHash = keccak256(chainId);
         trustingPeriod = trustingPeriod_;
@@ -54,7 +60,9 @@ contract TendermintLightClient is ILightClient, ITendermintLightClient, Ownable2
         // Withdrawals wait max(2W, 1 h) (SPEC §9).
         uint64 delay = 2 * challengeWindow_ > 1 hours ? 2 * challengeWindow_ : 1 hours;
         bonds = new BondManager(minBond, delay);
-        _states[trustedHeight] = trusted;
+        guardian = guardian_;
+        emit GuardianSet(guardian_);
+        _states[0][trustedHeight] = trusted;
         latestHeight = trustedHeight;
         emit Recovered(trustedHeight, trusted.appHash);
     }
@@ -65,7 +73,7 @@ contract TendermintLightClient is ILightClient, ITendermintLightClient, Ownable2
     /// @inheritdoc ILightClient
     function finalizedAppHash(uint64 height) external view returns (bytes32) {
         if (frozen) revert ClientFrozen();
-        ConsensusState storage s = _states[height];
+        ConsensusState storage s = _states[epoch][height];
         if (s.timestampNs == 0) revert NotFinalized(height);
         return s.appHash;
     }
@@ -110,6 +118,7 @@ contract TendermintLightClient is ILightClient, ITendermintLightClient, Ownable2
             submitter: msg.sender,
             height: h.height,
             deadline: deadline,
+            epoch: epoch,
             state: ConsensusState({
                 appHash: h.appHash,
                 validatorsHash: h.validatorsHash,
@@ -160,7 +169,8 @@ contract TendermintLightClient is ILightClient, ITendermintLightClient, Ownable2
     // ────────────────────────────────────────────────────────
 
     /// @notice Finalizes an unchallenged header once its window has passed (SPEC §6.6). A
-    /// different state already finalized at the same height freezes the client.
+    /// different state already finalized at the same height freezes the client. While frozen,
+    /// or when a recovery came after the submission, the header is discarded.
     function finalize(bytes32 pendingId) external {
         PendingHeader memory p = _pending[pendingId];
         if (p.submitter == address(0)) revert UnknownPending(pendingId);
@@ -168,12 +178,12 @@ contract TendermintLightClient is ILightClient, ITendermintLightClient, Ownable2
         if (block.timestamp < p.deadline) revert ChallengeWindowOpen();
         delete _pending[pendingId];
 
-        if (frozen) {
+        if (frozen || p.epoch != epoch) {
             emit HeaderDiscarded(pendingId);
         } else {
-            ConsensusState storage existing = _states[p.height];
+            ConsensusState storage existing = _states[epoch][p.height];
             if (existing.timestampNs == 0) {
-                _states[p.height] = p.state;
+                _states[epoch][p.height] = p.state;
                 if (p.height > latestHeight) latestHeight = p.height;
                 emit HeaderFinalized(pendingId, p.height, p.state.appHash);
             } else if (keccak256(abi.encode(existing)) != keccak256(abi.encode(p.state))) {
@@ -186,18 +196,39 @@ contract TendermintLightClient is ILightClient, ITendermintLightClient, Ownable2
         bonds.unlock(p.submitter);
     }
 
-    // ── Recovery
-    // ────────────────────────────────────────────────────────────
+    // ── Freeze and recovery
+    // ─────────────────────────────────────────────────
 
-    /// @notice Installs a trusted state when the client is frozen or its latest state has
-    /// expired (SPEC §10). This is a trusted owner action.
+    /// @notice Stops submissions and executions at once (SPEC §10), for a finalized state that
+    /// does not match the source chain. The guardian or the owner can freeze; only the owner
+    /// recovers.
+    function freeze() external {
+        if (msg.sender != guardian && msg.sender != owner()) revert NotGuardianOrOwner();
+        if (frozen) revert ClientFrozen();
+        frozen = true;
+        emit Frozen(msg.sender);
+    }
+
+    function setGuardian(address guardian_) external onlyOwner {
+        if (guardian_ == address(0)) revert InvalidParameter();
+        guardian = guardian_;
+        emit GuardianSet(guardian_);
+    }
+
+    /// @notice Restarts the client from one trusted state when it is frozen or its latest state
+    /// has expired (SPEC §10). Every earlier state and pending header is dropped: a forged state
+    /// can vouch for others at any height, so none finalized before is kept. This is a trusted
+    /// owner action.
     // slither-disable-next-line timestamp
     function recover(uint64 height, ConsensusState calldata state) external onlyOwner {
         if (height == 0 || state.timestampNs == 0) revert InvalidParameter();
-        if (!frozen && !_expired(_states[latestHeight].timestampNs)) revert RecoveryNotNeeded();
-        _states[height] = state;
+        if (!frozen && !_expired(_states[epoch][latestHeight].timestampNs)) {
+            revert RecoveryNotNeeded();
+        }
+        ++epoch;
+        _states[epoch][height] = state;
+        latestHeight = height;
         frozen = false;
-        if (height > latestHeight) latestHeight = height;
         emit Recovered(height, state.appHash);
     }
 
@@ -205,7 +236,7 @@ contract TendermintLightClient is ILightClient, ITendermintLightClient, Ownable2
     // ───────────────────────────────────────────────────────────────
 
     function consensusState(uint64 height) external view returns (ConsensusState memory) {
-        return _states[height];
+        return _states[epoch][height];
     }
 
     function pendingHeader(bytes32 pendingId) external view returns (PendingHeader memory) {
@@ -220,7 +251,7 @@ contract TendermintLightClient is ILightClient, ITendermintLightClient, Ownable2
     // trusting period.
     // slither-disable-next-line incorrect-equality,timestamp
     function _trustedState(uint64 trustedHeight) private view returns (ConsensusState memory s) {
-        s = _states[trustedHeight];
+        s = _states[epoch][trustedHeight];
         if (s.timestampNs == 0) revert NotFinalized(trustedHeight);
         if (_expired(s.timestampNs)) revert TrustedStateExpired(trustedHeight);
     }
@@ -245,7 +276,7 @@ contract TendermintLightClient is ILightClient, ITendermintLightClient, Ownable2
         if (timeNs <= trusted.timestampNs) revert TimeNotIncreasing();
         // slither-disable-next-line timestamp
         if (h.timeSeconds >= block.timestamp + maxClockDrift) revert HeaderFromFuture();
-        if (_states[h.height].timestampNs != 0) revert AlreadyFinalized(h.height);
+        if (_states[epoch][h.height].timestampNs != 0) revert AlreadyFinalized(h.height);
     }
 
     /// @dev Check 7: power of trusted validators that signed is > 1/3 of the trusted set.

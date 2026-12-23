@@ -138,6 +138,7 @@ type PendingHeader struct {
 	Submitter      common.Address `abi:"submitter"`
 	Height         uint64         `abi:"height"`
 	Deadline       uint64         `abi:"deadline"`
+	Epoch          uint64         `abi:"epoch"`
 	State          ConsensusState `abi:"state"`
 }
 

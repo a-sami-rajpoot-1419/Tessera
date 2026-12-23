@@ -8,13 +8,13 @@
   "quantiles": "linear interpolation between order statistics (type 7)",
   "gas": {
     "sepolia": {
-      "source": "benchmarks/data/2026-12-22/gas-evm.json",
+      "source": "benchmarks/data/2026-12-23/gas-evm.json",
       "provenance": {
         "method": "scripts/bench/gas-evm.sh (forge test, vm.snapshotGasLastCall)",
         "kind": "gas",
         "network": "foundry (in-process EVM)",
-        "commit": "21f219e97271d2b4905533412905917664bdb0b1",
-        "measured_at": "2026-12-23T01:18:38Z",
+        "commit": "391b427dacfb697bbdf4aa7db86997590c423ad0",
+        "measured_at": "2026-12-23T08:30:43Z",
         "tools": {
           "forge": "forge Version: 1.10.1",
           "solc": "0.8.24",
@@ -51,25 +51,25 @@
           "id": "submitHeader_devnet4",
           "label": "TendermintLightClient.submitHeader (4 validators)",
           "caller": "relayer",
-          "gas": 340681
+          "gas": 342154
         },
         {
           "id": "challengeSignature_valid_devnet4",
           "label": "challengeSignature of a valid signature (reverts)",
           "caller": "watcher",
-          "gas": 584206
+          "gas": 584228
         },
         {
           "id": "finalize",
           "label": "TendermintLightClient.finalize",
           "caller": "anyone",
-          "gas": 131232
+          "gas": 133362
         },
         {
           "id": "execute_neutron_burn",
           "label": "TesseraInbox.execute with the ICS23 proof (Neutron → Sepolia)",
           "caller": "executor",
-          "gas": 222888
+          "gas": 223086
         },
         {
           "id": "deposit",
@@ -90,79 +90,79 @@
           "gas": 41938
         }
       ],
-      "challengeForged4": 682491,
+      "challengeForged4": 682525,
       "ed25519Verify": 530814,
       "txGasCap": 16777216,
       "validators": [
         {
           "n": 4,
-          "submitHeader": 339217,
-          "finalize": 131232,
-          "optimistic": 470449,
-          "challengeValid": 583443,
+          "submitHeader": 340690,
+          "finalize": 133362,
+          "optimistic": 474052,
+          "challengeValid": 583465,
           "fullVerify": 2155222,
           "fullVerifyFits": true
         },
         {
           "n": 10,
-          "submitHeader": 416608,
-          "finalize": 131232,
-          "optimistic": 547840,
-          "challengeValid": 609380,
+          "submitHeader": 418081,
+          "finalize": 133362,
+          "optimistic": 551443,
+          "challengeValid": 609402,
           "fullVerify": 5339358,
           "fullVerifyFits": true
         },
         {
           "n": 25,
-          "submitHeader": 610734,
-          "finalize": 131232,
-          "optimistic": 741966,
-          "challengeValid": 658371,
+          "submitHeader": 612209,
+          "finalize": 133362,
+          "optimistic": 745571,
+          "challengeValid": 658393,
           "fullVerify": 13409762,
           "fullVerifyFits": true
         },
         {
           "n": 31,
-          "submitHeader": 688354,
-          "finalize": 131232,
-          "optimistic": 819586,
-          "challengeValid": 684858,
+          "submitHeader": 689830,
+          "finalize": 133362,
+          "optimistic": 823192,
+          "challengeValid": 684880,
           "fullVerify": 16613838,
           "fullVerifyFits": true
         },
         {
           "n": 32,
-          "submitHeader": 701091,
-          "finalize": 131232,
-          "optimistic": 832323,
-          "challengeValid": 681623,
+          "submitHeader": 702567,
+          "finalize": 133362,
+          "optimistic": 835929,
+          "challengeValid": 681645,
           "fullVerify": 17204383,
           "fullVerifyFits": false
         },
         {
           "n": 50,
-          "submitHeader": 936434,
-          "finalize": 131232,
-          "optimistic": 1067666,
-          "challengeValid": 745656,
+          "submitHeader": 937912,
+          "finalize": 133362,
+          "optimistic": 1071274,
+          "challengeValid": 745678,
           "fullVerify": 27043762,
           "fullVerifyFits": false
         },
         {
           "n": 100,
-          "submitHeader": 1596184,
-          "finalize": 131232,
-          "optimistic": 1727416,
-          "challengeValid": 946119,
+          "submitHeader": 1597669,
+          "finalize": 133362,
+          "optimistic": 1731031,
+          "challengeValid": 946141,
           "fullVerify": 55329109,
           "fullVerifyFits": false
         },
         {
           "n": 150,
-          "submitHeader": 2274208,
-          "finalize": 131223,
-          "optimistic": 2405431,
-          "challengeValid": 1124827,
+          "submitHeader": 2275700,
+          "finalize": 133352,
+          "optimistic": 2409052,
+          "challengeValid": 1124849,
           "fullVerify": 84513236,
           "fullVerifyFits": false
         }
@@ -698,7 +698,7 @@
     },
     "sepoliaToNeutron": {
       "sepoliaGas": 132282,
-      "from": "benchmarks/data/2026-12-22/gas-evm.json",
+      "from": "benchmarks/data/2026-12-23/gas-evm.json",
       "sepoliaEth": "0.00013228"
     }
   },

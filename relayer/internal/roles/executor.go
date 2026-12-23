@@ -86,6 +86,14 @@ func (e *Executor) toSepolia(ctx context.Context) error {
 	if err != nil || len(msgs) == 0 {
 		return err
 	}
+	// A frozen client refuses every proof. Waiting here, rather than failing each message,
+	// keeps their retries from backing off, so delivery resumes as soon as it is recovered.
+	if frozen, err := e.lc.frozen(ctx); err != nil {
+		return err
+	} else if frozen {
+		e.m.alerts.WithLabelValues(e.Name(), "client_frozen").Inc()
+		return nil
+	}
 	h, err := e.lc.latestHeight(ctx)
 	if err != nil {
 		return err

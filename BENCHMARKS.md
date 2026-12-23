@@ -107,16 +107,16 @@ contracts' shared slots have already been written by others.
 | TUSDC.claim (faucet) | user | 74,335 |
 | TUSDC.approve (vault) | user | 46,379 |
 | BridgeVault.lock (Sepolia → Neutron) | user | 85,903 |
-| TendermintLightClient.submitHeader (4 validators) | relayer | 340,681 |
-| challengeSignature of a valid signature (reverts) | watcher | 584,206 |
-| TendermintLightClient.finalize | anyone | 131,232 |
-| TesseraInbox.execute with the ICS23 proof (Neutron → Sepolia) | executor | 222,888 |
+| TendermintLightClient.submitHeader (4 validators) | relayer | 342,154 |
+| challengeSignature of a valid signature (reverts) | watcher | 584,228 |
+| TendermintLightClient.finalize | anyone | 133,362 |
+| TesseraInbox.execute with the ICS23 proof (Neutron → Sepolia) | executor | 223,086 |
 | BondManager.deposit | relayer | 50,034 |
 | BondManager.requestWithdrawal | relayer | 72,319 |
 | BondManager.withdraw | relayer | 41,938 |
-| challengeSignature of a forged signature (slashes, 4 validators) | watcher | 682,491 |
+| challengeSignature of a forged signature (slashes, 4 validators) | watcher | 682,525 |
 
-Source: `benchmarks/data/2026-12-22/gas-evm.json` · commit `21f219e97271` · 2026-12-23T01:18:38Z · forge Version: 1.10.1 · solc 0.8.24, gas rules osaka, compiled for cancun, optimizer 200 runs
+Source: `benchmarks/data/2026-12-23/gas-evm.json` · commit `391b427dacfb` · 2026-12-23T08:30:43Z · forge Version: 1.10.1 · solc 0.8.24, gas rules osaka, compiled for cancun, optimizer 200 runs
 <!-- /generated:gas-sepolia -->
 
 `execute` was measured for this one proof. Its cost by proof depth is **not measured**: a
@@ -133,18 +133,18 @@ never deployed. Both are measured on synthetic commits built with CometBFT's own
 <!-- generated:validators -->
 | Validators | submitHeader | finalize | Optimistic total | Challenge (valid sig.) | Check every signature | Fits 2^24 |
 |---:|---:|---:|---:|---:|---:|:---|
-| 4 | 339,217 | 131,232 | 470,449 | 583,443 | 2,155,222 | yes |
-| 10 | 416,608 | 131,232 | 547,840 | 609,380 | 5,339,358 | yes |
-| 25 | 610,734 | 131,232 | 741,966 | 658,371 | 13,409,762 | yes |
-| 31 | 688,354 | 131,232 | 819,586 | 684,858 | 16,613,838 | yes |
-| 32 | 701,091 | 131,232 | 832,323 | 681,623 | 17,204,383 | **no** |
-| 50 | 936,434 | 131,232 | 1,067,666 | 745,656 | 27,043,762 | **no** |
-| 100 | 1,596,184 | 131,232 | 1,727,416 | 946,119 | 55,329,109 | **no** |
-| 150 | 2,274,208 | 131,223 | 2,405,431 | 1,124,827 | 84,513,236 | **no** |
+| 4 | 340,690 | 133,362 | 474,052 | 583,465 | 2,155,222 | yes |
+| 10 | 418,081 | 133,362 | 551,443 | 609,402 | 5,339,358 | yes |
+| 25 | 612,209 | 133,362 | 745,571 | 658,393 | 13,409,762 | yes |
+| 31 | 689,830 | 133,362 | 823,192 | 684,880 | 16,613,838 | yes |
+| 32 | 702,567 | 133,362 | 835,929 | 681,645 | 17,204,383 | **no** |
+| 50 | 937,912 | 133,362 | 1,071,274 | 745,678 | 27,043,762 | **no** |
+| 100 | 1,597,669 | 133,362 | 1,731,031 | 946,141 | 55,329,109 | **no** |
+| 150 | 2,275,700 | 133,352 | 2,409,052 | 1,124,849 | 84,513,236 | **no** |
 
 Checking every signature in one transaction fits under the 16,777,216 gas cap up to **31 validators** and exceeds it from **32**. One Ed25519 verification (128-byte message, as a transaction): 530,814 gas.
 
-Source: `benchmarks/data/2026-12-22/gas-evm.json` · commit `21f219e97271` · 2026-12-23T01:18:38Z
+Source: `benchmarks/data/2026-12-23/gas-evm.json` · commit `391b427dacfb` · 2026-12-23T08:30:43Z
 <!-- /generated:validators -->
 
 ![Gas per header by validator count](benchmarks/charts/gas-by-validators.svg)

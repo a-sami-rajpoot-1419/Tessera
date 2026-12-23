@@ -44,7 +44,7 @@ export function headerOutcome(h: Header, windowSeconds: number | null, who: (a: 
     case 'rejected':
       return `Signature ${h.challengedIndex ?? '?'} proven invalid by ${who(h.challenger)} · submitter's bond slashed.`;
     case 'discarded':
-      return 'Not applied: the client was frozen when its window closed. Bond unlocked.';
+      return 'Not applied: the client was frozen, or restarted by a recovery, before it was finalized. Bond unlocked.';
     case 'misbehaviour':
       return 'Conflicted with a header already finalized at this height: the client froze.';
     default:

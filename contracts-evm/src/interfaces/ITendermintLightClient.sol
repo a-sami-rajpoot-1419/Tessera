@@ -63,6 +63,7 @@ interface ITendermintLightClient {
         address submitter;
         uint64 height;
         uint64 deadline;
+        uint64 epoch;
         ConsensusState state;
     }
 
@@ -84,7 +85,12 @@ interface ITendermintLightClient {
     event HeaderRejected(bytes32 indexed pendingId, uint256 index, address indexed challenger);
     event HeaderDiscarded(bytes32 indexed pendingId);
     event Misbehaviour(bytes32 indexed pendingId, uint64 indexed height);
+    /// @notice The guardian or the owner froze the client. A conflict emits `Misbehaviour` instead.
+    event Frozen(address indexed by);
+    /// @notice The client starts from this state: at deployment, and at every recovery, which
+    /// drops all earlier states and pending headers.
     event Recovered(uint64 indexed height, bytes32 appHash);
+    event GuardianSet(address indexed guardian);
 
     error ClientFrozen();
     error NotFinalized(uint64 height);
@@ -111,5 +117,6 @@ interface ITendermintLightClient {
     error NotCommitSignature(uint256 index);
     error SignatureValid(uint256 index);
     error RecoveryNotNeeded();
+    error NotGuardianOrOwner();
     error InvalidParameter();
 }

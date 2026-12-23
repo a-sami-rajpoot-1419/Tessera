@@ -68,6 +68,7 @@ abstract contract NeutronToSepoliaLightClientSetup is Test {
             0.01 ether,
             header.trustedHeight,
             header.trusted,
+            address(this),
             address(this)
         );
         outbox = new TesseraOutbox(LOCAL, address(this));

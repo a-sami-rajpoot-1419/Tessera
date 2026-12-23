@@ -9,6 +9,7 @@ import (
 	"math/big"
 	"time"
 
+	"github.com/cometbft/cometbft/types"
 	"github.com/ethereum/go-ethereum"
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/crypto"
@@ -22,6 +23,10 @@ import (
 // forged one inside the challenge window (SPEC §6.4). It needs nothing but Sepolia and a
 // Neutron RPC: submissions are read from SubmissionPublished logs, which every RPC
 // serves, and every Ed25519 signature is verified the way the contract would.
+//
+// It also compares the states the client finalizes with Neutron's own blocks. A difference
+// means a forged header outlived its window (SPEC §2, one honest watcher) or validators
+// equivocated; no challenge can undo that, so it alerts for the guardian to freeze the client.
 type Watcher struct {
 	lc     *tmClient
 	sender *evm.Sender
@@ -32,10 +37,16 @@ type Watcher struct {
 	cursor  uint64                    // next block to scan; 0 until the first step
 	queue   map[common.Hash][]byte    // published submissions not yet settled
 	checked map[common.Hash]time.Time // pending IDs settled, kept until after their deadline
+
+	finalized map[uint64]bool // heights of finalized states to compare with Neutron; true once reported wrong
 }
 
-// SubmissionPublished(bytes32 indexed pendingId, bytes submission).
-var submissionPublished = contracts.MustABI(contracts.TendermintLightClient).Events["SubmissionPublished"]
+// SubmissionPublished(bytes32 indexed pendingId, bytes submission) and
+// HeaderFinalized(bytes32 indexed pendingId, uint64 indexed height, bytes32 appHash).
+var (
+	submissionPublished = contracts.MustABI(contracts.TendermintLightClient).Events["SubmissionPublished"]
+	headerFinalized     = contracts.MustABI(contracts.TendermintLightClient).Events["HeaderFinalized"]
+)
 
 const (
 	// reorgDepth re-scans the newest blocks each step; a log re-seen is skipped by ID.
@@ -53,7 +64,7 @@ func NewWatcher(ctx context.Context, lcAddr common.Address, sender *evm.Sender, 
 	}
 	return &Watcher{
 		lc: lc, sender: sender, neu: neu, m: m, window: window,
-		queue: map[common.Hash][]byte{}, checked: map[common.Hash]time.Time{},
+		queue: map[common.Hash][]byte{}, checked: map[common.Hash]time.Time{}, finalized: map[uint64]bool{},
 	}, nil
 }
 
@@ -68,6 +79,12 @@ func (w *Watcher) Step(ctx context.Context) error {
 		return err
 	}
 	if w.cursor == 0 {
+		// The newest state may have been finalized while no watcher was running.
+		latest, err := w.lc.latestHeight(ctx)
+		if err != nil {
+			return err
+		}
+		w.finalized[latest] = false
 		// Look back one window: a block is at least a second, so W seconds span at most
 		// W blocks, and any header submitted earlier is past its deadline.
 		back := uint64(w.window/time.Second) + reorgDepth
@@ -80,13 +97,22 @@ func (w *Watcher) Step(ctx context.Context) error {
 		to := min(from+maxScan-1, head)
 		logs, err := sep.FilterLogs(ctx, ethereum.FilterQuery{
 			FromBlock: new(big.Int).SetUint64(from), ToBlock: new(big.Int).SetUint64(to),
-			Addresses: []common.Address{w.lc.addr}, Topics: [][]common.Hash{{submissionPublished.ID}},
+			Addresses: []common.Address{w.lc.addr}, Topics: [][]common.Hash{{submissionPublished.ID, headerFinalized.ID}},
 		})
 		if err != nil {
 			return err
 		}
 		for _, l := range logs {
-			if l.Removed || len(l.Topics) != 2 {
+			if l.Removed {
+				continue
+			}
+			if len(l.Topics) == 3 && l.Topics[0] == headerFinalized.ID {
+				if h := l.Topics[2].Big().Uint64(); !w.finalized[h] {
+					w.finalized[h] = false
+				}
+				continue
+			}
+			if len(l.Topics) != 2 {
 				continue
 			}
 			id := l.Topics[1]
@@ -113,6 +139,11 @@ func (w *Watcher) Step(ctx context.Context) error {
 			delete(w.queue, id)
 		}
 		if err != nil {
+			errs = append(errs, err)
+		}
+	}
+	for h := range w.finalized {
+		if err := w.checkFinalized(ctx, h); err != nil {
 			errs = append(errs, err)
 		}
 	}
@@ -199,6 +230,54 @@ func (w *Watcher) check(ctx context.Context, id common.Hash, data []byte) (done 
 		}
 		return false, fmt.Errorf("challenge %s: %w", id, err)
 	}
+}
+
+// checkFinalized compares the client's finalized state at height with Neutron's block. A
+// wrong state stays on the list, and alerts every step, until a recovery drops it.
+func (w *Watcher) checkFinalized(ctx context.Context, height uint64) error {
+	cs, err := w.lc.consensusState(ctx, height)
+	if err != nil {
+		return err
+	}
+	if cs.TimestampNs == 0 {
+		delete(w.finalized, height) // a recovery dropped it
+		return nil
+	}
+	head, err := w.neu.LatestHeight(ctx)
+	if err != nil {
+		return err
+	}
+	sh, err := w.neu.SignedHeader(ctx, int64(min(height, head))) // #nosec G115 -- heights fit
+	if err != nil {
+		return err
+	}
+	matches, known := sameState(cs, height, sh.Header)
+	if !known {
+		return fmt.Errorf("finalized height %d: this Neutron RPC is behind, at %d", height, head)
+	}
+	if matches {
+		delete(w.finalized, height)
+		return nil
+	}
+	w.m.alerts.WithLabelValues(w.Name(), "state_mismatch").Inc()
+	if !w.finalized[height] {
+		w.finalized[height] = true
+		slog.Error("the light client finalized a state Neutron never had: freeze it now with the guardian key, then recover it",
+			"height", height, "client_app_hash", common.Hash(cs.AppHash), "neutron_height", head)
+	}
+	return nil
+}
+
+// sameState reports whether cs, finalized at height, is the state of Neutron's header h. h is
+// the block at height or, when Neutron has none there yet, its newest block: a state no newer
+// than that block cannot be one Neutron is still to produce. known is false when only a
+// Neutron node that is further along can tell.
+func sameState(cs contracts.ConsensusState, height uint64, h *types.Header) (matches, known bool) {
+	if uint64(h.Height) != height { // #nosec G115 -- heights are positive
+		return false, !stateTime(cs).After(h.Time)
+	}
+	return bytes.Equal(cs.AppHash[:], h.AppHash) && bytes.Equal(cs.ValidatorsHash[:], h.ValidatorsHash) &&
+		bytes.Equal(cs.NextValidatorsHash[:], h.NextValidatorsHash) && stateTime(cs).Equal(h.Time), true
 }
 
 // compareWithNeutron flags a header whose signatures are all valid but which is not the

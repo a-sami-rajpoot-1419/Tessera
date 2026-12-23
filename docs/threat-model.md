@@ -23,9 +23,9 @@ Status labels:
 |---|---|---|
 | A-1 | Less than 1/3 of Neutron voting power is Byzantine, within the trusting period | Two conflicting headers can both carry valid quorums. The client freezes (I-8), but a forged-yet-validly-signed header can be finalized before the conflict appears. |
 | A-2 | At least 2/3 of the Ethereum sync committee is honest | Forged Sepolia → Neutron messages. The same assumption is made by every Ethereum light client. |
-| A-3 | At least **one** honest watcher is live and can land a transaction on Sepolia within W | A header with a forged signature finalizes, and forged Neutron → Sepolia messages execute. |
+| A-3 | At least **one** honest watcher is live and can land a transaction on Sepolia within W | A header with a forged signature finalizes. Forged Neutron → Sepolia messages can then execute, up to the vault's rate limit, until the guardian freezes the light client or pauses the vault. The forger can also name its own key as the next validator set and keep submitting validly signed headers. A freeze stops this, and the owner's recovery drops every state it finalized (SPEC §10). |
 | A-4 | The deployment checkpoints (Tendermint consensus state, Ethereum bootstrap root) are correct | Both light clients would follow a fake chain. Each checkpoint's source is published in `deployments/<network>.json` so anyone can check it. |
-| A-5 | Owner and guardian keys are not compromised | The owner can recover the client to an arbitrary state, which is effectively a trusted reset. Testnet only; mainnet would need a timelock and multisig. |
+| A-5 | Owner and guardian keys are not compromised | The owner can recover the client to an arbitrary state, which is effectively a trusted reset. A guardian can only stop the client and the vault, and the owner can replace it. Testnet only; mainnet would need a timelock and multisig. |
 | A-6 | The Ed25519 verifier is exactly ZIP-215 | If it is stricter, honest relayers can be slashed; if looser, forgeries survive a challenge (SPEC §6.5). |
 | A-7 | Sepolia and Neutron are live and do not reorganize finalized blocks | Standard finality assumption. Neither light client ever accepts non-final state. |
 
@@ -71,6 +71,8 @@ Everything outside the two chains' consensus is untrusted for **safety**. Relaye
 | TendermintLightClient | **R**epudiation: the submitter denies the submission | `submitter` stored with the pending header; events emitted | — |
 | TendermintLightClient | **D**enial of service: spam submissions | Each pending header locks `minBond`; submissions are capped by bond / minBond | Costs only capital that is locked for W |
 | TendermintLightClient | **D**oS: a frivolous challenge | The challenge reverts unless the signature is invalid; the challenger pays gas | — |
+| TendermintLightClient | **E**levation of privilege: a forged state that outlived its window vouches for further forged headers | The watcher compares finalized states with Neutron and alerts; the guardian or the owner calls `freeze()`; `recover` drops every earlier state and pending header | Loss up to the rate limit until the freeze |
+| TendermintLightClient | **D**oS: a compromised guardian freezes the client | Only the owner recovers it, and can replace the guardian first | Neutron → Sepolia delivery stops until then |
 | TendermintLightClient | **E**levation of privilege: the owner's `recover` | Owner-only; documented trusted action | A-5 |
 | TesseraInbox (both chains) | **S**poofing: a forged message proof | ICS23 or MPT verification against a finalized root; key and value computed on-chain (SPEC §6.7, §7.2) | — |
 | TesseraInbox | **T**ampering: replay of an executed message | `executed[id]` set before dispatch (I-2) | — |
@@ -94,6 +96,7 @@ Everything outside the two chains' consensus is untrusted for **safety**. Relaye
 | Forged header, single bad signature | Challenge → reject, 50/50 slash | design (Phase 4); demonstrated live in the attack demo (Phase 10) |
 | Header that does not reach quorum | Power checked at submission | design (Phase 4) |
 | Equivocation (two valid headers at one height) | Freeze (I-8) | design (Phase 4) |
+| Takeover after a missed window (A-3 broken): the forged header names the attacker's key as the next validator set, and later headers sit at heights Neutron has not reached | Detected by comparison with Neutron; `freeze()`, then a recovery that starts a new epoch | verified: `test_missedForgeryIsFrozenAndRecovered`; live on the devnet in `scripts/devnet/e2e.sh` (E12) |
 | Long-range attack with old validator keys | Trusting period < unbonding period; expired client refuses updates | design (Phase 4) |
 | Hiding the submission (a contract or EIP-7702 account calls `submitHeader` internally, so calldata does not contain it) | `SubmissionPublished` logs the exact submission; watchers read it from logs, never from calldata | design; regression test `test_watcherRecoversAHiddenSubmissionFromLogs` |
 | Challenge censorship (the attacker fills blocks during W) | W ≥ 5 slots; two independent watchers; W can be raised per deployment | Residual: A-3 |

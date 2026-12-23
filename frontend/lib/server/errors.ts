@@ -75,7 +75,7 @@ export class ApiError extends Error {
 const REVERTS: Record<string, string> = {
   AlreadyExecuted: 'This transfer has already been delivered.',
   NotFinalized: 'The Neutron header this proof needs is still in its challenge window.',
-  ClientFrozen: 'The Tendermint light client is frozen after conflicting headers, so delivery is paused.',
+  ClientFrozen: 'The Tendermint light client is frozen, so delivery is paused until its owner recovers it.',
   TrustedStateExpired: 'The light client’s trusted state is too old to build on.',
   RootMismatch: 'The proof does not match the committed state root.',
   KeyMismatch: 'The proof is for a different storage key.',
