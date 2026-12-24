@@ -3,6 +3,9 @@
 | I want to… | Read |
 |---|---|
 | Know what Tessera is | [Overview](overview.md) |
+| Get a quick answer | [Frequently asked questions](faq.md) |
+| Know why it exists and where it could go | [Technical brief](whitepaper.md) |
+| Use or credit this work | [Using and crediting Tessera](licensing.md) |
 | See it run on my machine | [Getting started](getting-started.md) |
 | Move test tokens | [Bridge tUSDC](bridge-tusdc.md) |
 | Run a relayer | [Run a relayer](run-a-relayer.md) |

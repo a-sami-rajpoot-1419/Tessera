@@ -2,7 +2,7 @@
 
 import {
   Activity, BookOpen, Braces, ChevronDown, Coins, Compass, Database, FileCode2, FileText, FlaskConical, Network,
-  Play, Radio, ShieldCheck, Terminal, TriangleAlert, Wallet, Zap, type LucideIcon,
+  Play, Radio, Scale, ScrollText, ShieldCheck, Terminal, TriangleAlert, Wallet, Zap, type LucideIcon,
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -13,6 +13,7 @@ import { cn } from '@/lib/utils';
 
 const ICONS: Record<string, LucideIcon> = {
   overview: Compass,
+  whitepaper: ScrollText,
   'getting-started': Play,
   'bridge-tusdc': Wallet,
   'run-a-relayer': Radio,
@@ -28,6 +29,7 @@ const ICONS: Record<string, LucideIcon> = {
   database: Database,
   glossary: BookOpen,
   'research-note': FlaskConical,
+  licensing: Scale,
 };
 
 export function DocsSidebar({ groups }: { groups: DocNavGroup[] }) {

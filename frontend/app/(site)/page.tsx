@@ -1,4 +1,6 @@
+import { JsonLd } from '@/components/JsonLd';
 import { deployment } from '@/lib/server/deployment';
+import { person, project, website } from '@/lib/server/structured-data';
 import { AppCard } from './_components/AppCard';
 import { LiveState } from './_components/LiveState';
 
@@ -8,6 +10,7 @@ export default async function LandingPage() {
   const cosmos = (await deployment()).neutron.chain.name;
   return (
     <>
+      <JsonLd data={{ '@graph': [website(), project(), person()] }} />
       <section className="mx-auto max-w-[1232px] px-6 pt-24 pb-14 text-center">
         <div className="font-mono text-xs tracking-[0.25em] text-orange-400">— LIGHT-CLIENT INTEROPERABILITY —</div>
         <h1 className="mt-7 font-display text-5xl leading-none text-stone-100 sm:text-7xl lg:text-[84px]">

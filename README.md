@@ -1,6 +1,8 @@
 # Tessera
 
-A message bridge between Ethereum Sepolia and Neutron in which each chain verifies the other's consensus itself. No relayer or committee can forge a message. Its first application moves a test token, tUSDC.
+A relayer network for messages between chains that cannot read each other's state. Each chain verifies the other's consensus itself, so nothing in between has to be trusted to vouch for a message. The first deployment connects Ethereum Sepolia and a Cosmos chain, and its first application moves a test token, tUSDC.
+
+The [technical brief](docs/whitepaper.md) explains why it exists and where it could go.
 
 > **Testnet only.** Tessera holds no real funds and has had no external audit. v2, described here, runs end to end on Sepolia and Fetch.ai's testnet ([evidence](docs/demo-evidence.md)). The website is not public yet, so there is no live demo link. The v1 prototype's deployment is retired ([addresses](deployments/v1.json)).
 
@@ -115,7 +117,7 @@ More in [Limitations](docs/limitations.md).
 
 ## Documentation
 
-- **Understand:** [Overview](docs/overview.md), [Architecture](docs/architecture.md), [Light clients](docs/light-clients.md), [Case study](docs/case-study.md)
+- **Understand:** [Technical brief](docs/whitepaper.md), [Overview](docs/overview.md), [Architecture](docs/architecture.md), [Light clients](docs/light-clients.md), [Case study](docs/case-study.md)
 - **Use:** [Bridge tUSDC](docs/bridge-tusdc.md), [Run a relayer](docs/run-a-relayer.md), [Operations](docs/operations.md)
 - **Look up:** [Specification](SPEC.md), [HTTP API](docs/http-api.md), [Glossary](docs/glossary.md)
 - **Contribute:** [Development](docs/development.md), [Contributing](CONTRIBUTING.md)
@@ -126,6 +128,10 @@ The [full index](docs/README.md) lists the rest.
 
 Report vulnerabilities privately, as described in the [security policy](SECURITY.md). The project's own [security review](docs/security-review.md) lists the tools used, every finding and the accepted risks.
 
+## Author
+
+Designed and built by [Abdul Sami Rajpoot](https://abdulsamibinanwar.vercel.app) ([GitHub](https://github.com/a-sami-rajpoot-1419), [LinkedIn](https://www.linkedin.com/in/abdul-sami-x1419)).
+
 ## License
 
-[Apache-2.0](LICENSE)
+[Apache-2.0](LICENSE). You may use, change and sell work built on Tessera. If you distribute it, keep the credit in [NOTICE](NOTICE). [Using and crediting Tessera](docs/licensing.md) explains this in plain language, and [third-party notices](THIRD_PARTY_NOTICES.md) list what is not ours.

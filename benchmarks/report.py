@@ -27,6 +27,7 @@ ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "benchmarks" / "data"
 DOC = ROOT / "BENCHMARKS.md"
 CHARTS = ROOT / "benchmarks" / "charts"
+PUBLISHED = ROOT / "benchmarks" / "published.json"
 SUMMARY = ROOT / "frontend" / "data" / "benchmarks.json"
 
 TX_GAS_CAP = 1 << 24  # EIP-7825
@@ -482,6 +483,40 @@ def md_cost(c: dict | None) -> str:
     )
 
 
+def published(gas: dict, live: dict) -> dict:
+    """Other projects' own figures (benchmarks/published.json) beside ours for the same thing."""
+    d = load_json(PUBLISHED)
+    at100 = next(v for v in gas["validators"] if v["n"] == 100)
+    n2s, s2n = live["n2s"], live["s2n"]
+    window = live["provenance"]["params"]["challenge_window_s"]
+    ours = {
+        "ed25519_verify": (f"{fmt(gas['ed25519Verify'])} gas", gas["source"]),
+        "full_verify_100": (f"{fmt(at100['fullVerify'])} gas", gas["source"]),
+        "header_100": (f"{fmt(at100['optimistic'])} gas", gas["source"]),
+        "to_ethereum": (f"{n2s['total']['median']:.0f} seconds, with a {window}-second window", n2s["source"]),
+        "from_ethereum": (f"{s2n['total']['median'] / 60:.0f} minutes", s2n["source"]),
+    }
+    if ours.keys() != {t["id"] for t in d["topics"]}:
+        sys.exit("benchmarks/published.json: its topics are not the ones report.py has a figure for")
+    return {
+        "source": rel(PUBLISHED),
+        "readAt": d["read_at"],
+        "topics": [{**t, "ours": {"value": ours[t["id"]][0], "source": ours[t["id"]][1]}} for t in d["topics"]],
+    }
+
+
+def md_published(p: dict) -> str:
+    rows = []
+    for t in p["topics"]:
+        rows.append([f"**{t['topic']}**", "Tessera", t["ours"]["value"], "measured"])
+        rows += [["", f"[{o['system']}]({o['url']})", o["value"], o["basis"]] for o in t["others"]]
+    notes = "\n".join(f"- **{t['topic']}.** {t['reading']}" for t in p["topics"])
+    return (
+        table(["What", "System", "Figure", "Basis"], rows, "llll")
+        + f"\n\n{notes}\n\nSource: `{p['source']}`, with the sentence each figure was taken from · pages read {p['readAt']}"
+    )
+
+
 # ── charts ──────────────────────────────────────────────────────────────────
 
 INK, MUTED, GRID, BG = "#1c1917", "#57534e", "#e7e5e4", "#ffffff"
@@ -590,6 +625,7 @@ def main() -> None:
 
     gs, gn, lat = gas_sepolia(), gas_neutron(), latency()
     live, c = testnet(), cost(gs, lat)
+    pub = published(gs, live)
     summary = {
         "generatedBy": "benchmarks/report.py",
         "bootstrap": {"resamples": BOOTSTRAP_RESAMPLES, "seed": BOOTSTRAP_SEED, "interval": "95% percentile bootstrap of the median"},
@@ -598,6 +634,7 @@ def main() -> None:
         "latency": lat,
         "testnet": live,
         "cost": c,
+        "published": pub,
         "notMeasured": [
             {"what": "Gas by validator count under Sepolia's current rules", "why": "local tools disagree on Amsterdam pricing, and the live chain has one validator set; receipts cover that set only"},
             {"what": "Execute cost by proof depth", "why": "each chain gives one proof depth at a time"},
@@ -616,6 +653,7 @@ def main() -> None:
                 "latency": md_latency(lat),
                 "testnet": md_testnet(live),
                 "cost": md_cost(c),
+                "published": md_published(pub),
             },
         ),
     }

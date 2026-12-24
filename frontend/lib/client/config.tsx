@@ -33,7 +33,12 @@ export type PublicConfig = {
    * Prefix of each app's links as seen from the host serving this request: '' on the app's
    * own host, its origin from another host when it has one, else its path ('/network').
    */
-  links: { network: string; tusdc: string };
+  links: {
+    network: string;
+    tusdc: string;
+    /** The main site (landing page, docs, benchmarks, about): '' unless an app's own host serves this. */
+    site: string;
+  };
   /** The public forged-header demonstration is set up on this site. */
   attackDemo: boolean;
   source: string;

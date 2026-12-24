@@ -1,0 +1,16 @@
+cff-version: 1.2.0
+title: "Tessera: light-client messaging between Ethereum and Cosmos chains"
+message: "If you use this software, its design or its measurements, please cite it as below."
+type: software
+authors:
+  - family-names: Rajpoot
+    given-names: Abdul Sami
+repository-code: "https://github.com/a-sami-rajpoot-1419/Tessera"
+license: Apache-2.0
+keywords:
+  - light client
+  - interoperability
+  - Ethereum
+  - Cosmos
+  - Ed25519
+  - optimistic verification

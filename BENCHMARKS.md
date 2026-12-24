@@ -325,8 +325,8 @@ challenge included before the window closes. W must therefore cover:
 
 A longer W widens that margin linearly, at the price of the same delay on every honest
 transfer. W = 60 s suits a testnet demo with watchers on reliable infrastructure. It is not a
-production value. Values used in production systems are not quoted here, because this phase
-collected no cited sources for them.
+production value. For comparison, NEAR's Rainbow Bridge documents a
+[4-hour window](#other-systems).
 
 ## Cost per transfer
 
@@ -341,8 +341,48 @@ Gas price: median base fee + median priority fee over Sepolia blocks 12,391,476â
 Source: `benchmarks/data/2026-12-22/sepolia-gas-price.json`
 <!-- /generated:cost -->
 
-## Other bridges
+## Other systems
 
-There is no comparison with other bridges. No figure for another system was collected with a
-citation, and none is shown without one. The measured comparison here is the one above:
-checking every signature against the optimistic client.
+No standard benchmark for bridges is used here, because we know of none that covers both cost and trust. Every
+Tessera figure on this page was measured on this repository's code. The figures for other
+systems below are the ones their own teams published. We did not re-measure them, and they were
+taken on other chains, dates and settings.
+
+Read them as context: they show whether our measurements are plausible and what each design
+gives up. They do not rank the systems.
+
+<!-- generated:published -->
+| What | System | Figure | Basis |
+|:---|:---|:---|:---|
+| **Check one Ed25519 signature in Solidity** | Tessera | 530,814 gas | measured |
+|  | [Succinct](https://blog.succinct.xyz/ibc/) | up to 500,000 gas | stated |
+|  | [Electron Labs](https://ethresear.ch/t/bringing-ibc-to-ethereum-using-zk-snarks/13634) | 500,000 gas | stated |
+| **Check the signatures of 100 validators in Solidity** | Tessera | 55,329,109 gas | measured |
+|  | [Electron Labs](https://ethresear.ch/t/bringing-ibc-to-ethereum-using-zk-snarks/13634) | at least 50 million gas | estimated |
+| **Get a 100-validator Cosmos header accepted on Ethereum** | Tessera | 1,731,031 gas | measured |
+|  | [Succinct SP1, zero-knowledge](https://blog.succinct.xyz/ibc/) | about 200,000 gas | stated |
+| **Time for a message to reach Ethereum, optimistic design** | Tessera | 127 seconds, with a 60-second window | measured |
+|  | [NEAR Rainbow Bridge](https://docs.near.org/chain-abstraction/omnibridge/how-it-works) | 4 to 8 hours, with a 4-hour window | stated |
+| **Time for a message to leave Ethereum** | Tessera | 17 minutes | measured |
+|  | [Circle CCTP, Standard](https://developers.circle.com/cctp/concepts/finality-and-block-confirmations) | about 15 to 19 minutes | stated average |
+|  | [Circle CCTP, Fast](https://developers.circle.com/cctp/concepts/finality-and-block-confirmations) | about 20 seconds | stated average |
+
+- **Check one Ed25519 signature in Solidity.** Our figure is in line with the published ones. It includes the cost of the transaction itself.
+- **Check the signatures of 100 validators in Solidity.** The published estimate and our measurement agree: checking every signature is not practical on Ethereum.
+- **Get a 100-validator Cosmos header accepted on Ethereum.** A zero-knowledge proof takes less gas and has no challenge window. It needs a prover off chain. The published figure is for checking the proof only; ours covers submitting and finalizing the header.
+- **Time for a message to reach Ethereum, optimistic design.** This is not a claim to be faster. Both designs wait for a challenge window, and Tessera's is a short testnet setting while Rainbow Bridge's protected real funds.
+- **Time for a message to leave Ethereum.** Waiting for Ethereum finality takes most of the time in both Tessera and CCTP Standard. CCTP Fast does not wait for finality. In CCTP, Circle attests to each transfer.
+
+Source: `benchmarks/published.json`, with the sentence each figure was taken from Â· pages read 2026-12-24
+<!-- /generated:published -->
+
+### What these benchmarks are for
+
+- **Anyone can check them.** Each figure names its raw data, method and commit, and most can be
+  re-run with one command. Claims about bridge speed and cost often come without either.
+- **They answer a design question.** The table by validator count shows where checking every
+  signature stops being possible, and what the optimistic design costs instead.
+- **They can be reused.** The Ed25519 test cases and synthetic headers are committed, so another
+  verifier can be measured on the same inputs.
+
+They do not show how the system behaves under load, at mainnet prices or with real money at risk.

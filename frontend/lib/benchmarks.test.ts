@@ -31,6 +31,19 @@ describe('benchmark summary', () => {
     expect(validators.find((v) => v.n === fullVerifyExceedsFrom)?.fullVerifyFits).toBe(false);
   });
 
+  it('gives every published figure its source, and ours its raw file', () => {
+    expect(benchmarks.published.readAt).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(benchmarks.published.topics.length).toBeGreaterThan(0);
+    for (const t of benchmarks.published.topics) {
+      expect(t.ours.source, t.id).toMatch(RAW);
+      expect(t.others.length, t.id).toBeGreaterThan(0);
+      for (const o of t.others) {
+        expect(o.url, t.id).toMatch(/^https:\/\//);
+        expect(o.quote, t.id).toMatch(/\d/);
+      }
+    }
+  });
+
   it('prices cost from a measured gas price', () => {
     if (benchmarks.cost === null) return;
     expect(benchmarks.cost.source).toMatch(RAW);

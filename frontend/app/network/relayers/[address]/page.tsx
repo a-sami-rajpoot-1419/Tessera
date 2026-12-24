@@ -6,7 +6,7 @@ type Props = { params: Promise<{ address: string }> };
 
 export async function generateMetadata({ params }: Props) {
   const { address } = await params;
-  return { title: isAddress(address, { strict: false }) ? `Relayer ${getAddress(address).slice(0, 10)}…` : 'Relayer' };
+  return { robots: { index: false, follow: true }, title: isAddress(address, { strict: false }) ? `Relayer ${getAddress(address).slice(0, 10)}…` : 'Relayer' };
 }
 
 export default async function Page({ params }: Props) {

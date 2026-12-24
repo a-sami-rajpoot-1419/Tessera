@@ -38,6 +38,8 @@ SITE_DEPLOYMENT = "frontend/data/deployment.json"
 SITE_PAGES = [
     ("Start here", [
         ("overview", "Overview", "docs/overview.md", "What Tessera is, how it verifies messages and what you have to trust."),
+        ("whitepaper", "Technical brief", "docs/whitepaper.md", "Why Tessera exists, how its relayer network verifies messages between chains, and what it takes to add another chain."),
+        ("faq", "FAQ", "docs/faq.md", "Short answers: what Tessera is, who you have to trust, how long a transfer takes and whether it is safe to use."),
         ("getting-started", "Getting started", "docs/getting-started.md", "Run the whole bridge on your machine."),
     ]),
     ("Guides", [
@@ -62,12 +64,13 @@ SITE_PAGES = [
     ("Background", [
         ("research-note", "Research note", "docs/research/optimistic-signature-verification.md", "Optimistic signature verification for a CometBFT light client on Ethereum."),
         ("case-study", "Case study", "docs/case-study.md", "The problem, the main decisions, the checks and the results."),
+        ("licensing", "Using and crediting", "docs/licensing.md", "What the license allows, how to credit the author, and which parts are third-party."),
     ]),
 ]
 
 # Also filled in and link-checked, but read on GitHub.
 OTHER_DOCS = [
-    "README.md", "BENCHMARKS.md", "CONTRIBUTING.md", "SECURITY.md",
+    "README.md", "BENCHMARKS.md", "CONTRIBUTING.md", "SECURITY.md", "THIRD_PARTY_NOTICES.md",
     "contracts-evm/README.md", "frontend/README.md",
     "docs/README.md", "docs/security-review.md", "docs/demo-video-script.md", "docs/demo-evidence.md", "docs/research/spikes.md",
 ]

@@ -1,6 +1,6 @@
 # Demo video script
 
-A two-minute recording for the README and portfolio. Record it after the testnet deployment, so every page shows live data. For a rehearsal, use a local run with `E2E_HOLD_SECONDS=900 make e2e`.
+A two-minute recording for the README and website. Record it after the testnet deployment, so every page shows live data. For a rehearsal, use a local run with `E2E_HOLD_SECONDS=900 make e2e`.
 
 **Before recording:** fund both wallets, start two watchers, and complete one transfer, so the history is not empty. Use a 1080p window at 100% zoom. Hide bookmarks and other tabs, and keep keys and terminals with secrets off screen.
 

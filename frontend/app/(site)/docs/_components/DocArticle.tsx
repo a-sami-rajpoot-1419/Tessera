@@ -1,16 +1,22 @@
 import Link from 'next/link';
+import { JsonLd } from '@/components/JsonLd';
 import { docHref } from '@/lib/client/doc-links';
 import { REPO_URL } from '@/lib/client/links';
 import { docPages, type DocPage } from '@/lib/docs';
+import { markdownPath } from '@/lib/server/agent-docs';
+import { canonical } from '@/lib/server/metadata';
+import { article, breadcrumbs, faq } from '@/lib/server/structured-data';
 import { DocMarkdown } from './DocMarkdown';
 
-export function DocArticle({ doc }: { doc: DocPage }) {
+export async function DocArticle({ doc }: { doc: DocPage }) {
+  const url = await canonical();
   const at = docPages.indexOf(doc);
   const prev = docPages[at - 1];
   const next = docPages[at + 1];
   const step = 'flex min-h-11 flex-1 basis-56 flex-col justify-center rounded-md border border-stone-800 bg-stone-900/60 px-5 py-3 hover:border-stone-700';
   return (
     <>
+      <JsonLd data={{ '@graph': [article(doc, url), breadcrumbs(doc, url), ...(doc.slug === 'faq' ? [faq(doc)] : [])] }} />
       <article className="max-w-4xl">
         <DocMarkdown body={doc.body} />
       </article>
@@ -32,6 +38,8 @@ export function DocArticle({ doc }: { doc: DocPage }) {
         <a href={`${REPO_URL}/blob/main/${doc.source}`} rel="noreferrer noopener">
           View this page on GitHub
         </a>
+        {' · '}
+        <a href={markdownPath(doc.slug)}>Read it as Markdown</a>
       </p>
     </>
   );

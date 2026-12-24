@@ -83,6 +83,18 @@ export type BenchmarkSummary = {
     neutronToSepolia: { sepoliaGas: number; neutronBurnGas: number; from: string; sepoliaEth: string };
     sepoliaToNeutron: { sepoliaGas: number; from: string; sepoliaEth: string };
   } | null;
+  /** Figures other projects publish, each with its source, beside ours for the same thing. */
+  published: {
+    source: string;
+    readAt: string;
+    topics: {
+      id: string;
+      topic: string;
+      reading: string;
+      ours: { value: string; source: string };
+      others: { system: string; value: string; basis: string; url: string; quote: string }[];
+    }[];
+  };
   notMeasured: { what: string; why: string }[];
 };
 
