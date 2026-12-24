@@ -470,11 +470,11 @@ def check_coverage(docs: dict[str, str]) -> list[str]:
 
     sources = "".join(
         f.read_text(encoding="utf-8")
-        for pattern in ("contracts-evm/test/**/*.sol", "contracts-cosmwasm/contracts/**/*.rs", "contracts-cosmwasm/packages/**/*.rs")
+        for pattern in ("contracts-evm/test/**/*.sol", "contracts-cosmwasm/contracts/**/*.rs", "contracts-cosmwasm/packages/**/*.rs", "relayer/**/*_test.go")
         for f in ROOT.glob(pattern)
     )
     for row in re.findall(r"^\|.*\| (verified: .*) \|$", docs["docs/threat-model.md"], re.MULTILINE):
-        bad += [f"docs/threat-model.md: test {t} does not exist" for t in re.findall(r"`(\w+)`", row) if not re.search(rf"\b(?:function|fn) {t}\b", sources)]
+        bad += [f"docs/threat-model.md: test {t} does not exist" for t in re.findall(r"`(\w+)`", row) if not re.search(rf"\b(?:function|fn|func) {t}\b", sources)]
 
     sql = "".join(f.read_text() for f in sorted((ROOT / "relayer/internal/store/migrations").glob("*.sql")))
     bad += missing("docs/database.md", docs["docs/database.md"], "table", set(re.findall(r"^create table tessera\.(\w+)", sql, re.MULTILINE)))

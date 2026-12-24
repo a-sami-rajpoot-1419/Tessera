@@ -6,10 +6,15 @@ import { Message, MessageLib } from "../../src/libraries/Message.sol";
 import { TusdcPayload } from "../../src/libraries/TusdcPayload.sol";
 import { TesseraInbox } from "../../src/TesseraInbox.sol";
 import { ILightClient } from "../../src/interfaces/ILightClient.sol";
+import { ITendermintLightClient as T } from "../../src/interfaces/ITendermintLightClient.sol";
+import { CometFixture } from "../helpers/CometFixture.sol";
+import { CometHarness } from "../helpers/CometHarness.sol";
 
 /// @notice The Solidity implementation reproduces test-vectors/messages.json, which is generated
 /// independently with go-ethereum (tools/fixturegen vectors). Rust checks the same file.
 contract VectorsTest is Test {
+    using CometFixture for CometFixture.Fx;
+
     string internal json;
 
     function setUp() public {
@@ -36,6 +41,36 @@ contract VectorsTest is Test {
                 keccak256(bytes(caip2[i])), vm.parseJsonBytes32(json, string.concat(at, ".domain"))
             );
         }
+    }
+
+    /// @dev Vote values no validator can sign. The relayer's watcher rebuilds the same bytes
+    /// (relayer/internal/tendermint), so it can challenge a header that uses them.
+    function test_voteSignBytesBeyondCometBFT() public {
+        string memory v = vm.readFile("../test-vectors/vote-sign-bytes.json");
+        CometHarness harness = new CometHarness();
+        T.HeaderSubmission memory s = CometFixture.load(vm.parseJsonString(v, ".fixture")).sub();
+        uint256 index = vm.parseJsonUint(v, ".index");
+        for (uint256 i = 0; i < 7; ++i) {
+            string memory at = string.concat(".votes[", vm.toString(i), "]");
+            s.header.height = uint64(_uint(v, at, ".height"));
+            s.commit.round = uint32(_uint(v, at, ".round"));
+            s.commit.signatures[index].timeSeconds = uint64(_uint(v, at, ".time_seconds"));
+            s.commit.signatures[index].timeNanos = uint32(_uint(v, at, ".time_nanos"));
+            assertEq(
+                harness.voteSignBytes(s, index),
+                vm.parseJsonBytes(v, string.concat(at, ".sign_bytes")),
+                vm.parseJsonString(v, string.concat(at, ".name"))
+            );
+        }
+        assertFalse(vm.keyExistsJson(v, ".votes[7]"), "a vector is not checked");
+    }
+
+    function _uint(string memory v, string memory at, string memory key)
+        internal
+        pure
+        returns (uint256)
+    {
+        return vm.parseUint(vm.parseJsonString(v, string.concat(at, key)));
     }
 
     function test_outboxStorageBase() public view {
