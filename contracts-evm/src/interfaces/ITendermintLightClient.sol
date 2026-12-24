@@ -109,6 +109,7 @@ interface ITendermintLightClient {
     error TrustedIndexInvalid(uint256 index);
     error InsufficientTrust();
     error InsufficientQuorum();
+    error SubmissionTooLarge(uint256 size);
     error DuplicatePending(bytes32 pendingId);
     error UnknownPending(bytes32 pendingId);
     error ChallengeWindowClosed();

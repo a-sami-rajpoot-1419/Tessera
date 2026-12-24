@@ -224,6 +224,91 @@ contract TendermintLightClientTest is Test {
         assertEq(lc.finalizedAppHash(f.height), f.appHash);
     }
 
+    // ── Every pending header can be challenged in an ordinary transaction
+    // ──
+
+    /// @dev The largest transaction nodes accept into their pool (go-ethereum's txMaxSize),
+    /// and the most gas one may use (EIP-7825).
+    uint256 internal constant POOL_TX_SIZE = 128 * 1024;
+    uint256 internal constant TX_GAS_CAP = 1 << 24;
+
+    /// @dev A forged header that names many validators. A contract can build it from a small
+    /// transaction, but its challenge has to carry all of it.
+    function test_rejectsAHeaderTooLargeToChallenge() public {
+        (CometFixture.Fx memory f, T.HeaderSubmission memory s) =
+            _setup("synthetic-forged-signature");
+        uint256 k = s.validators.length;
+        uint256 n = k + 600;
+        T.HeaderSubmission memory big = f.sub();
+        big.header.height = f.trustedHeight + 2;
+        big.trustedValidators = s.validators;
+        big.validators = new T.Validator[](n);
+        big.commit.signatures = new T.CommitSig[](n);
+        big.trustedIndex = new uint256[](n);
+        for (uint256 i = 0; i < n; ++i) {
+            if (i < k) {
+                big.validators[i] = s.validators[i];
+                big.commit.signatures[i] = s.commit.signatures[i];
+                big.trustedIndex[i] = i;
+            } else {
+                big.commit.signatures[i].flag = 1;
+            }
+        }
+        big.header.validatorsHash = harness.validatorSetHash(big.validators);
+        big.commit.blockHash = harness.headerHash(big.header);
+        _expectTooLarge(f.trustedHeight, big);
+    }
+
+    /// @dev An adjacent header does not use the trusted set or its index, so nothing else
+    /// limits them.
+    function test_rejectsAnAdjacentHeaderPaddedWithUnusedLists() public {
+        (CometFixture.Fx memory f, T.HeaderSubmission memory s) =
+            _setup("synthetic-forged-signature");
+        s.trustedIndex = new uint256[](5000);
+        _expectTooLarge(f.trustedHeight, s);
+        s.trustedIndex = new uint256[](0);
+        s.trustedValidators = new T.Validator[](2500);
+        _expectTooLarge(f.trustedHeight, s);
+    }
+
+    function _expectTooLarge(uint64 trustedHeight, T.HeaderSubmission memory s) internal {
+        uint256 size = abi.encode(trustedHeight, s).length;
+        vm.expectRevert(abi.encodeWithSelector(T.SubmissionTooLarge.selector, size));
+        vm.prank(relayer);
+        lc.submitHeader(trustedHeight, s);
+    }
+
+    /// @dev The largest forged header the contract takes, with no zero byte to make it cheap,
+    /// is still challenged by a transaction every node accepts.
+    function test_largestSubmissionCanBeChallenged() public {
+        (CometFixture.Fx memory f, T.HeaderSubmission memory s) =
+            _setup("synthetic-forged-signature");
+        uint256 room = lc.MAX_SUBMISSION_SIZE() - abi.encode(f.trustedHeight, s).length;
+        s.trustedIndex = new uint256[](room / 32);
+        for (uint256 i = 0; i < s.trustedIndex.length; ++i) {
+            s.trustedIndex[i] = type(uint256).max;
+        }
+        assertGt(abi.encode(f.trustedHeight, s).length + 32, lc.MAX_SUBMISSION_SIZE());
+        bytes32 id = _submit(f, s, relayer);
+
+        bytes memory data = abi.encodeCall(lc.challengeSignature, (id, f.trustedHeight, s, 2));
+        // A signed type-2 transaction adds less than 200 bytes to its data.
+        assertLt(data.length + 200, POOL_TX_SIZE);
+        uint256 nonZero = 0;
+        for (uint256 i = 0; i < data.length; ++i) {
+            if (data[i] != 0) ++nonZero;
+        }
+        uint256 tokens = data.length + 3 * nonZero;
+        vm.prank(watcher);
+        uint256 gas = gasleft();
+        (bool ok,) = address(lc).call(data);
+        gas -= gasleft();
+        assertTrue(ok);
+        assertEq(bonds.accountOf(watcher).balance, MIN_BOND / 2);
+        assertLt(21_000 + 4 * tokens + gas, TX_GAS_CAP);
+        assertLt(21_000 + 10 * tokens, TX_GAS_CAP); // EIP-7623 floor
+    }
+
     // ── Challenge rejections
     // ──────────────────────────────────────────────
 
