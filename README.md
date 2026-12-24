@@ -130,7 +130,7 @@ Report vulnerabilities privately, as described in the [security policy](SECURITY
 
 ## Author
 
-Designed and built by [Abdul Sami Rajpoot](https://abdulsamibinanwar.vercel.app) ([GitHub](https://github.com/a-sami-rajpoot-1419), [LinkedIn](https://www.linkedin.com/in/abdul-sami-x1419)).
+Designed and built by [Abdul Sami Rajpoot](https://abdulsamibinanwar.vercel.app) ([GitHub](https://github.com/a-sami-rajpoot-1419), [LinkedIn](https://www.linkedin.com/in/abdul-sami-x1419), [X](https://x.com/AbdulSamiRajpo3)).
 
 ## License
 

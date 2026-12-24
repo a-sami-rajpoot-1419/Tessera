@@ -32,7 +32,7 @@ export async function generateMetadata(): Promise<Metadata> {
     alternates: { canonical: url },
     // Without a title or description of their own, previews use the page's.
     openGraph: { type: 'website', locale: 'en_US', siteName: 'Tessera', url },
-    twitter: { card: 'summary_large_image' },
+    twitter: { card: 'summary_large_image', creator: AUTHOR.x.replace('https://x.com/', '@') },
     robots: { index: indexable(env), follow: indexable(env) },
   };
 }
