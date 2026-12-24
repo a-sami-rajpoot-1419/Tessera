@@ -117,6 +117,8 @@ GitHub emails whoever pushed when a run fails. Only the newest commit on `main` 
 
 **Switch on or off:** `scripts/deploy/github-setup.sh on site`, or `off`, and the same for `relayers`. To deploy without a change, start the CI workflow by hand and choose what to deploy.
 
+**Hourly check:** switching the website on also starts [`live.yml`](../.github/workflows/live.yml). Every hour it checks the pages, that both chains are indexed up to date, that a relayer is online and that the light client is not frozen. GitHub emails you when it fails. It is not a pager: a forged header must be caught by a watcher within its window.
+
 **Go back by hand:**
 
 - Website: in Vercel, open the previous deployment and choose Instant Rollback. The free plan keeps only that one.

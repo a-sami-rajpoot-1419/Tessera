@@ -1,0 +1,30 @@
+name: Live site
+
+# Every hour: is the site up, and are the relayers behind it working? A failed run emails
+# whoever last changed this schedule. Off until LIVE_URL is set
+# (scripts/deploy/github-setup.sh on site). GitHub stops schedules of a repository without
+# commits for 60 days; its email about that has a button to continue.
+on:
+  schedule:
+    - cron: "23 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: live
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Site and relayers
+    if: vars.LIVE_URL != '' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check
+        env:
+          LIVE_URL: ${{ vars.LIVE_URL }}
+        run: scripts/deploy/check-live.sh "$LIVE_URL"

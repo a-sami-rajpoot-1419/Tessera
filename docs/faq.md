@@ -30,7 +30,7 @@ IBC is the standard way for Cosmos chains to verify each other, and it works wel
 
 ## How long does a transfer take?
 
-On the public testnets the median was <!-- v:live_n2s -->127<!-- /v --> seconds from the Cosmos chain to Sepolia, and <!-- v:live_s2n_min -->17<!-- /v --> minutes the other way. The slower direction waits for Ethereum to finalize the block. [Benchmarks](../BENCHMARKS.md) has the method and data.
+On the public testnets the median was <!-- v:live_n2s -->125<!-- /v --> seconds from the Cosmos chain to Sepolia, and <!-- v:live_s2n_min -->17<!-- /v --> minutes the other way. The slower direction waits for Ethereum to finalize the block. [Benchmarks](../BENCHMARKS.md) has the method and data.
 
 ## What if no relayer delivers my message?
 
