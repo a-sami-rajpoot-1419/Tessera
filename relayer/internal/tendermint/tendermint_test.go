@@ -1,14 +1,19 @@
 package tendermint
 
 import (
+	"bytes"
 	"encoding/hex"
 	"encoding/json"
+	"math"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
+	cmtproto "github.com/cometbft/cometbft/proto/tendermint/types"
+	"github.com/cometbft/cometbft/types"
 	"github.com/tessera-bridge/tessera/internal/contracts"
 )
 
@@ -110,6 +115,77 @@ func TestSignBytesAndValidityMatchCometBFT(t *testing.T) {
 		}
 		if !slices.Equal(bad, wantBad) {
 			t.Fatalf("%s: invalid signatures %v, want %v", name, bad, wantBad)
+		}
+	}
+}
+
+// Values a validator can sign encode as CometBFT encodes them, whatever they are.
+func TestSignBytesMatchCometBFTAcrossTheRange(t *testing.T) {
+	sub := decodeFixture(t, loadFixtures(t)["synthetic-forged-signature.json"])
+	const maxTime = 253402300799 // the last second of year 9999, CometBFT's limit
+	for _, height := range []uint64{1, 127, 128, math.MaxInt64} {
+		for _, round := range []uint32{0, 1, 300, math.MaxInt32} {
+			for _, at := range [][2]uint64{{0, 0}, {0, 1}, {1, 0}, {1_700_000_000, 999_999_999}, {maxTime, 5}} {
+				for _, parts := range []uint32{0, 1, math.MaxUint32} {
+					sub.Header.Height, sub.Commit.Round, sub.Commit.PartsTotal = height, round, parts
+					sub.Commit.Signatures[2].TimeSeconds, sub.Commit.Signatures[2].TimeNanos = at[0], uint32(at[1])
+					vote := cmtproto.Vote{
+						Type: cmtproto.PrecommitType, Height: int64(height), Round: int32(round),
+						BlockID: cmtproto.BlockID{Hash: sub.Commit.BlockHash[:],
+							PartSetHeader: cmtproto.PartSetHeader{Total: parts, Hash: sub.Commit.PartsHash[:]}},
+						Timestamp: time.Unix(int64(at[0]), int64(at[1])).UTC(),
+					}
+					got, err := SignBytes(sub, 2)
+					if err != nil {
+						t.Fatal(err)
+					}
+					if want := types.VoteSignBytes(string(sub.Header.ChainId), &vote); !bytes.Equal(got, want) {
+						t.Fatalf("height %d round %d time %v parts %d:\n got %x\nwant %x", height, round, at, parts, got, want)
+					}
+				}
+			}
+		}
+	}
+}
+
+// The contract encodes values no validator can sign, and CometBFT cannot encode, too.
+// contracts-evm/test/unit/Vectors.t.sol holds the contract to the same file.
+func TestSignBytesMatchTheContractBeyondCometBFT(t *testing.T) {
+	raw, err := os.ReadFile("../../../test-vectors/vote-sign-bytes.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var file struct {
+		Fixture string `json:"fixture"`
+		Index   int    `json:"index"`
+		Votes   []struct {
+			Name        string `json:"name"`
+			Height      uint64 `json:"height,string"`
+			Round       uint32 `json:"round,string"`
+			TimeSeconds uint64 `json:"time_seconds,string"`
+			TimeNanos   uint32 `json:"time_nanos,string"`
+			SignBytes   string `json:"sign_bytes"`
+		} `json:"votes"`
+	}
+	if err := json.Unmarshal(raw, &file); err != nil {
+		t.Fatal(err)
+	}
+	if len(file.Votes) == 0 {
+		t.Fatal("no votes")
+	}
+	for _, v := range file.Votes {
+		sub := decodeFixture(t, loadFixtures(t)[file.Fixture+".json"])
+		sub.Header.Height, sub.Commit.Round = v.Height, v.Round
+		sub.Commit.Signatures[file.Index].TimeSeconds, sub.Commit.Signatures[file.Index].TimeNanos = v.TimeSeconds, v.TimeNanos
+		got, err := SignBytes(sub, file.Index)
+		if err != nil {
+			t.Fatalf("%s: %v", v.Name, err)
+		}
+		if "0x"+hex.EncodeToString(got) != v.SignBytes {
+			t.Errorf("%s:\n got 0x%x\nwant %s", v.Name, got, v.SignBytes)
+		}
+		if bad, err := InvalidSignatures(sub); err != nil || !slices.Contains(bad, file.Index) {
+			t.Errorf("%s: invalid %v, err %v", v.Name, bad, err)
 		}
 	}
 }

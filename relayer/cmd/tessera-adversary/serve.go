@@ -56,7 +56,7 @@ func (a *attacker) serveRequests(ctx context.Context) error {
 		q: st, address: a.sender.Address().Bytes(), now: time.Now, bond: a.ensureBond,
 		// The header is always the chain's own: with every watcher down it would finalize a
 		// true state, so a visitor can never harm the bridge.
-		forge: func(ctx context.Context) (*store.ForgedHeader, error) { return a.forge(ctx, "") },
+		forge: func(ctx context.Context) (*store.ForgedHeader, error) { return a.forge(ctx, forgery{}) },
 	}
 	slog.Info("waiting for attack requests", "adversary", a.sender.Address())
 	tick := time.NewTicker(pollEvery)

@@ -289,6 +289,8 @@ Zero-valued scalar fields (`round` 0) are omitted, as in protobuf (S3). `timesta
    - **Invalid:** the pending header is deleted. The submitter's locked `minBond` is slashed: `minBond / 2` to `msg.sender`, the rest to the burn address `0x000000000000000000000000000000000000dEaD`. Emits `HeaderRejected(pendingId, index, challenger)`.
    - **Valid:** revert with `SignatureValid(index)`. The challenger loses only gas.
 
+The submission checks do not bound `round` or a vote's `timeSeconds` and `timeNanos`, and step 3 encodes any value of their types. A watcher MUST encode them the same way, including values CometBFT itself refuses, and MUST NOT treat a header it could not check as valid.
+
 ### 6.5 Ed25519 verification rule
 
 Verification MUST be exactly ZIP-215, the rule CometBFT uses (S3, `crypto/ed25519/ed25519.go:27-28`):

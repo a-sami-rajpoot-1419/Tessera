@@ -34,11 +34,34 @@ type Watcher struct {
 	m      *Metrics
 	window time.Duration
 
-	cursor  uint64                    // next block to scan; 0 until the first step
-	queue   map[common.Hash][]byte    // published submissions not yet settled
-	checked map[common.Hash]time.Time // pending IDs settled, kept until after their deadline
+	cursor  uint64                     // next block to scan; 0 until the first step
+	queue   map[common.Hash]*published // submissions not yet settled, by publication key
+	checked map[common.Hash]time.Time  // publications settled, and when
+	results chan outcome
+	reads   chan struct{} // bounds the submissions read and verified at once
 
 	finalized map[uint64]bool // heights of finalized states to compare with Neutron; true once reported wrong
+}
+
+// published is one SubmissionPublished log. Its key covers the submission as well as the
+// pending ID: the ID does not depend on the signatures, so after a reorg the same ID can
+// stand for a submission that was never checked.
+type published struct {
+	id      common.Hash
+	data    []byte
+	seen    time.Time
+	running bool // a check is in flight
+}
+
+func publicationKey(id common.Hash, data []byte) common.Hash {
+	return crypto.Keccak256Hash(id[:], data)
+}
+
+// outcome is what a check ended with. settled is false when it must be repeated.
+type outcome struct {
+	key     common.Hash
+	settled bool
+	err     error
 }
 
 // SubmissionPublished(bytes32 indexed pendingId, bytes submission) and
@@ -53,6 +76,12 @@ const (
 	reorgDepth = 8
 	// maxScan bounds one eth_getLogs range (free RPC tiers refuse large ones).
 	maxScan = 500
+	// maxReads bounds the submissions read and verified at once.
+	maxReads = 8
+	// stepWait bounds how long a step waits for its checks. Those still running, usually
+	// waiting for a challenge to be mined, report to a later step, so that new submissions
+	// are seen meanwhile.
+	stepWait = 3 * time.Second
 )
 
 // NewWatcher reads the challenge window once; it is immutable.
@@ -64,7 +93,8 @@ func NewWatcher(ctx context.Context, lcAddr common.Address, sender *evm.Sender, 
 	}
 	return &Watcher{
 		lc: lc, sender: sender, neu: neu, m: m, window: window,
-		queue: map[common.Hash][]byte{}, checked: map[common.Hash]time.Time{}, finalized: map[uint64]bool{},
+		queue: map[common.Hash]*published{}, checked: map[common.Hash]time.Time{}, finalized: map[uint64]bool{},
+		results: make(chan outcome), reads: make(chan struct{}, maxReads),
 	}, nil
 }
 
@@ -116,44 +146,75 @@ func (w *Watcher) Step(ctx context.Context) error {
 				continue
 			}
 			id := l.Topics[1]
-			if _, done := w.checked[id]; done {
-				continue
-			}
 			data, err := publishedSubmission(l.Data)
 			if err != nil {
 				w.m.alerts.WithLabelValues(w.Name(), "undecodable_log").Inc()
 				slog.Error("undecodable SubmissionPublished log", "pending_id", id, "tx", l.TxHash, "err", err)
 				continue
 			}
-			w.queue[id] = data
+			key := publicationKey(id, data)
+			if _, done := w.checked[key]; !done && w.queue[key] == nil {
+				w.queue[key] = &published{id: id, data: data, seen: time.Now()}
+			}
 		}
 	}
 	w.cursor = max(w.cursor, head+1-min(head, reorgDepth))
 
-	// Every queued submission is checked on its own: one that cannot be settled now
-	// (an RPC error) is retried next step without delaying the others.
-	var errs []error
-	for id, data := range w.queue {
-		done, err := w.check(ctx, id, data)
-		if done {
-			delete(w.queue, id)
-		}
-		if err != nil {
-			errs = append(errs, err)
-		}
-	}
+	errs := w.checkQueue(ctx)
 	for h := range w.finalized {
 		if err := w.checkFinalized(ctx, h); err != nil {
 			errs = append(errs, err)
 		}
 	}
 	now := time.Now()
-	for id, until := range w.checked {
-		if now.After(until.Add(time.Hour)) {
-			delete(w.checked, id)
+	for key, at := range w.checked {
+		if now.After(at.Add(w.window + time.Hour)) {
+			delete(w.checked, key)
 		}
 	}
 	return errors.Join(errs...)
+}
+
+// checkQueue checks every queued submission at the same time. A forger can submit many
+// headers in one block, and all of them must be challenged inside the same window, so none
+// waits for another's transaction. One that cannot be settled now is tried again next step.
+func (w *Watcher) checkQueue(ctx context.Context) (errs []error) {
+	running := 0
+	for key, p := range w.queue {
+		running++
+		if p.running {
+			continue
+		}
+		p.running = true
+		go func() {
+			settled, err := w.check(ctx, p)
+			select {
+			case w.results <- outcome{key, settled, err}:
+			case <-ctx.Done():
+			}
+		}()
+	}
+	wait := time.NewTimer(stepWait)
+	defer wait.Stop()
+	for ; running > 0; running-- {
+		select {
+		case o := <-w.results:
+			if o.settled {
+				delete(w.queue, o.key)
+				w.checked[o.key] = time.Now()
+			} else {
+				w.queue[o.key].running = false
+			}
+			if o.err != nil {
+				errs = append(errs, o.err)
+			}
+		case <-wait.C:
+			return errs
+		case <-ctx.Done():
+			return append(errs, ctx.Err())
+		}
+	}
+	return errs
 }
 
 // publishedSubmission unpacks the event's data, abi.encode(bytes), to the submission.
@@ -169,67 +230,97 @@ func publishedSubmission(data []byte) ([]byte, error) {
 	return b, nil
 }
 
-// check verifies one published submission and challenges it if any signature is invalid.
-// done is false only when the outcome is still open (a read or send to retry).
-func (w *Watcher) check(ctx context.Context, id common.Hash, data []byte) (done bool, err error) {
-	p, err := w.lc.pendingHeader(ctx, id)
+// check verifies one published submission and challenges it if any signature is invalid. It
+// runs beside other checks and changes no state of the watcher. settled is false while the
+// outcome is open: a header is only let go once its signatures verified, it was rejected, or
+// its window is over.
+func (w *Watcher) check(ctx context.Context, p *published) (settled bool, err error) {
+	defer recoverAs(&err)
+	h, trusted, sub, bad, err := w.verify(ctx, p)
 	if err != nil {
-		return false, err
+		// Only a header that can no longer be challenged is let go without an answer.
+		closed := h != nil && time.Now().After(deadline(h).Add(time.Minute))
+		return closed, fmt.Errorf("pending %s: %w", p.id, err)
 	}
-	if p.Submitter == (common.Address{}) {
-		w.checked[id] = time.Now() // finalized or rejected already
-		return true, nil
+	if h == nil {
+		// Finalized or rejected already, or this node does not have the submission's block
+		// yet. Both look the same, so ask until the window must be over.
+		return time.Since(p.seen) > w.window, nil
 	}
-	deadline := time.Unix(int64(p.Deadline), 0) // #nosec G115 -- block timestamps fit
-	settle := func(err error) (bool, error) {
-		w.checked[id] = deadline
-		return true, err
-	}
-	if crypto.Keccak256Hash(data) != p.SubmissionHash {
-		// The contract emits the exact preimage, so the RPC served a wrong log.
-		w.m.alerts.WithLabelValues(w.Name(), "submission_mismatch").Inc()
-		return false, fmt.Errorf("pending %s: published submission does not hash to the stored one", id)
-	}
-	trusted, sub, err := contracts.DecodeSubmission(data)
-	if err != nil {
-		return settle(fmt.Errorf("pending %s: %w", id, err))
-	}
-	bad, err := tendermint.InvalidSignatures(sub)
-	if err != nil {
-		return settle(fmt.Errorf("pending %s: %w", id, err))
-	}
-	log := slog.With("pending_id", id, "height", p.Height, "submitter", p.Submitter)
+	log := slog.With("pending_id", p.id, "height", h.Height, "submitter", h.Submitter)
 	if len(bad) == 0 {
 		log.Info("header verified", "signatures", len(sub.Commit.Signatures))
 		w.compareWithNeutron(ctx, log, sub)
-		return settle(nil)
+		return true, nil
 	}
 	log.Warn("forged header: invalid signature", "index", bad[0], "invalid", len(bad))
-	rcpt, err := w.sender.Send(ctx, w.lc.addr, w.lc.abi, nil, "challengeSignature", [32]byte(id), trusted, sub, big.NewInt(int64(bad[0])))
+	// A challenge not mined in a third of the window is sent again while there is time.
+	cctx, cancel := context.WithTimeout(ctx, w.window/3)
+	defer cancel()
+	rcpt, err := w.sender.Send(cctx, w.lc.addr, w.lc.abi, nil, "challengeSignature", [32]byte(p.id), trusted, sub, big.NewInt(int64(bad[0])))
 	switch {
 	case err == nil:
 		w.m.actions.WithLabelValues(w.Name(), "challenge").Inc()
 		log.Info("forged header challenged and rejected", "index", bad[0], "tx", rcpt.TxHash)
-		return settle(nil)
+		return true, nil
 	case contracts.IsRevert(err, "UnknownPending"):
-		log.Info("forged header already rejected by another watcher")
-		return settle(nil)
+		return false, nil // rejected by another watcher, or a node behind: the next check tells
 	case contracts.IsRevert(err, "ChallengeWindowClosed"):
 		w.m.alerts.WithLabelValues(w.Name(), "challenge_missed").Inc()
-		return settle(fmt.Errorf("pending %s: forged header outlived its challenge window", id))
+		return true, fmt.Errorf("pending %s: forged header outlived its challenge window", p.id)
 	case contracts.IsRevert(err, "SignatureValid"):
 		// The contract and CometBFT disagree on a signature: a verifier bug, never expected.
 		w.m.alerts.WithLabelValues(w.Name(), "verifier_disagreement").Inc()
-		return settle(fmt.Errorf("pending %s: the contract holds signature %d valid, CometBFT does not", id, bad[0]))
+		return true, fmt.Errorf("pending %s: the contract holds signature %d valid, CometBFT does not", p.id, bad[0])
 	default:
 		// Two watchers estimating in the same block both pass; the second one's
-		// transaction then reverts on-chain. The header being resolved settles it.
-		if p, perr := w.lc.pendingHeader(ctx, id); perr == nil && p.Submitter == (common.Address{}) {
+		// transaction then reverts on-chain. The header being resolved explains it.
+		if h, perr := w.lc.pendingHeader(ctx, p.id); perr == nil && h.Submitter == (common.Address{}) {
 			log.Info("forged header already rejected by another watcher")
-			return settle(nil)
+			return false, nil
 		}
-		return false, fmt.Errorf("challenge %s: %w", id, err)
+		w.m.alerts.WithLabelValues(w.Name(), "challenge_failed").Inc()
+		return false, fmt.Errorf("challenge %s: %w", p.id, err)
 	}
+}
+
+// verify reads the pending header of a publication and finds the invalid signatures of its
+// submission. h is nil when the light client has no such pending header. Anything that keeps
+// the submission from being verified, a panic included, is an error: never a good header.
+func (w *Watcher) verify(ctx context.Context, p *published) (h *contracts.PendingHeader, trusted uint64,
+	sub contracts.HeaderSubmission, bad []int, err error,
+) {
+	select {
+	case w.reads <- struct{}{}:
+		defer func() { <-w.reads }()
+	case <-ctx.Done():
+		return nil, 0, sub, nil, ctx.Err()
+	}
+	got, err := w.lc.pendingHeader(ctx, p.id)
+	if err != nil || got.Submitter == (common.Address{}) {
+		return nil, 0, sub, nil, err
+	}
+	if crypto.Keccak256Hash(p.data) != got.SubmissionHash {
+		// The contract emits the exact preimage, so the RPC served a wrong or reorged log.
+		w.m.alerts.WithLabelValues(w.Name(), "submission_mismatch").Inc()
+		return &got, 0, sub, nil, errors.New("published submission does not hash to the stored one")
+	}
+	defer func() {
+		if err != nil {
+			w.m.alerts.WithLabelValues(w.Name(), "check_failed").Inc()
+		}
+	}()
+	h = &got
+	defer recoverAs(&err)
+	if trusted, sub, err = contracts.DecodeSubmission(p.data); err != nil {
+		return h, trusted, sub, nil, err
+	}
+	bad, err = tendermint.InvalidSignatures(sub)
+	return h, trusted, sub, bad, err
+}
+
+func deadline(h *contracts.PendingHeader) time.Time {
+	return time.Unix(int64(h.Deadline), 0) // #nosec G115 -- block timestamps fit
 }
 
 // checkFinalized compares the client's finalized state at height with Neutron's block. A
