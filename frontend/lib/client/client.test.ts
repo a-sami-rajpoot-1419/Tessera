@@ -166,6 +166,7 @@ describe('relayer.env', () => {
     expect(watcher).toContain('RELAYER_EVM_PRIVATE_KEY=\n');
     expect(watcher).not.toContain('RELAYER_NEUTRON_MNEMONIC');
     expect(watcher).not.toContain('SEPOLIA_BEACON_URL');
+    expect(watcher).not.toContain('TESSERA_MIN_FEE');
     expect(watcher).toContain('TESSERA_REPORT_URL=https://network.example\n');
     const all = relayerEnv({ ...base, roles: [...ROLES] });
     expect(all).toContain('RELAYER_NEUTRON_MNEMONIC=\n');
