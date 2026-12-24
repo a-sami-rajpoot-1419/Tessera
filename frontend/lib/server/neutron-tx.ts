@@ -42,6 +42,9 @@ function neutronAddress(raw: string, prefix: string): string {
   }
 }
 
+/** The Cosmos SDK's error code for a key, here an account, that does not exist. */
+const ACCOUNT_NOT_FOUND = 22;
+
 /** Account number, sequence and the two balances a burn needs. */
 export async function neutronAccount(address: string, wrappedDenom: string, chain: CosmosChain) {
   const addr = neutronAddress(address, chain.bech32_prefix);
@@ -63,7 +66,7 @@ export async function neutronAccount(address: string, wrappedDenom: string, chai
     }
     const b = BaseAccount.decode(any.value);
     account = { number: b.accountNumber.toString(), sequence: b.sequence.toString() };
-  } else if (!/not found/i.test(acc.log)) {
+  } else if (acc.code !== ACCOUNT_NOT_FOUND) {
     throw new ApiError('CHAIN_UNAVAILABLE', `${chain.name} did not return the account.`, 15);
   }
   // An address that never received funds has no account yet, and cannot pay gas.

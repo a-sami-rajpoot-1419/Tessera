@@ -54,6 +54,24 @@ func TestDecodeRevert(t *testing.T) {
 	}
 }
 
+func TestDecodeRevertNamesTheErrorsOfContractsCalledOnTheWay(t *testing.T) {
+	// submitHeader reverts with BondManager's error when the bond is too small.
+	bonds := MustABI(BondManager)
+	var name string
+	for n := range bonds.Errors {
+		if _, own := MustABI(TendermintLightClient).Errors[n]; !own && len(bonds.Errors[n].Inputs) == 0 {
+			name = n
+		}
+	}
+	if name == "" {
+		t.Fatal("BondManager has no error of its own")
+	}
+	id := bonds.Errors[name].ID
+	if r := DecodeRevert(MustABI(TendermintLightClient), id[:4]); r == nil || r.Name != name {
+		t.Fatalf("decoded %v, want %s", r, name)
+	}
+}
+
 func TestConvertReportsAMismatchInsteadOfPanicking(t *testing.T) {
 	if _, err := Convert[PendingHeader](uint64(1)); err == nil {
 		t.Fatal("mismatch accepted")

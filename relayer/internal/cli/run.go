@@ -224,16 +224,15 @@ func buildRoles(ctx context.Context, cfg *config.Config, dep *deployments.Deploy
 		rr := roles.NewRunner(r, m)
 		loops = append(loops, loop{run: rr.Run, ready: rr.Ready})
 	}
-	lc := dep.Sepolia.Contracts.TendermintLightClient
 	if cfg.Has(config.RoleHeaderRelay) {
-		r, err := roles.NewHeaderRelay(ctx, lc, sender, neu, st, m)
+		r, err := roles.NewHeaderRelay(ctx, dep, sender, neu, st, m, cfg.Has(config.RoleWatcher))
 		if err != nil {
 			return nil, "", err
 		}
 		add(r)
 	}
 	if cfg.Has(config.RoleWatcher) {
-		w, err := roles.NewWatcher(ctx, lc, sender, neu, m)
+		w, err := roles.NewWatcher(ctx, dep.Sepolia.Contracts.TendermintLightClient, sender, neu, m)
 		if err != nil {
 			return nil, "", err
 		}
@@ -244,10 +243,10 @@ func buildRoles(ctx context.Context, cfg *config.Config, dep *deployments.Deploy
 		if err != nil {
 			return nil, "", err
 		}
-		add(roles.NewEthUpdater(dep.Neutron.Contracts.EthLightClient, neu, signer, b, sep, st, m))
+		add(roles.NewEthUpdater(dep, neu, signer, b, sep, st, m))
 	}
 	if cfg.Has(config.RoleExecutor) {
-		e, err := roles.NewExecutor(dep, st, m, sender, neu, signer)
+		e, err := roles.NewExecutor(dep, st, m, sender, neu, signer, roles.Policy{MinFee: cfg.MinFee, Watches: cfg.Has(config.RoleWatcher)})
 		if err != nil {
 			return nil, "", err
 		}

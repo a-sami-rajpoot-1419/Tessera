@@ -73,9 +73,8 @@ WEB=http://127.0.0.1:$WEB_PORT
 (cd "$ROOT/frontend" && pnpm build) >"$WORK/web-build.log" 2>&1 || { tail -20 "$WORK/web-build.log" >&2; fail "website build"; }
 # The standalone server serves its static assets from beside it, as the Dockerfile lays out.
 STANDALONE=$ROOT/frontend/.next/standalone
-rm -rf "$STANDALONE/.next/static" "$STANDALONE/public"
+rm -rf "$STANDALONE/.next/static"
 cp -r "$ROOT/frontend/.next/static" "$STANDALONE/.next/static"
-cp -r "$ROOT/frontend/public" "$STANDALONE/public"
 
 # Chains, keys, contracts.
 anvil --port "$ANVIL_PORT" --block-time 1 >"$WORK/anvil.log" 2>&1 &

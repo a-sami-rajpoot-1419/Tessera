@@ -13,6 +13,7 @@ import (
 	"github.com/tessera-bridge/tessera/internal/chains/cosmos"
 	"github.com/tessera-bridge/tessera/internal/chains/evm"
 	"github.com/tessera-bridge/tessera/internal/contracts"
+	"github.com/tessera-bridge/tessera/internal/deployments"
 	"github.com/tessera-bridge/tessera/internal/store"
 	"github.com/tessera-bridge/tessera/internal/tendermint"
 )
@@ -30,6 +31,9 @@ type HeaderRelay struct {
 	m        *Metrics
 	trusting time.Duration
 	window   time.Duration
+	start    uint64 // the deployment's first Neutron height
+	reserve  reserve
+	unseen   int // steps in a row without the newest trusted state
 
 	// inflight covers the index's lag: heights this process submitted, until the indexer
 	// lists them as pending (or they finalize).
@@ -51,12 +55,16 @@ type ownHeader struct {
 
 var headerSubmitted = contracts.MustABI(contracts.TendermintLightClient).Events["HeaderSubmitted"]
 
+// unseenLimit is how many steps may pass without the newest trusted state before it is an error.
+const unseenLimit = 10
+
 // maxBisections bounds the search for a header the trusted validators can vouch for.
 const maxBisections = 16
 
-// NewHeaderRelay reads the light client's parameters once; they are immutable.
-func NewHeaderRelay(ctx context.Context, lcAddr common.Address, sender *evm.Sender, neu *cosmos.Client, st *store.Store, m *Metrics) (*HeaderRelay, error) {
-	lc := newTMClient(sender.Client(), lcAddr)
+// NewHeaderRelay reads the light client's parameters once; they are immutable. watches says
+// that the sender's key also pays for a watcher's challenges.
+func NewHeaderRelay(ctx context.Context, dep *deployments.Deployment, sender *evm.Sender, neu *cosmos.Client, st *store.Store, m *Metrics, watches bool) (*HeaderRelay, error) {
+	lc := newTMClient(sender.Client(), dep.Sepolia.Contracts.TendermintLightClient)
 	trusting, err := lc.seconds(ctx, "trustingPeriod")
 	if err != nil {
 		return nil, err
@@ -72,6 +80,7 @@ func NewHeaderRelay(ctx context.Context, lcAddr common.Address, sender *evm.Send
 	return &HeaderRelay{
 		lc: lc, bonds: &bondReader{sep: sender.Client(), addr: bondsAddr, abi: contracts.MustABI(contracts.BondManager)},
 		sender: sender, neu: neu, st: st, m: m, trusting: trusting, window: window,
+		start: dep.Neutron.StartHeight, reserve: reserve{keep: watches},
 		inflight: map[uint64]time.Time{}, own: map[[32]byte]ownHeader{}, resolved: map[[32]byte]bool{},
 	}, nil
 }
@@ -97,10 +106,12 @@ func (r *HeaderRelay) Step(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if err := r.finalize(ctx, pending, now); err != nil {
-		return err
-	}
+	// A header that cannot be finalized keeps no other, and no message, waiting.
+	return errors.Join(r.finalize(ctx, pending, now), r.advance(ctx, pending, now))
+}
 
+// advance submits a header when a message or the trusting period needs one.
+func (r *HeaderRelay) advance(ctx context.Context, pending []store.PendingHeader, now time.Time) error {
 	latest, err := r.lc.latestHeight(ctx)
 	if err != nil {
 		return err
@@ -109,13 +120,25 @@ func (r *HeaderRelay) Step(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	if trusted.TimestampNs == 0 {
+		// Two reads of a public endpoint can reach two nodes: the second has not seen the
+		// block that finalized this height. An empty state is no reason for a recovery.
+		if r.unseen++; r.unseen >= unseenLimit {
+			return fmt.Errorf("the state at the latest height %d has been empty for %d steps", latest, r.unseen)
+		}
+		return nil
+	}
+	r.unseen = 0
 	if age := now.Sub(stateTime(trusted)); age >= r.trusting {
 		r.m.alerts.WithLabelValues(r.Name(), "trust_expired").Inc()
 		return fmt.Errorf("the latest trusted state (height %d) is %s old, past the %s trusting period: owner recovery is required",
 			latest, age.Round(time.Second), r.trusting)
 	}
-	msgs, err := pendingMessages(ctx, r.st, store.Neutron)
-	if err != nil {
+	var newest uint64 // block of the newest message waiting
+	if err := eachPending(ctx, r.st, store.Neutron, r.start, func(page []store.PendingMessage) (bool, error) {
+		newest = page[len(page)-1].SentBlock
+		return true, nil
+	}); err != nil {
 		return err
 	}
 	for h, at := range r.inflight {
@@ -123,9 +146,15 @@ func (r *HeaderRelay) Step(ctx context.Context) error {
 			delete(r.inflight, h)
 		}
 	}
-	need := neededHeight(latest, stateTime(trusted), now, r.trusting, msgs, r.covered(pending))
+	need := neededHeight(latest, stateTime(trusted), now, r.trusting, newest, r.covered(pending))
 	if need == 0 {
 		return nil
+	}
+	// Keeping the client from expiring comes before the reserve; serving messages does not.
+	if !refreshDue(stateTime(trusted), now, r.trusting) {
+		if ok, err := r.reserve.spare(ctx, r.Name(), r.sender, r.m); err != nil || !ok {
+			return err
+		}
 	}
 	return r.submit(ctx, latest, trusted, need)
 }
@@ -149,21 +178,24 @@ func (r *HeaderRelay) covered(pending []store.PendingHeader) uint64 {
 // neededHeight is the lowest height the light client must reach, or 0 when it is far
 // enough: every waiting Neutron→Sepolia message sent at block S needs a finalized header
 // above S (its proof is against the app hash in header S+1), and a trusted state older
-// than half the trusting period is refreshed before it can expire.
-func neededHeight(latest uint64, trustedAt, now time.Time, trusting time.Duration, msgs []store.PendingMessage, covered uint64) uint64 {
+// than half the trusting period is refreshed before it can expire. newest is the block of the
+// newest waiting message, 0 when none waits.
+func neededHeight(latest uint64, trustedAt, now time.Time, trusting time.Duration, newest, covered uint64) uint64 {
 	var need uint64
-	for _, m := range msgs {
-		if m.SentBlock+1 > latest {
-			need = max(need, m.SentBlock+1)
-		}
+	if newest != 0 && newest+1 > latest {
+		need = newest + 1
 	}
-	if now.Sub(trustedAt) > trusting/2 {
+	if refreshDue(trustedAt, now, trusting) {
 		need = max(need, latest+1)
 	}
 	if need == 0 || covered >= need {
 		return 0
 	}
 	return need
+}
+
+func refreshDue(trustedAt, now time.Time, trusting time.Duration) bool {
+	return now.Sub(trustedAt) > trusting/2
 }
 
 // finalize resolves every header whose window has closed by Sepolia's clock: those this
@@ -188,6 +220,7 @@ func (r *HeaderRelay) finalize(ctx context.Context, pending []store.PendingHeade
 			delete(r.resolved, id)
 		}
 	}
+	var errs []error
 	for id, height := range due {
 		_, err := r.sender.Send(ctx, r.lc.addr, r.lc.abi, nil, "finalize", id)
 		switch {
@@ -203,10 +236,10 @@ func (r *HeaderRelay) finalize(ctx context.Context, pending []store.PendingHeade
 		case contracts.IsRevert(err, "ChallengeWindowOpen"):
 			// Sepolia's clock is behind the block time we read; retried next step.
 		default:
-			return fmt.Errorf("finalize %s: %w", common.Hash(id), err)
+			errs = append(errs, fmt.Errorf("finalize %s: %w", common.Hash(id), err))
 		}
 	}
-	return nil
+	return errors.Join(errs...)
 }
 
 // submittedHeader reads the pending ID and deadline of the light client's HeaderSubmitted

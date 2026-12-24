@@ -140,3 +140,16 @@ func TestReportURLIsOptionalAndNeedsTheSigningKey(t *testing.T) {
 	_, err = Load(env(map[string]string{"TESSERA_ENV": "devnet", "TESSERA_REPORT_URL": "http://localhost:3000", "RELAYER_EVM_PRIVATE_KEY": key}), "indexer")
 	require.NoError(t, err, "a devnet may report to a local website")
 }
+
+func TestMinFeeIsOptionalAndExact(t *testing.T) {
+	c, err := Load(env(nil), "indexer")
+	require.NoError(t, err)
+	require.Nil(t, c.MinFee)
+	c, err = Load(env(map[string]string{"TESSERA_MIN_FEE": "10000000000000000"}), "indexer")
+	require.NoError(t, err)
+	require.Equal(t, "10000000000000000", c.MinFee.String())
+	for _, bad := range []string{"0.01", "-1", "1e16", "ten"} {
+		_, err := Load(env(map[string]string{"TESSERA_MIN_FEE": bad}), "indexer")
+		require.ErrorContains(t, err, "TESSERA_MIN_FEE", bad)
+	}
+}

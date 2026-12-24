@@ -76,9 +76,25 @@ func IsRevert(err error, name string) bool {
 	return errors.As(err, &r) && r.Name == name
 }
 
-// DecodeRevert turns revert data into a RevertError using the contract's ABI. It returns
-// nil when the data matches no error of the contract.
+// names are the contracts whose ABIs this package holds.
+var names = []string{Outbox, Inbox, TendermintLightClient, BondManager, BridgeVault, TUSDC}
+
+// DecodeRevert turns revert data into a RevertError using the ABI of the contract called or,
+// since a revert passes through from the contracts it calls, that of any other of Tessera's.
+// It returns nil when the data matches no error of any.
 func DecodeRevert(a abi.ABI, data []byte) *RevertError {
+	if r := decodeRevert(a, data); r != nil {
+		return r
+	}
+	for _, name := range names {
+		if r := decodeRevert(MustABI(name), data); r != nil {
+			return r
+		}
+	}
+	return nil
+}
+
+func decodeRevert(a abi.ABI, data []byte) *RevertError {
 	if len(data) < 4 {
 		return nil
 	}

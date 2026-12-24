@@ -73,6 +73,9 @@ export function relayerEnv(i: EnvInput): string {
   if (needs(i.roles, NEEDS_NEUTRON_KEY)) {
     lines.push('# Secret: BIP-39 phrase of the Cosmos-chain account that pays gas.', 'RELAYER_NEUTRON_MNEMONIC=');
   }
+  if (i.roles.includes('executor')) {
+    lines.push('# Optional: smallest fee to deliver for, in tUSDC base units. Empty delivers every message.', 'TESSERA_MIN_FEE=');
+  }
   if (needs(i.roles, NEEDS_BEACON)) {
     lines.push('# Beacon API with the light-client endpoints.', 'SEPOLIA_BEACON_URL=');
   }

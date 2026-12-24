@@ -60,6 +60,7 @@ It checks its whole configuration first. If anything is missing or malformed, it
 | `TESSERA_OPERATOR` | Always | Your public name: lower-case letters, digits and dashes |
 | `TESSERA_HTTP_ADDR` | Always | Address for health checks and metrics. Keep it private. |
 | `TESSERA_POLL_INTERVAL` | Always | How often each role runs, from `1s` to `5m` |
+| `TESSERA_MIN_FEE` | Never | Smallest fee the executor delivers for, in tUSDC base units. Unset, it delivers every message, also at a loss. |
 | `SEPOLIA_RPC_URL` | Always | Ethereum RPC. The executor needs `eth_getProof` for recent blocks. |
 | `NEUTRON_RPC_URL` | Always | CometBFT RPC of the chain that hosts the Neutron side |
 | `TESSERA_DATABASE_URL` | Always | Connection as `tessera_relayer` |

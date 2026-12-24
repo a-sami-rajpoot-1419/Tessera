@@ -110,7 +110,7 @@ func (s *Signer) submit(ctx context.Context, typeURL string, msg []byte) (cosmos
 func (s *Signer) sign(body []byte, accNum, seq, gas uint64) []byte {
 	pubAny := encodeAny("/cosmos.crypto.secp256k1.PubKey", encodeSecp256k1PubKey(s.privKey.PubKey().SerializeCompressed()))
 	authInfo := encodeAuthInfo(pubAny, seq, encodeFee(s.chain, gas))
-	doc := encodeSignDoc(body, authInfo, s.node.ChainID(), accNum, seq)
+	doc := encodeSignDoc(body, authInfo, s.node.ChainID(), accNum)
 	h := sha256.Sum256(doc)
 	return encodeTxRaw(body, authInfo, compactSig(btcecdsa.Sign(s.privKey, h[:])))
 }
@@ -283,24 +283,9 @@ func encodeAuthInfo(pubKeyAny []byte, seq uint64, fee []byte) []byte {
 	return b
 }
 
-// encodeSignDoc encodes a SignDoc for SIGN_MODE_DIRECT.
-//
-// Cosmos SDK ≥0.40 (Stargate) `cosmos.tx.v1beta1.SignDoc` has exactly four
-// fields: body_bytes (1), auth_info_bytes (2), chain_id (3), account_number
-// (4). Sequence lives in AuthInfo (and is therefore implicitly bound via
-// the auth_info_bytes hash). Adding a phantom `sequence = 5` here, as the
-// initial P-6 sketch did, gives Cosmos a SignDoc whose bytes don't match
-// what its own SignDoc.Marshal() produces — so SHA256(signedBytes) ≠
-// SHA256(verifierBytes) and ECDSA verification reports the generic
-// "signature verification failed" / "unable to verify single signer
-// signature" error. Pion-1 surfaced this once a node-version upgrade made
-// the verification path stricter; before that, the chain happened to be
-// lenient about the trailing varint.
-//
-// The `sequence` parameter is kept on the function signature so callers
-// don't have to be re-plumbed; it is intentionally unused in the encoded
-// bytes — the binding to the signer's sequence happens via auth_info_bytes.
-func encodeSignDoc(bodyBytes, authInfoBytes []byte, chainID string, accountNumber, _ uint64) []byte {
+// encodeSignDoc encodes a cosmos.tx.v1beta1.SignDoc for SIGN_MODE_DIRECT. It has four fields;
+// the sequence is not one of them, since AuthInfo already holds it.
+func encodeSignDoc(bodyBytes, authInfoBytes []byte, chainID string, accountNumber uint64) []byte {
 	var b []byte
 	b = appendField(b, 1, bodyBytes)
 	b = appendField(b, 2, authInfoBytes)

@@ -368,9 +368,20 @@ type PendingMessage struct {
 // MaxPage bounds every list read (the API functions refuse more).
 const MaxPage = 1000
 
-// PendingMessages lists unexecuted messages from one chain, oldest first.
-func (w Writer) PendingMessages(ctx context.Context, src Chain, limit int) ([]PendingMessage, error) {
-	rows, err := w.q.Query(ctx, "select * from tessera_api.pending_messages($1, $2)", string(src), limit)
+// Position is a place in the order messages are listed in: by block, then by ID.
+type Position struct {
+	Block uint64
+	ID    Hash
+}
+
+// PendingMessages lists the unexecuted messages from one chain after a position, oldest
+// first. No message has ID 0, so Position{Block: b} starts at the first message of block b.
+func (w Writer) PendingMessages(ctx context.Context, src Chain, after Position, limit int) ([]PendingMessage, error) {
+	from, err := height("block", after.Block)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := w.q.Query(ctx, "select * from tessera_api.pending_messages_after($1, $2, $3, $4)", string(src), from, after.ID[:], limit)
 	if err != nil {
 		return nil, mapErr("read pending messages", err)
 	}

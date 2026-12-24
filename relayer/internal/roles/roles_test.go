@@ -11,6 +11,7 @@ import (
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/core/types"
 
+	"github.com/tessera-bridge/tessera/internal/chains/cosmos"
 	"github.com/tessera-bridge/tessera/internal/contracts"
 	"github.com/tessera-bridge/tessera/internal/ethereum"
 	"github.com/tessera-bridge/tessera/internal/store"
@@ -20,26 +21,26 @@ func TestNeededHeight(t *testing.T) {
 	now := time.Unix(1_000_000, 0)
 	fresh := now.Add(-time.Minute)
 	trusting := 10 * time.Hour
-	msgs := []store.PendingMessage{{SentBlock: 90}, {SentBlock: 120}, {SentBlock: 99}}
+	const newest = 120 // block of the newest message waiting
 	cases := []struct {
 		name    string
 		latest  uint64
 		at      time.Time
-		msgs    []store.PendingMessage
+		newest  uint64
 		covered uint64
 		want    uint64
 	}{
-		{"nothing waiting", 100, fresh, nil, 0, 0},
-		{"messages already provable", 121, fresh, msgs, 0, 0},
-		{"newest message needs S+1", 100, fresh, msgs, 0, 121},
-		{"a header of ours covers it", 100, fresh, msgs, 121, 0},
-		{"a lower header of ours does not", 100, fresh, msgs, 110, 121},
-		{"message exactly at latest needs one more", 120, fresh, msgs, 0, 121},
-		{"trust half expired", 100, now.Add(-trusting/2 - time.Second), nil, 0, 101},
-		{"trust half expired but covered", 100, now.Add(-trusting/2 - time.Second), nil, 101, 0},
+		{"nothing waiting", 100, fresh, 0, 0, 0},
+		{"messages already provable", 121, fresh, newest, 0, 0},
+		{"newest message needs S+1", 100, fresh, newest, 0, 121},
+		{"a header of ours covers it", 100, fresh, newest, 121, 0},
+		{"a lower header of ours does not", 100, fresh, newest, 110, 121},
+		{"message exactly at latest needs one more", 120, fresh, newest, 0, 121},
+		{"trust half expired", 100, now.Add(-trusting/2 - time.Second), 0, 0, 101},
+		{"trust half expired but covered", 100, now.Add(-trusting/2 - time.Second), 0, 101, 0},
 	}
 	for _, c := range cases {
-		if got := neededHeight(c.latest, c.at, now, trusting, c.msgs, c.covered); got != c.want {
+		if got := neededHeight(c.latest, c.at, now, trusting, c.newest, c.covered); got != c.want {
 			t.Errorf("%s: got %d, want %d", c.name, got, c.want)
 		}
 	}
@@ -196,5 +197,48 @@ func TestLostRaceIsNotAFailure(t *testing.T) {
 	refused := &contracts.RevertError{Name: "AlreadyExecuted"}
 	if err := lostRace(refused, func() (bool, error) { t.Fatal("needs no second read"); return false, nil }); err != nil {
 		t.Fatalf("refused as already executed, got %v", err)
+	}
+}
+
+func TestRefusalLeavesAloneOnlyWhatCannotOrShouldNotBeDelivered(t *testing.T) {
+	app := store.Hash{31: 9}
+	payload := func(amount int64) []byte {
+		b := make([]byte, 128)
+		b[31] = 20
+		b[32] = 1 // recipient
+		big.NewInt(amount).FillBytes(b[64:96])
+		return b
+	}
+	fee := big.NewInt(5)
+	cases := []struct {
+		name   string
+		p      store.PendingMessage
+		minFee *big.Int
+		want   string
+	}{
+		{"at the hourly capacity", store.PendingMessage{DstApp: app, Payload: payload(100), Fee: fee}, nil, ""},
+		{"above it: no hour is long enough", store.PendingMessage{DstApp: app, Payload: payload(101), Fee: fee}, nil, aboveCapacity},
+		{"another app has its own limits", store.PendingMessage{DstApp: store.Hash{1}, Payload: payload(101)}, nil, ""},
+		{"free, and free is accepted", store.PendingMessage{DstApp: app, Payload: payload(1), Fee: new(big.Int)}, nil, ""},
+		{"below the operator's minimum", store.PendingMessage{DstApp: app, Payload: payload(1), Fee: fee}, big.NewInt(6), feeTooLow},
+		{"at the minimum", store.PendingMessage{DstApp: app, Payload: payload(1), Fee: fee}, fee, ""},
+		{"an app without fees pays none", store.PendingMessage{DstApp: store.Hash{1}}, fee, feeTooLow},
+	}
+	for _, c := range cases {
+		if got := refusal(c.p, app, big.NewInt(100), c.minFee); got != c.want {
+			t.Errorf("%s: got %q, want %q", c.name, got, c.want)
+		}
+	}
+}
+
+func TestNotProvenIsOneAnswerOnly(t *testing.T) {
+	q := func(log string) error { return &cosmos.QueryError{Log: log} }
+	if !notProven(q("Generic error: execution block 7 is not proven: query wasm contract failed"), 7) {
+		t.Error("the light client's answer was not recognized")
+	}
+	for _, log := range []string{"contract: not found", "execution block 77 is not proven", "execution block 8 is not proven"} {
+		if notProven(q(log), 7) {
+			t.Errorf("%q hides a real failure", log)
+		}
 	}
 }

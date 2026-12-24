@@ -142,7 +142,7 @@ func TestInvalidValuesAreRefused(t *testing.T) {
 		require.ErrorIs(t, s.Heartbeat(ctx, hb), ErrInvalidArgument, name)
 	}
 
-	_, err = s.PendingMessages(ctx, Sepolia, MaxPage+1)
+	_, err = s.PendingMessages(ctx, Sepolia, Position{}, MaxPage+1)
 	require.ErrorIs(t, err, ErrInvalidArgument)
 	_, err = s.PendingHeaders(ctx, 0)
 	require.ErrorIs(t, err, ErrInvalidArgument)
@@ -373,12 +373,38 @@ func TestStageAndLatencyComeFromChainData(t *testing.T) {
 	st, _ = stage(h(77))
 	require.Equal(t, "executed", st)
 
-	pending, err := s.PendingMessages(ctx, Sepolia, 10)
+	pending, err := s.PendingMessages(ctx, Sepolia, Position{}, 10)
 	require.NoError(t, err)
 	require.Len(t, pending, 1)
 	require.Equal(t, toNeutron.ID, pending[0].ID)
 	require.Equal(t, uint64(1), pending[0].Nonce)
 	require.Equal(t, int64(10), pending[0].Fee.Int64())
+}
+
+func TestPendingMessagesReadsPastAFullPage(t *testing.T) {
+	_, s := relayerStore(t)
+	ctx := context.Background()
+	// Two share a block, so the ID has to break the tie.
+	for id, block := range map[byte]uint64{1: 10, 2: 10, 3: 11, 4: 12} {
+		_, err := s.RecordMessageSent(ctx, sent(id, Sepolia, Neutron, block))
+		require.NoError(t, err)
+	}
+	var got []Hash
+	after := Position{Block: 10}
+	for {
+		page, err := s.PendingMessages(ctx, Sepolia, after, 1)
+		require.NoError(t, err)
+		if len(page) == 0 {
+			break
+		}
+		got = append(got, page[0].ID)
+		after = Position{Block: page[0].SentBlock, ID: page[0].ID}
+	}
+	require.Equal(t, []Hash{h(1), h(2), h(3), h(4)}, got)
+
+	later, err := s.PendingMessages(ctx, Sepolia, Position{Block: 11}, 10)
+	require.NoError(t, err)
+	require.Len(t, later, 2, "messages of an earlier deployment are left out")
 }
 
 func TestPublicViewsAreReadOnlyAndHidePrivateData(t *testing.T) {

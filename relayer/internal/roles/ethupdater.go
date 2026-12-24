@@ -12,6 +12,7 @@ import (
 	"github.com/tessera-bridge/tessera/internal/chains/cosmos"
 	"github.com/tessera-bridge/tessera/internal/chains/evm"
 	"github.com/tessera-bridge/tessera/internal/cosmwasm"
+	"github.com/tessera-bridge/tessera/internal/deployments"
 	"github.com/tessera-bridge/tessera/internal/ethereum"
 	"github.com/tessera-bridge/tessera/internal/store"
 )
@@ -28,6 +29,7 @@ type EthUpdater struct {
 	sep      *evm.Client
 	st       *store.Store
 	m        *Metrics
+	start    uint64 // the deployment's first Sepolia block
 	genesis  uint64 // beacon genesis time (Unix seconds), from the contract's config
 }
 
@@ -35,8 +37,8 @@ type EthUpdater struct {
 const secondsPerSlot = 12
 
 // NewEthUpdater builds the role for the deployment's eth-light-client.
-func NewEthUpdater(contract string, neu *cosmos.Client, signer *cosmwasm.Signer, beacon *ethereum.Beacon, sep *evm.Client, st *store.Store, m *Metrics) *EthUpdater {
-	return &EthUpdater{contract: contract, neu: neu, signer: signer, beacon: beacon, sep: sep, st: st, m: m}
+func NewEthUpdater(dep *deployments.Deployment, neu *cosmos.Client, signer *cosmwasm.Signer, beacon *ethereum.Beacon, sep *evm.Client, st *store.Store, m *Metrics) *EthUpdater {
+	return &EthUpdater{contract: dep.Neutron.Contracts.EthLightClient, start: dep.Sepolia.StartBlock, neu: neu, signer: signer, beacon: beacon, sep: sep, st: st, m: m}
 }
 
 // Name implements Role.
@@ -170,8 +172,12 @@ func (u *EthUpdater) apply(ctx context.Context, up ethereum.Update, kind string)
 // proveForMessages proves the client's finalized execution header when a waiting
 // Sepolia → Neutron message was sent at or before it and it is not proven yet.
 func (u *EthUpdater) proveForMessages(ctx context.Context) error {
-	msgs, err := pendingMessages(ctx, u.st, store.Sepolia)
-	if err != nil || len(msgs) == 0 {
+	var oldest uint64 // block of the oldest message waiting
+	err := eachPending(ctx, u.st, store.Sepolia, u.start, func(page []store.PendingMessage) (bool, error) {
+		oldest = page[0].SentBlock
+		return false, nil
+	})
+	if err != nil || oldest == 0 {
 		return err
 	}
 	s, err := smartQuery[lcStore](ctx, u.neu, u.contract, map[string]any{"store": struct{}{}})
@@ -184,18 +190,14 @@ func (u *EthUpdater) proveForMessages(ctx context.Context) error {
 		return fmt.Errorf("finalized execution block %s: %w", hash, err)
 	}
 	n := hdr.Number.Uint64()
-	waiting := false
-	for _, m := range msgs {
-		waiting = waiting || m.SentBlock <= n
-	}
-	if !waiting {
+	if oldest > n {
 		return nil // messages are newer than the finalized block: wait for finality
 	}
 	_, err = smartQuery[executionBlock](ctx, u.neu, u.contract, map[string]any{"execution_block": map[string]any{"block_number": n}})
 	if err == nil {
 		return nil // proven
 	}
-	if !notFound(err) {
+	if !notProven(err, n) {
 		return err
 	}
 	rlpHeader, err := ethereum.HeaderRLP(hdr, hash)
