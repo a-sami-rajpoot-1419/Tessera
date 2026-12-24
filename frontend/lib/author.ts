@@ -7,7 +7,8 @@ export const AUTHOR = {
   portfolio: 'https://abdulsamibinanwar.vercel.app',
   github: 'https://github.com/a-sami-rajpoot-1419',
   linkedin: 'https://www.linkedin.com/in/abdul-sami-x1419',
-  email: 'abdulsamirajpoot1419@gmail.com',
+  x: 'https://x.com/AbdulSamiRajpo3',
+  email: 'abdulsamibinanwar2205@gmail.com',
 } as const;
 
 export const LICENSE_URL = `${REPO_URL}/blob/main/LICENSE`;

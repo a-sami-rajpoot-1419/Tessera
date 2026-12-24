@@ -16,6 +16,7 @@ const LINKS = [
   { label: 'Portfolio', href: AUTHOR.portfolio, text: AUTHOR.portfolio.replace('https://', '') },
   { label: 'GitHub', href: AUTHOR.github, text: AUTHOR.github.replace('https://', '') },
   { label: 'LinkedIn', href: AUTHOR.linkedin, text: AUTHOR.linkedin.replace('https://www.', '') },
+  { label: 'X', href: AUTHOR.x, text: AUTHOR.x.replace('https://', '') },
   { label: 'Email', href: `mailto:${AUTHOR.email}`, text: AUTHOR.email },
 ];
 

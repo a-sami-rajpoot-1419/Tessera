@@ -61,6 +61,7 @@ export function SiteFooter() {
           <a className={link} href={site('/about')}>About</a>
           <a className={link} href={AUTHOR.github} rel="me noopener">GitHub</a>
           <a className={link} href={AUTHOR.linkedin} rel="me noopener">LinkedIn</a>
+          <a className={link} href={AUTHOR.x} rel="me noopener">X</a>
           <a className={link} href={`mailto:${AUTHOR.email}`}>Email</a>
         </nav>
       </div>

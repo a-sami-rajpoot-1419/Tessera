@@ -15,7 +15,7 @@ export const person = () => ({
   name: AUTHOR.name,
   jobTitle: AUTHOR.role,
   url: AUTHOR.portfolio,
-  sameAs: [AUTHOR.github, AUTHOR.linkedin],
+  sameAs: [AUTHOR.github, AUTHOR.linkedin, AUTHOR.x],
 });
 
 export const project = () => ({
