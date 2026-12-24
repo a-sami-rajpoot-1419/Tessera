@@ -44,6 +44,8 @@ describe('parseRecipient', () => {
     expect(parseRecipient(toBech32('cosmos', account), 'neutron', chain).ok).toBe(false);
     const good = toBech32('neutron', account);
     expect(parseRecipient(`${good.slice(0, -1)}${good.endsWith('q') ? 'p' : 'q'}`, 'neutron', chain).ok).toBe(false);
+    expect(parseRecipient('neutron1abc', 'neutron', chain)).toMatchObject({ reason: expect.stringMatching(/typing mistake/) });
+    expect(parseRecipient('hello', 'neutron', chain)).toMatchObject({ reason: 'Enter a neutron1… address.' });
     expect(parseRecipient(toBech32('neutron', new Uint8Array(20)), 'neutron', chain).ok).toBe(false);
     expect(parseRecipient(toBech32('neutron', new Uint8Array(16).fill(1)), 'neutron', chain).ok).toBe(false);
   });

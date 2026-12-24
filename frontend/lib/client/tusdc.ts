@@ -52,7 +52,8 @@ export function parseRecipient(text: string, to: 'neutron' | 'sepolia', chain: {
   try {
     decoded = fromBech32(t, BECH32_MAX_LENGTH);
   } catch {
-    return { ok: false, reason: `Enter a ${chain.prefix}1… address.` };
+    const looksRight = t.toLowerCase().startsWith(`${chain.prefix}1`);
+    return { ok: false, reason: looksRight ? 'This address is incomplete or has a typing mistake.' : `Enter a ${chain.prefix}1… address.` };
   }
   if (decoded.prefix !== chain.prefix) return { ok: false, reason: `This is a ${decoded.prefix} address, not a ${chain.name} one.` };
   const n = decoded.data.length;
