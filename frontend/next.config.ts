@@ -4,6 +4,7 @@ import path from 'path';
 const nextConfig: NextConfig = {
   // For the container (Dockerfile): only the modules actually imported, with a server.js.
   output: 'standalone',
+  poweredByHeader: false,
   turbopack: {
     root: path.resolve(__dirname),
   },

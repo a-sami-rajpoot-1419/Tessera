@@ -15,7 +15,7 @@ import { clientAddress, hit, limitClass, limitHeaders } from '@/lib/server/ratel
 const APPS = ['network', 'tusdc'] as const;
 
 /** Files for crawlers and link previews, the same on every host. */
-const SITE_FILES = /^\/(robots\.txt|sitemap\.xml|llms(-full)?\.txt|icon\.svg|(apple-icon|opengraph-image)[^/]*)$/;
+const SITE_FILES = /^\/(robots\.txt|sitemap\.xml|llms(-full)?\.txt|icon\.svg|manifest\.webmanifest|\.well-known\/security\.txt|(apple-icon|opengraph-image)[^/]*)$/;
 
 function envOrNull(): ServerEnv | null {
   try {

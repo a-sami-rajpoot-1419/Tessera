@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { docPages } from '../docs';
 import { llmsFullTxt, llmsTxt, markdown, markdownPath } from './agent-docs';
 import { canonicalUrl, indexable } from './seo';
+import { faqEntries } from './structured-data';
 
 const site = 'https://bridge.example';
 const plain = { env: 'testnet', siteUrl: site, hosts: {} } as const;
@@ -37,6 +38,19 @@ describe('files for AI agents', () => {
     for (const p of docPages) {
       expect(full).toContain(markdown(p, site));
       expect(markdown(p, site), p.slug).not.toMatch(/\]\(\//);
+    }
+  });
+});
+
+describe('FAQ structured data', () => {
+  it('holds every question of the page with a plain-text answer', () => {
+    const body = docPages.find((p) => p.slug === 'faq')!.body;
+    const entries = faqEntries(body);
+    expect(entries).toHaveLength(body.match(/^## /gm)!.length);
+    for (const { question, answer } of entries) {
+      expect(question).toMatch(/\?$/);
+      expect(answer, question).toMatch(/^[A-Z].*\.$/);
+      expect(answer, question).not.toMatch(/\]\(|<!--/);
     }
   });
 });

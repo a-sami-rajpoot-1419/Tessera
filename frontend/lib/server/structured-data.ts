@@ -1,5 +1,6 @@
 import 'server-only';
 import { AUTHOR, LICENSE_URL } from '../author';
+import { DOCS_HOME } from '../client/doc-links';
 import { REPO_URL } from '../client/links';
 import type { DocPage } from '../docs';
 import { serverEnv } from './env';
@@ -38,3 +39,47 @@ export const article = (doc: DocPage, url?: string) => ({
   author: person(),
   about: { '@id': id('project') },
 });
+
+export const website = () => ({
+  '@type': 'WebSite',
+  '@id': `${serverEnv().siteUrl ?? ''}/#website`,
+  name: 'Tessera',
+  ...(serverEnv().siteUrl && { url: serverEnv().siteUrl }),
+  about: { '@id': id('project') },
+  publisher: { '@id': id('author') },
+});
+
+export const breadcrumbs = (doc: DocPage, url?: string) => ({
+  '@type': 'BreadcrumbList',
+  itemListElement: [
+    { name: 'Tessera', item: serverEnv().siteUrl },
+    { name: 'Documentation', item: `${serverEnv().siteUrl ?? ''}/docs` },
+    ...(doc.slug === DOCS_HOME ? [] : [{ name: doc.title, item: url }]),
+  ].map((x, i) => ({ '@type': 'ListItem', position: i + 1, name: x.name, ...(x.item && { item: x.item }) })),
+});
+
+/** The FAQ page's own questions and answers: each second-level heading and the text below it. */
+export const faq = (doc: DocPage) => ({
+  '@type': 'FAQPage',
+  mainEntity: faqEntries(doc.body).map(({ question, answer }) => ({
+    '@type': 'Question',
+    name: question,
+    acceptedAnswer: { '@type': 'Answer', text: answer },
+  })),
+});
+
+export function faqEntries(body: string): { question: string; answer: string }[] {
+  return body
+    .split(/^## /m)
+    .slice(1)
+    .map((section) => {
+      const end = section.indexOf('\n');
+      const answer = section
+        .slice(end)
+        .replace(/<!--.*?-->/g, '')
+        .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+        .replace(/\s+/g, ' ')
+        .trim();
+      return { question: section.slice(0, end).trim(), answer };
+    });
+}

@@ -39,6 +39,7 @@ SITE_PAGES = [
     ("Start here", [
         ("overview", "Overview", "docs/overview.md", "What Tessera is, how it verifies messages and what you have to trust."),
         ("whitepaper", "Technical brief", "docs/whitepaper.md", "Why Tessera exists, how its relayer network verifies messages between chains, and what it takes to add another chain."),
+        ("faq", "FAQ", "docs/faq.md", "Short answers: what Tessera is, who you have to trust, how long a transfer takes and whether it is safe to use."),
         ("getting-started", "Getting started", "docs/getting-started.md", "Run the whole bridge on your machine."),
     ]),
     ("Guides", [

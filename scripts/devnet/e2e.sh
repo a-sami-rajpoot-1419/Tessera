@@ -327,6 +327,9 @@ grep -qF "<loc>$WEB/docs/whitepaper</loc>" <<<"$(page /sitemap.xml)" || fail "si
 grep -qF "$WEB/docs/architecture.md" <<<"$(page /llms.txt)" || fail "llms.txt lacks the architecture page"
 grep -q '^# Architecture' <<<"$(page /docs/architecture.md)" || fail "architecture page as Markdown"
 eq "$(page /docs/no-such-page.md | tail -1)" 404 "unknown Markdown page"
+grep -q '"@type":"FAQPage"' <<<"$(page /docs/faq)" || fail "FAQ page lacks its structured data"
+grep -q '^Contact: https://' <<<"$(page /.well-known/security.txt)" || fail "security.txt"
+eq "$(page /manifest.webmanifest | tail -1)" 200 "web manifest"
 grep -qF "<link rel=\"canonical\" href=\"$WEB/about\"" <<<"$(page /about)" || fail "canonical link of /about"
 eq "$(curl -sS -o /dev/null -w '%{content_type}' "$WEB/opengraph-image")" image/png "link preview image"
 # The browser must get the page's own scripts and styles, or nothing on it runs.

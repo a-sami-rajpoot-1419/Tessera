@@ -44,7 +44,6 @@ ENV PORT=3000
 # image's unprivileged `node` user (1000:1000) and cannot write its own code.
 COPY --from=builder /app/.next/standalone ./
 COPY --from=builder /app/.next/static ./.next/static
-COPY --from=builder /app/public ./public
 # The one directory it writes: Next.js's image-optimisation cache.
 RUN mkdir -p .next/cache && chown 1000:1000 .next/cache
 USER 1000:1000
