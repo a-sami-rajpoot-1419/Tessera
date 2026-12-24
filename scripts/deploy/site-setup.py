@@ -68,7 +68,8 @@ class Vercel:
         req.add_header("Authorization", f"Bearer {self.token}")
         req.add_header("Content-Type", "application/json")
         try:
-            with urllib.request.urlopen(req, timeout=30) as res:  # noqa: S310 # nosec B310 -- a constant https host
+            # The host is the constant https API above; only the path varies.
+            with urllib.request.urlopen(req, timeout=30) as res:  # nosec B310  # nosemgrep: dynamic-urllib-use-detected
                 return json.loads(res.read() or b"{}")
         except urllib.error.HTTPError as err:
             if ok404 and err.code == 404:
