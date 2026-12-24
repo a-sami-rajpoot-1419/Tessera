@@ -97,7 +97,7 @@ A push to `main` runs the tests and then deploys what it changed: the website, t
 |---|---|---|
 | Runs when | `frontend/` changed | `relayer/`, `deploy/relayers/compose.yml` or `deployments/testnet.json` changed |
 | Steps | Build, deploy without the public address, check, make live, check again | Build for ARM64, push to GitHub's registry, replace the operators one at a time |
-| On failure | The live site is untouched | The server returns to the previous image by itself |
+| On failure | The live site is untouched, unless only the last check fails: then [go back by hand](#deploy-automatically) | The server returns to the previous image by itself |
 | Script | [`site.sh`](../scripts/deploy/site.sh) | [`relayers.sh`](../scripts/deploy/relayers.sh), [`deploy`](../deploy/server/deploy) |
 
 GitHub emails whoever pushed when a run fails. Only the newest commit on `main` is deployed: an older run that finishes later stops.
