@@ -12,7 +12,7 @@ import { appHref, useCosmosName, usePublicConfig } from '@/lib/client/config';
 import { short, units } from '@/lib/client/format';
 import { useNeutronWallet } from '@/lib/client/keplr';
 import { useLive } from '@/lib/client/live';
-import { maxFee, parseAmount, parseRecipient } from '@/lib/client/tusdc';
+import { ADDRESS_MAX_CHARS, AMOUNT_MAX_CHARS, maxFee, parseAmount, parseRecipient } from '@/lib/client/tusdc';
 import type { NetworkOverview, NeutronAccount, SepoliaAccount, TusdcOverview } from '@/lib/client/types';
 import { useSepoliaWrite, useWallet } from '@/lib/client/wallet';
 import { cn } from '@/lib/utils';
@@ -37,7 +37,7 @@ function Cell({ label, children, tone }: { label: string; children: React.ReactN
   return (
     <div className="flex justify-between gap-2 rounded-md border border-stone-800 p-2.5">
       <span className="whitespace-nowrap text-stone-400">{label}</span>
-      <span className={cn('text-right font-mono', tone === 'ok' && 'text-emerald-400')}>{children}</span>
+      <span className={cn('min-w-0 text-right font-mono break-all', tone === 'ok' && 'text-emerald-400')}>{children}</span>
     </div>
   );
 }
@@ -86,7 +86,7 @@ export function BridgeCard({
   const receive = amount !== null && fee !== null ? amount - fee : null;
   const recipientDefault = (s2n ? keplr.address : evm.account) ?? '';
   const recipientValue = recipientText ?? recipientDefault;
-  const recipient = recipientValue ? parseRecipient(recipientValue, to, cfg.neutron) : null;
+  const recipient = recipientValue ? parseRecipient(recipientValue, to, cfg.neutron, s2n ? [cfg.neutron.contracts.bridgeMint] : Object.values(cfg.sepolia.contracts)) : null;
   const allowance = sepAcct.data ? BigInt(sepAcct.data.allowance) : null;
   const needsApproval = s2n && amount !== null && allowance !== null && allowance < amount;
   const dest = overview ? (s2n ? overview.limits.neutron : overview.limits.sepolia) : null;
@@ -217,6 +217,7 @@ export function BridgeCard({
           <input
             id={amountId}
             inputMode="decimal"
+            maxLength={AMOUNT_MAX_CHARS}
             autoComplete="off"
             placeholder="0.00"
             value={amountText}
@@ -250,7 +251,7 @@ export function BridgeCard({
         </div>
         <div className="mt-2.5 flex items-center justify-between gap-3">
           <ChainChip chain={to} />
-          <span className="font-display text-[32px] text-stone-100" aria-label="You receive">
+          <span className="min-w-0 truncate font-display text-[32px] text-stone-100" aria-label="You receive">
             {receive === null ? '0.00' : fmt(receive)}
           </span>
         </div>
@@ -260,6 +261,7 @@ export function BridgeCard({
         <input
           id={recipientId}
           autoComplete="off"
+          maxLength={ADDRESS_MAX_CHARS}
           spellCheck={false}
           placeholder={s2n ? `${cfg.neutron.prefix}1…` : '0x…'}
           value={recipientValue}
@@ -289,7 +291,7 @@ export function BridgeCard({
         type="button"
         disabled={!action || busy}
         onClick={action ?? undefined}
-        className="mt-4 min-h-12 w-full rounded-[10px] bg-orange-500 p-3.5 text-base font-semibold text-stone-900 hover:bg-orange-400 disabled:cursor-not-allowed disabled:bg-stone-800 disabled:text-stone-400"
+        className="mt-4 min-h-12 w-full rounded-[10px] bg-orange-500 p-3.5 text-base break-words font-semibold text-stone-900 hover:bg-orange-400 disabled:cursor-not-allowed disabled:bg-stone-800 disabled:text-stone-400"
       >
         {busy ? 'Working…' : label}
       </button>
@@ -307,7 +309,7 @@ export function BridgeCard({
           </Notice>
         )}
         {fromWalletMissing && (s2n ? evm.error : keplr.error) && (
-          <Notice tone="warn" title={s2n ? 'No Sepolia wallet connected' : 'Keplr is not connected'}>
+          <Notice tone="warn" title={s2n ? 'Your Sepolia wallet is not connected' : 'Keplr is not connected'}>
             {s2n ? evm.error : keplr.error}
           </Notice>
         )}

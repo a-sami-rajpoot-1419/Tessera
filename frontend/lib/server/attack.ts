@@ -62,14 +62,25 @@ export async function attackState() {
 const siteverify = z.object({
   success: z.boolean(),
   action: z.string().optional(),
+  hostname: z.string().optional(),
   'error-codes': z.array(z.string()).optional(),
 });
 
 // Cloudflare's codes for a problem on this server's side, not the visitor's.
 const OUR_FAULT = new Set(['missing-input-secret', 'invalid-input-secret', 'bad-request']);
 
-/** Checks a Turnstile token with Cloudflare; throws unless a person solved it for this action. */
-export async function checkHuman(token: string, secret: string, fetcher: typeof fetch = fetch): Promise<void> {
+/** The hosts this site is served at, or none when its address is not set (a devnet). */
+function ownHosts(): string[] {
+  const { siteUrl, hosts } = serverEnv();
+  if (!siteUrl) return [];
+  return [new URL(siteUrl).host, hosts.network, hosts.tusdc].flatMap((h) => (h ? [h.replace(/:\d+$/, '')] : []));
+}
+
+/**
+ * Checks a Turnstile token with Cloudflare; throws unless a person solved it for this action,
+ * on one of `hosts` when any are given.
+ */
+export async function checkHuman(token: string, secret: string, hosts: string[], fetcher: typeof fetch = fetch): Promise<void> {
   let answer: z.infer<typeof siteverify>;
   try {
     const res = await fetcher(SITEVERIFY_URL, {
@@ -88,8 +99,12 @@ export async function checkHuman(token: string, secret: string, fetcher: typeof 
     log.error('turnstile refused this server', new Error(codes.join(', ')));
     throw new ApiError('DEMO_UNAVAILABLE', 'The human check is not set up correctly on this site.');
   }
-  // Cloudflare's test keys return no action; a real key always returns the widget's.
-  if (!answer.success || (answer.action !== undefined && answer.action !== TURNSTILE_ACTION)) {
+  // Cloudflare's test keys return no action, and a hostname of their own; a real key always
+  // returns the widget's.
+  const elsewhere =
+    answer.action !== undefined &&
+    (answer.action !== TURNSTILE_ACTION || (hosts.length > 0 && !hosts.includes(answer.hostname ?? '')));
+  if (!answer.success || elsewhere) {
     throw new ApiError('NOT_HUMAN', 'The human check did not pass. Try it again.');
   }
 }
@@ -115,7 +130,7 @@ export function attackRefusal(outcome: string, nextAt: Date | null, now = Date.n
 export async function requestAttack(token: string): Promise<void> {
   const { turnstile } = serverEnv();
   if (!turnstile) throw new ApiError('DEMO_UNAVAILABLE', 'The attack demonstration is not enabled on this site.');
-  await checkHuman(token, turnstile.secret);
+  await checkHuman(token, turnstile.secret, ownHosts());
   let row: { outcome: string; next_at: Date | null };
   // Asked once: after a lost connection the request may already be queued.
   try {

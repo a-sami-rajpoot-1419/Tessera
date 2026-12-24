@@ -1,5 +1,6 @@
 import 'server-only';
 import { createHmac } from 'node:crypto';
+import { isIPv6 } from 'node:net';
 import { sql } from './db';
 import { serverEnv, type ServerEnv } from './env';
 import { log } from './log';
@@ -36,13 +37,30 @@ export function limitClass(method: string, path: string): LimitClass {
 
 export type Verdict = { allowed: boolean; limit: number; remaining: number; resetAt: Date };
 
-/** The client address, from the one header the hosting proxy sets; '' when there is none. */
+/**
+ * What one client is counted as. An IPv6 customer is given at least a /64, 2^64 addresses to
+ * pick from, so those count as one. An IPv4 address written as IPv6 counts as itself.
+ */
+export function clientNetwork(addr: string): string {
+  if (!isIPv6(addr)) return addr;
+  const full = new URL(`http://[${addr.split('%')[0]}]`).hostname.slice(1, -1);
+  const [head, tail] = full.split('::');
+  const left = head ? head.split(':') : [];
+  const right = tail ? tail.split(':') : [];
+  const groups = tail === undefined ? left : [...left, ...Array<string>(8 - left.length - right.length).fill('0'), ...right];
+  if (groups.slice(0, 5).every((g) => g === '0') && groups[5] === 'ffff') {
+    return groups.slice(6).flatMap((g) => [parseInt(g, 16) >> 8, parseInt(g, 16) & 255]).join('.');
+  }
+  return `${groups.slice(0, 4).join(':')}::/64`;
+}
+
+/** The client, from the one header the hosting proxy sets; '' when there is none. */
 export function clientAddress(headers: Headers, env: Pick<ServerEnv, 'clientIpHeader'>): string {
   const h = env.clientIpHeader;
   if (h === 'none') return '';
   const v = headers.get(h)?.trim() ?? '';
   // A proxy appends the address it saw, so the last entry is the one no client can forge.
-  return h === 'x-forwarded-for' ? (v.split(',').pop()?.trim() ?? '') : v;
+  return clientNetwork(h === 'x-forwarded-for' ? (v.split(',').pop()?.trim() ?? '') : v);
 }
 
 export function limitKey(secret: string, cls: LimitClass, addr: string): Buffer {

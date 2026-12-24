@@ -5,7 +5,7 @@ import { ApiError, revertMessage } from './errors';
 import { classifyDbError, indexFailure } from './db';
 import { RetryExhaustedError } from './retry';
 import { decodeSmartResponse, encodeSmartQuery } from './neutron';
-import { clientAddress, limitHeaders, limitKey } from './ratelimit';
+import { clientAddress, clientNetwork, limitHeaders, limitKey } from './ratelimit';
 import { FEE_CAP_DIVISOR, accountHex } from './tusdc';
 
 describe('ApiError', () => {
@@ -65,6 +65,17 @@ describe('rate limit', () => {
     // A client can prepend to x-forwarded-for; the proxy's own entry is the last.
     expect(clientAddress(h({ 'x-forwarded-for': '6.6.6.6, 203.0.113.7' }), { clientIpHeader: 'x-forwarded-for' })).toBe('203.0.113.7');
     expect(clientAddress(h({ 'x-real-ip': '1.1.1.1' }), { clientIpHeader: 'none' })).toBe('');
+  });
+
+  it('counts an IPv6 customer once, whichever of their addresses they use', () => {
+    const via = (a: string) => clientAddress(new Headers({ 'x-real-ip': a }), { clientIpHeader: 'x-real-ip' });
+    expect(via('2001:db8:1:2::1')).toBe(via('2001:0DB8:1:2:ffff:ffff:ffff:ffff'));
+    expect(via('2001:db8:1:2::1')).not.toBe(via('2001:db8:1:3::1'));
+    expect(clientNetwork('::1')).toBe('0:0:0:0::/64');
+    expect(clientNetwork('fe80::1%eth0')).toBe('fe80:0:0:0::/64');
+    // Every IPv4 client can arrive as ::ffff:a.b.c.d, and they are not one customer.
+    expect(clientNetwork('::ffff:203.0.113.7')).toBe('203.0.113.7');
+    expect(clientNetwork('not an address')).toBe('not an address');
   });
 
   it('keys by class and address without storing the address', () => {

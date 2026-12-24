@@ -127,6 +127,10 @@ function Launch({ state, onQueued }: { state: Enabled; onQueued: () => void }) {
               setStep('idle');
               setFailure('The human check could not be completed. An ad blocker may be stopping it.');
             }}
+            onExpire={() => {
+              setStep('idle');
+              setFailure('The human check timed out. Start it again.');
+            }}
           />
         </div>
       )}

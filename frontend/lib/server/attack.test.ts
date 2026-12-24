@@ -9,18 +9,27 @@ const codeOf = (p: Promise<void>) => p.then(() => 'passed', (e: ApiError) => e.c
 describe('checkHuman', () => {
   it('passes only a token solved for this action', async () => {
     const ok = answering({ success: true, action: TURNSTILE_ACTION });
-    expect(await codeOf(checkHuman('t', 's', ok))).toBe('passed');
+    expect(await codeOf(checkHuman('t', 's', [], ok))).toBe('passed');
     const [url, init] = ok.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe('https://challenges.cloudflare.com/turnstile/v0/siteverify');
     expect(JSON.parse(String(init.body))).toEqual({ secret: 's', response: 't' });
-    expect(await codeOf(checkHuman('t', 's', answering({ success: true, action: 'login' })))).toBe('NOT_HUMAN');
-    expect(await codeOf(checkHuman('t', 's', answering({ success: false, 'error-codes': ['timeout-or-duplicate'] })))).toBe('NOT_HUMAN');
+    expect(await codeOf(checkHuman('t', 's', [], answering({ success: true, action: 'login' })))).toBe('NOT_HUMAN');
+    expect(await codeOf(checkHuman('t', 's', [], answering({ success: false, 'error-codes': ['timeout-or-duplicate'] })))).toBe('NOT_HUMAN');
+  });
+
+  it('refuses a token solved on another site, and takes Cloudflare’s test keys', async () => {
+    const hosts = ['bridge.example', 'network.bridge.example'];
+    const from = (hostname?: string) => answering({ success: true, action: TURNSTILE_ACTION, hostname });
+    expect(await codeOf(checkHuman('t', 's', hosts, from('network.bridge.example')))).toBe('passed');
+    expect(await codeOf(checkHuman('t', 's', hosts, from('evil.example')))).toBe('NOT_HUMAN');
+    expect(await codeOf(checkHuman('t', 's', hosts, from(undefined)))).toBe('NOT_HUMAN');
+    expect(await codeOf(checkHuman('t', 's', hosts, answering({ success: true, hostname: 'example.com' })))).toBe('passed');
   });
 
   it('never lets a visitor through when Cloudflare fails or refuses the secret', async () => {
-    expect(await codeOf(checkHuman('t', 's', answering({ success: false, 'error-codes': ['invalid-input-secret'] })))).toBe('DEMO_UNAVAILABLE');
-    expect(await codeOf(checkHuman('t', 's', answering({ nonsense: 1 })))).toBe('UPSTREAM_TIMEOUT');
-    expect(await codeOf(checkHuman('t', 's', vi.fn(async () => Promise.reject(new Error('down')))))).toBe('UPSTREAM_TIMEOUT');
+    expect(await codeOf(checkHuman('t', 's', [], answering({ success: false, 'error-codes': ['invalid-input-secret'] })))).toBe('DEMO_UNAVAILABLE');
+    expect(await codeOf(checkHuman('t', 's', [], answering({ nonsense: 1 })))).toBe('UPSTREAM_TIMEOUT');
+    expect(await codeOf(checkHuman('t', 's', [], vi.fn(async () => Promise.reject(new Error('down')))))).toBe('UPSTREAM_TIMEOUT');
   });
 });
 

@@ -28,4 +28,13 @@ describe('txByHash', () => {
     answer({ jsonrpc: '2.0', id: -1, result: { height: '38429', tx_result: { code: 0, log: '', events: [] } } });
     await expect(txByHash(HASH)).resolves.toEqual({ height: 38429, code: 0, log: '', events: [] });
   });
+
+  it('asks again when the connection drops halfway through an answer', async () => {
+    const torn = new Response(new ReadableStream({ start: (c) => c.error(new TypeError('terminated')) }), { status: 200 });
+    const whole = new Response(JSON.stringify({ jsonrpc: '2.0', id: -1, result: { height: '7', tx_result: { code: 0, log: '', events: [] } } }));
+    const fetcher = vi.fn().mockResolvedValueOnce(torn).mockResolvedValueOnce(whole);
+    vi.stubGlobal('fetch', fetcher);
+    await expect(txByHash(HASH)).resolves.toMatchObject({ height: 7 });
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  });
 });

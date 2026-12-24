@@ -41,6 +41,7 @@ const MAX_RESPONSE_BYTES = 1 << 20;
 
 async function rpc<T>(url: string, method: string, params: Record<string, unknown>, signal: AbortSignal): Promise<T> {
   let res: Response;
+  let text: string;
   try {
     res = await fetch(url, {
       method: 'POST',
@@ -49,13 +50,14 @@ async function rpc<T>(url: string, method: string, params: Record<string, unknow
       signal,
       cache: 'no-store',
     });
+    // Inside the try: a connection can also drop halfway through the answer.
+    text = await res.text();
   } catch (err) {
     throw new RpcUnavailableError(`neutron rpc ${method}: ${(err as Error).name}`);
   }
   if (res.status === 429 || res.status >= 500) {
     throw new RpcUnavailableError(`neutron rpc ${method}: HTTP ${res.status}`, retryAfterMs(res.headers.get('retry-after')));
   }
-  const text = await res.text();
   if (text.length > MAX_RESPONSE_BYTES) throw new QueryError(`neutron rpc ${method}: response too large`, -1);
   let body: { result?: T; error?: { code: number; message: string; data?: string } };
   try {
