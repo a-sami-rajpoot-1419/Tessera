@@ -21,7 +21,10 @@ const nextConfig: NextConfig = {
     return [
       {
         source: '/_next/static/:path*',
-        headers: [{ key: 'X-Content-Type-Options', value: 'nosniff' }],
+        headers: [
+          { key: 'X-Content-Type-Options', value: 'nosniff' },
+          { key: 'Cross-Origin-Resource-Policy', value: 'same-origin' },
+        ],
       },
     ];
   },

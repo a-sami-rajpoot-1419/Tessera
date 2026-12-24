@@ -16,6 +16,8 @@ type Api = {
       theme: 'dark';
       callback: (token: string) => void;
       'error-callback': () => boolean;
+      'expired-callback': () => void;
+      'timeout-callback': () => void;
     },
   ) => string | undefined;
   remove: (id: string) => void;
@@ -44,11 +46,21 @@ function load(): Promise<Api> {
   return loading;
 }
 
-export function Turnstile({ siteKey, onToken, onError }: { siteKey: string; onToken: (token: string) => void; onError: () => void }) {
+export function Turnstile({
+  siteKey,
+  onToken,
+  onError,
+  onExpire,
+}: {
+  siteKey: string;
+  onToken: (token: string) => void;
+  onError: () => void;
+  onExpire: () => void;
+}) {
   const box = useRef<HTMLDivElement>(null);
-  const handlers = useRef({ onToken, onError });
+  const handlers = useRef({ onToken, onError, onExpire });
   useEffect(() => {
-    handlers.current = { onToken, onError };
+    handlers.current = { onToken, onError, onExpire };
   });
   useEffect(() => {
     let id: string | undefined;
@@ -65,6 +77,9 @@ export function Turnstile({ siteKey, onToken, onError }: { siteKey: string; onTo
             handlers.current.onError();
             return true;
           },
+          // The check was left unanswered. Closing it lets the visitor start again.
+          'expired-callback': () => handlers.current.onExpire(),
+          'timeout-callback': () => handlers.current.onExpire(),
         });
       },
       () => {

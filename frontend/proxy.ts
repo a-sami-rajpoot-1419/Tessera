@@ -59,13 +59,15 @@ function pageCsp(nonce: string, dev: boolean, https: boolean, turnstile: boolean
 
 const API_CSP = `default-src 'none'; frame-ancestors 'none'`;
 
-function securityHeaders(res: NextResponse, csp: string, https: boolean) {
+function securityHeaders(res: NextResponse, csp: string, https: boolean, path: string | null = null) {
   res.headers.set('content-security-policy', csp);
   res.headers.set('x-content-type-options', 'nosniff');
   res.headers.set('x-frame-options', 'DENY'); // nosemgrep: javascript.express.security.x-frame-options-misconfiguration.x-frame-options-misconfiguration -- a constant, not user input
   res.headers.set('referrer-policy', 'strict-origin-when-cross-origin');
   res.headers.set('permissions-policy', 'camera=(), microphone=(), geolocation=(), payment=()');
   res.headers.set('cross-origin-opener-policy', 'same-origin');
+  // Link previews and search results may show the site's own images; nothing else is for others.
+  res.headers.set('cross-origin-resource-policy', path !== null && SITE_FILES.test(path) ? 'cross-origin' : 'same-origin');
   if (https) res.headers.set('strict-transport-security', 'max-age=63072000; includeSubDomains');
 }
 
@@ -120,7 +122,7 @@ export async function proxy(req: NextRequest) {
     res = NextResponse.next({ request: { headers } });
   }
   res.headers.set('x-request-id', ref);
-  securityHeaders(res, csp, https);
+  securityHeaders(res, csp, https, path);
   return res;
 }
 

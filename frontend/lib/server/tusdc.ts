@@ -3,11 +3,12 @@ import { getAddress, isAddress } from 'viem';
 import { BridgeVaultAbi } from '@/lib/abi/BridgeVault';
 import { TUSDCAbi } from '@/lib/abi/TUSDC';
 import { query } from './db';
-import { deployment } from './deployment';
+import { deployment, deploymentStart } from './deployment';
 import { ApiError } from './errors';
 import { neutronBytes } from './manifest';
 import { smartQuery } from './neutron';
 import { chainRead, sepolia } from './sepolia';
+import { INDEX_PAGE } from './network';
 import { resolutionOf, unfinalized, type LiveMessage, type Unfinalized } from './unfinalized';
 
 // The tUSDC app: lock-and-mint backing, limits and transfers.
@@ -41,7 +42,7 @@ export function wrappedDenom(): Promise<string> {
 type Latency = { src_chain: string; n: string; p50: number | null; p90: number | null; max: number | null };
 
 export async function tusdcOverview() {
-  const dep = await deployment();
+  const [dep, start] = await Promise.all([deployment(), deploymentStart()]);
   const c = sepolia(dep);
   const vault = { address: dep.sepolia.contracts.bridge_vault, abi: BridgeVaultAbi } as const;
   const mint = dep.neutron.contracts.bridge_mint;
@@ -67,7 +68,9 @@ export async function tusdcOverview() {
                           max(latency_seconds) as max
                      from (select src_chain, latency_seconds,
                                   row_number() over (partition by src_chain order by executed_block_time desc) as rn
-                             from public.messages where stage = 'executed') m
+                             from public.messages
+                            where stage = 'executed'
+                              and sent_block >= case src_chain when 'sepolia' then ${start.sepolia}::bigint else ${start.neutron}::bigint end) m
                     where rn <= ${LATENCY_SAMPLE}
                     group by src_chain`,
       ),
@@ -343,8 +346,12 @@ export function accountHex(raw: string, prefix: string): string {
 
 export async function transfersOf(account: string, limit: number) {
   const hex = accountHex(account, (await deployment()).neutron.chain.bech32_prefix);
-  const live = await unfinalized();
-  const rows = await query<MessageRow>((db) => db`select * from public.account_transfers(${hex}, ${limit})`);
+  const [live, start] = await Promise.all([unfinalized(), deploymentStart()]);
+  const rows = await query<MessageRow>(
+    (db) => db`select * from public.account_transfers(${hex}, ${INDEX_PAGE})
+                where sent_block >= case src_chain when 'sepolia' then ${start.sepolia}::bigint else ${start.neutron}::bigint end
+                order by sent_block_time desc limit ${limit}`,
+  );
   const known = new Set(rows.map((m) => m.id));
   const sent = [...(live?.sent.values() ?? [])].filter((m) => !known.has(m.id) && (m.sender === hex || m.recipient === hex)).map(liveRow);
   const transfers = [...sent, ...rows.map((m) => withLive(m, live))]

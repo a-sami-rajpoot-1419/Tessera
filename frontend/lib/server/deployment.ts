@@ -17,3 +17,13 @@ export function deployment(): Promise<Deployment> {
   }
   return pending;
 }
+
+/**
+ * Where this deployment starts on each chain. The index keeps every deployment it ever
+ * followed, so lists and totals read only rows from here on; a single transfer or header is
+ * found by its ID whenever it happened.
+ */
+export async function deploymentStart(): Promise<{ sepolia: number; neutron: number }> {
+  const d = await deployment();
+  return { sepolia: d.sepolia.start_block, neutron: d.neutron.start_height };
+}

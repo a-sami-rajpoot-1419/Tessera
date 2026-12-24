@@ -48,7 +48,7 @@ describe('parseRecipient', () => {
     expect(parseRecipient(toBech32('neutron', new Uint8Array(16).fill(1)), 'neutron', chain).ok).toBe(false);
   });
   it('takes a Sepolia address in any case and refuses the zero address', () => {
-    expect(parseRecipient('0xAbCdEf0123456789aBcDeF0123456789AbCdEf01', 'sepolia', chain)).toEqual({
+    expect(parseRecipient('0xABCDEF0123456789ABCDEF0123456789ABCDEF01', 'sepolia', chain)).toEqual({
       ok: true,
       chain: 'sepolia',
       address: '0xabcdef0123456789abcdef0123456789abcdef01',
@@ -56,4 +56,24 @@ describe('parseRecipient', () => {
     expect(parseRecipient(`0x${'0'.repeat(40)}`, 'sepolia', chain).ok).toBe(false);
     expect(parseRecipient('neutron1xyz', 'sepolia', chain).ok).toBe(false);
   });
+
+  it('refuses a mixed-case address whose checksum is wrong', () => {
+    const good = '0x70997970C51812dc3A010C7d01b50e0d17dc79C8';
+    expect(parseRecipient(good, 'sepolia', chain).ok).toBe(true);
+    expect(parseRecipient(good.toLowerCase(), 'sepolia', chain).ok).toBe(true);
+    expect(parseRecipient(good.replace('C8', 'c8'), 'sepolia', chain)).toMatchObject({ ok: false, reason: expect.stringMatching(/typing mistake/) });
+  });
+
+  it('refuses the bridge’s own contracts, however they are written', () => {
+    const tusdc = '0x70997970C51812dc3A010C7d01b50e0d17dc79C8';
+    expect(parseRecipient(tusdc.toLowerCase(), 'sepolia', chain, [tusdc]).ok).toBe(false);
+    const mint = toBech32('neutron', new Uint8Array(32).fill(3));
+    expect(parseRecipient(mint, 'neutron', chain, [mint]).ok).toBe(false);
+    expect(parseRecipient(mint, 'neutron', chain).ok).toBe(true);
+  });
+});
+
+it('refuses an amount no token has', () => {
+  expect(parseAmount('9'.repeat(40), 6)).not.toBeNull();
+  expect(parseAmount('9'.repeat(41), 6)).toBeNull();
 });

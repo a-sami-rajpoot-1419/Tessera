@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/Button';
 import { usePublicConfig } from '@/lib/client/config';
 import { eth } from '@/lib/client/format';
 import { BondManagerAbi } from '@/lib/abi/BondManager';
+import { AMOUNT_MAX_CHARS } from '@/lib/client/tusdc';
 import { useSepoliaWrite } from '@/lib/client/wallet';
 import { parseEthInput } from './amount';
 import { TxStatus } from '@/components/ui/TxStatus';
@@ -98,6 +99,7 @@ export function BondActions({ bond, now, onDone }: { bond: Bond; now: number; on
             <input
               id={inputId}
               inputMode="decimal"
+              maxLength={AMOUNT_MAX_CHARS}
               autoComplete="off"
               value={amount}
               onChange={(e) => setAmount(e.target.value)}

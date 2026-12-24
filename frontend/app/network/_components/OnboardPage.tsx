@@ -1,15 +1,17 @@
 'use client';
 
-import { useId, useState } from 'react';
-import { formatEther, isAddress } from 'viem';
+import { useId, useState, useSyncExternalStore } from 'react';
+import { formatEther } from 'viem';
 import { Button } from '@/components/ui/Button';
 import { LiveError } from '@/components/ui/LiveNote';
 import { Eyebrow } from '@/components/ui/Section';
 import { appHref, usePublicConfig } from '@/lib/client/config';
 import { count, duration, eth, short } from '@/lib/client/format';
 import { REPO_URL } from '@/lib/client/links';
+import { parseEvmAddress } from '@/lib/client/evm-address';
 import { useLive } from '@/lib/client/live';
 import { OPERATOR_NAME, ROLE_INFO, ROLES, relayerEnv, runCommands, type Role } from '@/lib/client/onboard';
+import { ADDRESS_MAX_CHARS, AMOUNT_MAX_CHARS } from '@/lib/client/tusdc';
 import type { NetworkOverview, RelayerDetail } from '@/lib/client/types';
 import { useSepoliaWrite, useWallet } from '@/lib/client/wallet';
 import { BondManagerAbi } from '@/lib/abi/BondManager';
@@ -89,12 +91,17 @@ function CheckRow({ c }: { c: Check }) {
   );
 }
 
+const never = () => () => {};
+/** This site's address: empty in the server's HTML, which the browser then fills in. */
+const useOrigin = () => useSyncExternalStore(never, () => window.location.origin, () => '');
+
 export function OnboardPage() {
   const cfg = usePublicConfig();
   const wallet = useWallet();
   const tx = useSepoliaWrite();
   const ids = { name: useId(), amount: useId(), addr: useId() };
   const [roles, setRoles] = useState<Role[]>(['watcher', 'executor']);
+  const [chosen, setChosen] = useState(false);
   const [operator, setOperator] = useState('');
   const [amount, setAmount] = useState('');
   const [amountError, setAmountError] = useState<string | null>(null);
@@ -102,8 +109,9 @@ export function OnboardPage() {
 
   const ov = useLive<NetworkOverview>('/api/v1/network/overview', 30_000);
   const minBond = ov.data ? BigInt(ov.data.params.bonds.minBondWei) : null;
-  const address = typedAddress.trim() || wallet.account || '';
-  const validAddress = isAddress(address, { strict: false });
+  const parsedAddress = parseEvmAddress(typedAddress.trim() || wallet.account || '');
+  const address = 'address' in parsedAddress ? parsedAddress.address : '';
+  const validAddress = address !== '';
   const me = useLive<RelayerDetail>(validAddress ? `/api/v1/network/relayers/${address}?limit=20` : null, 5_000);
   const balance = useWalletBalance(tx.state.step);
 
@@ -111,11 +119,12 @@ export function OnboardPage() {
   const report = me.data?.report ?? null;
   const acted = me.data?.activity.items.some((a) => !a.kind.startsWith('bond_')) ?? false;
   const nameOk = OPERATOR_NAME.test(operator);
-  const reportUrl = typeof window === 'undefined' ? '' : window.location.origin;
+  const reportUrl = useOrigin();
   const envText = relayerEnv({ roles, operator: nameOk ? operator : 'your-name', env: cfg.env, network: cfg.network, reportUrl });
 
   const done = {
-    roles: roles.length > 0,
+    // The suggested roles count once the visitor changed them or went on to the next step.
+    roles: roles.length > 0 && (chosen || nameOk),
     bond: bonded !== null && minBond !== null && bonded >= minBond,
     config: nameOk,
     run: report !== null,
@@ -233,7 +242,10 @@ export function OnboardPage() {
                         type="checkbox"
                         className="mt-1 h-4 w-4 accent-orange-500"
                         checked={on}
-                        onChange={() => setRoles(on ? roles.filter((x) => x !== r) : ROLES.filter((x) => x === r || roles.includes(x)))}
+                        onChange={() => {
+                          setChosen(true);
+                          setRoles(on ? roles.filter((x) => x !== r) : ROLES.filter((x) => x === r || roles.includes(x)));
+                        }}
                       />
                       <span>
                         <span className="font-mono text-stone-100">{r}</span>
@@ -314,6 +326,7 @@ export function OnboardPage() {
                   <input
                     id={ids.amount}
                     inputMode="decimal"
+                    maxLength={AMOUNT_MAX_CHARS}
                     autoComplete="off"
                     placeholder={minBond !== null ? formatEther(minBond) : ''}
                     value={amount}
@@ -354,6 +367,7 @@ export function OnboardPage() {
               id={ids.name}
               value={operator}
               onChange={(e) => setOperator(e.target.value.toLowerCase())}
+              maxLength={63}
               placeholder="your-name"
               autoComplete="off"
               aria-invalid={operator !== '' && !nameOk ? true : undefined}
@@ -403,12 +417,13 @@ export function OnboardPage() {
               onChange={(e) => setTypedAddress(e.target.value)}
               placeholder={wallet.account ?? '0x…'}
               autoComplete="off"
+              maxLength={ADDRESS_MAX_CHARS}
               spellCheck={false}
               className="mt-2 min-h-11 w-full max-w-xl rounded-lg border border-stone-700 bg-stone-950 px-3.5 font-mono text-stone-100"
             />
-            {address !== '' && !validAddress && (
+            {typedAddress.trim() !== '' && 'error' in parsedAddress && (
               <p role="alert" className="mt-1.5 text-sm text-red-400">
-                That is not a 0x address.
+                {parsedAddress.error}
               </p>
             )}
             <div className="mt-4">

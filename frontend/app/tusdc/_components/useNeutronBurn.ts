@@ -3,8 +3,8 @@
 import { useCallback, useRef, useState } from 'react';
 import { ApiClientError, apiGet, apiPost } from '@/lib/client/api';
 import { usePublicConfig } from '@/lib/client/config';
-import { useNeutronWallet } from '@/lib/client/keplr';
-import { authInfo, burnBody, SIMULATION_GAS, txBase64, type BurnParams } from '@/lib/client/neutron-burn';
+import { isKeplrRejection, useNeutronWallet } from '@/lib/client/keplr';
+import { authInfo, burnBody, settleBurn, SIMULATION_GAS, txBase64, txHash, type BurnParams } from '@/lib/client/neutron-burn';
 import type { BurnSimulation, BurnStatus, NeutronAccount } from '@/lib/client/types';
 
 // A BridgeMint burn from Keplr: read the account, simulate through the server (which
@@ -19,21 +19,20 @@ export type BurnState =
   | { step: 'committed'; hash: string; messageId: string }
   | { step: 'failed'; title: string; detail: string; hash?: string };
 
-/** How long to wait for the burn's block before handing over to the explorer. */
-export const BURN_TIMEOUT_MS = 90_000;
-const POLL_MS = 1_500;
+const DO_NOT_RESEND = 'It may still go through. Check the transaction before trying again, so you do not burn twice.';
+
+const withRef = (err: ApiClientError) => `${err.message}${err.ref ? ` (ref ${err.ref.slice(0, 8)})` : ''}`;
 
 function failure(err: unknown, title: string): Extract<BurnState, { step: 'failed' }> {
   if (err instanceof ApiClientError) {
     return {
       step: 'failed',
       title: err.code === 'TX_REJECTED' ? 'Checked before signing: this burn would fail' : title,
-      detail: `${err.message}${err.ref ? ` (ref ${err.ref.slice(0, 8)})` : ''}`,
+      detail: withRef(err),
     };
   }
-  const m = err instanceof Error ? err.message : String(err);
-  if (/reject|denied|cancel/i.test(m)) return { step: 'failed', title: 'You cancelled in Keplr', detail: 'Nothing was sent.' };
-  return { step: 'failed', title, detail: m };
+  if (isKeplrRejection(err)) return { step: 'failed', title: 'You cancelled in Keplr', detail: 'Nothing was sent.' };
+  return { step: 'failed', title, detail: err instanceof Error ? err.message : String(err) };
 }
 
 export function useNeutronBurn() {
@@ -73,39 +72,32 @@ export function useNeutronBurn() {
           authInfoBytes: authInfo(w.pubKey, sequence, { gasLimit: BigInt(sim.gasLimit), amount: sim.fee }),
           accountNumber: BigInt(acct.account.number),
         });
-        const sent = await apiPost<{ hash: string }>('/api/v1/tusdc/neutron/broadcast', {
-          tx: txBase64(signed.bodyBytes, signed.authInfoBytes, signed.signature),
+        const tx = txBase64(signed.bodyBytes, signed.authInfoBytes, signed.signature);
+        const sent = txHash(tx);
+        hash = sent;
+        setState({ step: 'pending', hash: sent });
+        const end = await settleBurn({
+          broadcast: () => apiPost('/api/v1/tusdc/neutron/broadcast', { tx }),
+          status: () => apiGet<BurnStatus>(`/api/v1/tusdc/neutron/txs/${sent}`),
         });
-        hash = sent.hash;
-        setState({ step: 'pending', hash });
-        const deadline = Date.now() + BURN_TIMEOUT_MS;
-        while (Date.now() < deadline) {
-          await new Promise((r) => setTimeout(r, POLL_MS));
-          const s = await apiGet<BurnStatus>(`/api/v1/tusdc/neutron/txs/${hash}`).catch((err: unknown) => {
-            // A failed status read is not a failed burn: keep waiting until the deadline.
-            if (err instanceof ApiClientError && err.retryable) return null;
-            throw err;
-          });
-          if (s?.status === 'committed') {
-            setState({ step: 'committed', hash, messageId: s.messageId });
-            return s.messageId;
-          }
-          if (s?.status === 'failed') {
-            setState({ step: 'failed', title: 'The burn failed on-chain', detail: s.log, hash });
+        switch (end.result) {
+          case 'committed':
+            setState({ step: 'committed', hash: sent, messageId: end.messageId });
+            return end.messageId;
+          case 'failed':
+            setState({ step: 'failed', title: 'The burn failed on-chain', detail: end.log, hash: sent });
             return null;
-          }
+          case 'refused':
+            setState({ step: 'failed', title: 'The burn was refused', detail: `Nothing was burned. ${withRef(end.error)}` });
+            return null;
+          case 'unknown':
+            setState({ step: 'failed', title: 'Not confirmed yet', detail: DO_NOT_RESEND, hash: sent });
+            return null;
         }
-        setState({
-          step: 'failed',
-          title: 'Sent, but not in a block yet',
-          detail: 'Check the transaction before trying again, so it is not sent twice.',
-          hash,
-        });
-        return null;
       } catch (err) {
         setState(
           hash
-            ? { step: 'failed', title: 'Sent, but not confirmed yet', detail: 'Check the transaction before trying again, so it is not sent twice.', hash }
+            ? { step: 'failed', title: 'Not confirmed yet', detail: DO_NOT_RESEND, hash }
             : failure(err, 'The burn could not be sent'),
         );
         return null;

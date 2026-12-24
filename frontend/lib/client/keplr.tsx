@@ -75,9 +75,21 @@ const Ctx = createContext<NeutronWallet | null>(null);
 
 const keplr = (): KeplrApi | undefined => (window as { keplr?: KeplrApi }).keplr;
 
+/** The visitor said no in Keplr. Other failures can contain "rejected" too, such as a node's. */
+export function isKeplrRejection(err: unknown): boolean {
+  const m = err instanceof Error ? err.message : String(err);
+  return /^(request rejected|user (rejected|denied|cancell?ed)\b.*|(request|signature) (denied|cancell?ed)( by (the )?user)?)\.?$/i.test(m.trim());
+}
+
+/** The account's key, or an error the visitor can act on when a burn could not use it. */
+async function readKey(k: KeplrApi, chainId: string): Promise<{ key: KeplrKey } | { error: string }> {
+  const key = await k.getKey(chainId);
+  return key.algo === 'secp256k1' ? { key } : { error: `This Keplr account uses ${key.algo} keys; a burn needs a secp256k1 account.` };
+}
+
 function keplrMessage(err: unknown, chainId: string): string {
   const m = err instanceof Error ? err.message : String(err);
-  if (/reject|denied|cancel/i.test(m)) return 'You declined in Keplr. Nothing was signed.';
+  if (isKeplrRejection(err)) return 'You declined in Keplr. Nothing was signed.';
   if (/no (modular )?chain info|not supported|unknown chain/i.test(m)) {
     return `Keplr does not know the chain ${chainId}. Add it to Keplr, then connect again.`;
   }
@@ -109,7 +121,17 @@ export function NeutronWalletProvider({ children }: { children: React.ReactNode 
     // Keplr announces an account switch; read the key again for the new account.
     const onChange = () => {
       const k = keplr();
-      if (k) k.getKey(chainId).then(setKey, () => setKey(null));
+      if (!k) return;
+      readKey(k, chainId).then(
+        (r) => {
+          setKey('key' in r ? r.key : null);
+          setError('key' in r ? null : r.error);
+        },
+        (err: unknown) => {
+          setKey(null);
+          setError(keplrMessage(err, chainId));
+        },
+      );
     };
     window.addEventListener('keplr_keystorechange', onChange);
     return () => window.removeEventListener('keplr_keystorechange', onChange);
@@ -127,12 +149,9 @@ export function NeutronWalletProvider({ children }: { children: React.ReactNode 
       const info = keplrChainInfo(chain);
       if (info && k.experimentalSuggestChain) await k.experimentalSuggestChain(info);
       await k.enable(chainId);
-      const got = await k.getKey(chainId);
-      if (got.algo !== 'secp256k1') {
-        setError(`This Keplr account uses ${got.algo} keys; a burn needs a secp256k1 account.`);
-        return;
-      }
-      setKey(got);
+      const r = await readKey(k, chainId);
+      if ('key' in r) setKey(r.key);
+      else setError(r.error);
     } catch (err) {
       setError(keplrMessage(err, chainId));
     } finally {

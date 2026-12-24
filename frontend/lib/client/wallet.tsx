@@ -17,6 +17,8 @@ import {
   type ContractFunctionName,
   type EIP1193Provider,
   type Hash,
+  type PublicClient,
+  type ReplacementReason,
   type TransactionReceipt,
 } from 'viem';
 import { revertMessage } from '@/lib/server/errors';
@@ -35,7 +37,11 @@ export type WalletState = {
   chainId: number | null;
   connecting: boolean;
   error: string | null;
+  /** Connects `w`, or the only wallet there is. With several, it opens the choice instead. */
   connect: (w?: Announced) => Promise<void>;
+  /** The visitor is being asked which of several wallets to use. */
+  choosing: boolean;
+  setChoosing: (open: boolean) => void;
   disconnect: () => void;
   provider: EIP1193Provider | null;
 };
@@ -47,6 +53,37 @@ function providerCode(err: unknown): number | undefined {
   return typeof c === 'number' ? c : undefined;
 }
 
+/** What to tell a visitor whose wallet did not connect. */
+export function describeConnectError(err: unknown): string {
+  switch (providerCode(err)) {
+    case 4001:
+      return 'You declined the connection in your wallet.';
+    case -32002:
+      return 'Your wallet already has a request waiting. Open it and answer that one.';
+    default:
+      return 'The wallet did not connect. Unlock it and try again.';
+  }
+}
+
+// The wallet to reconnect after a reload, by its EIP-6963 name. The wallet still decides:
+// it is asked for accounts it already shares, which opens no prompt.
+const LAST_WALLET = 'tessera.wallet';
+const remember = (rdns: string | null) => {
+  try {
+    if (rdns === null) localStorage.removeItem(LAST_WALLET);
+    else localStorage.setItem(LAST_WALLET, rdns);
+  } catch {
+    // Storage is blocked: the visitor connects by hand after each reload.
+  }
+};
+const remembered = () => {
+  try {
+    return localStorage.getItem(LAST_WALLET);
+  } catch {
+    return null;
+  }
+};
+
 export function WalletProvider({ children }: { children: React.ReactNode }) {
   const [wallets, setWallets] = useState<Announced[]>([]);
   const [active, setActive] = useState<Announced | null>(null);
@@ -54,6 +91,8 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
   const [chainId, setChainId] = useState<number | null>(null);
   const [connecting, setConnecting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [choosing, setChoosing] = useState(false);
+  const restored = useRef(false);
 
   useEffect(() => {
     const seen = new Map<string, Announced>();
@@ -83,18 +122,45 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
     const p = active.provider;
     const onAccounts = (a: string[]) => setAccount(a[0] ? getAddress(a[0]) : null);
     const onChain = (c: string) => setChainId(Number(c));
-    p.on('accountsChanged', onAccounts);
-    p.on('chainChanged', onChain);
+    // Some injected providers have no events. The page then keeps what it read at connection.
+    p.on?.('accountsChanged', onAccounts);
+    p.on?.('chainChanged', onChain);
     return () => {
-      p.removeListener('accountsChanged', onAccounts);
-      p.removeListener('chainChanged', onChain);
+      p.removeListener?.('accountsChanged', onAccounts);
+      p.removeListener?.('chainChanged', onChain);
     };
   }, [active]);
+
+  const adopt = useCallback(async (w: Announced, accounts: readonly string[]) => {
+    const chain = await w.provider.request({ method: 'eth_chainId' });
+    setActive(w);
+    setAccount(getAddress(accounts[0]));
+    setChainId(Number(chain));
+  }, []);
+
+  useEffect(() => {
+    if (active || restored.current) return;
+    const last = remembered();
+    const w = last === null ? undefined : wallets.find((x) => x.info.rdns === last);
+    if (!w) return;
+    restored.current = true;
+    w.provider.request({ method: 'eth_accounts' }).then(
+      (accounts) => (accounts.length > 0 ? adopt(w, accounts) : undefined),
+    ).catch(() => {
+      // Nothing was asked of the visitor, so there is nothing to report: they can connect by hand.
+    });
+  }, [wallets, active, adopt]);
 
   const connect = useCallback(
     async (w?: Announced) => {
       const target = w ?? wallets[0];
       setError(null);
+      restored.current = true;
+      if (!w && wallets.length > 1) {
+        setChoosing(true);
+        return;
+      }
+      setChoosing(false);
       if (!target) {
         setError('No browser wallet found. Install one, such as MetaMask or Rabby, and reload.');
         return;
@@ -102,32 +168,31 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
       setConnecting(true);
       try {
         const accounts = await target.provider.request({ method: 'eth_requestAccounts' });
-        const chain = await target.provider.request({ method: 'eth_chainId' });
-        setActive(target);
-        setAccount(accounts[0] ? getAddress(accounts[0]) : null);
-        setChainId(Number(chain));
+        if (accounts.length === 0) {
+          setError('Your wallet shared no account. Allow one for this site and try again.');
+          return;
+        }
+        await adopt(target, accounts);
+        remember(target.info.rdns);
       } catch (err) {
-        setError(
-          providerCode(err) === 4001
-            ? 'You declined the connection in your wallet.'
-            : 'The wallet did not connect. Unlock it and try again.',
-        );
+        setError(describeConnectError(err));
       } finally {
         setConnecting(false);
       }
     },
-    [wallets],
+    [wallets, adopt],
   );
 
   const disconnect = useCallback(() => {
     setActive(null);
     setAccount(null);
     setChainId(null);
+    remember(null);
   }, []);
 
   const value = useMemo<WalletState>(
-    () => ({ wallets, account, chainId, connecting, error, connect, disconnect, provider: active?.provider ?? null }),
-    [wallets, account, chainId, connecting, error, connect, disconnect, active],
+    () => ({ wallets, account, chainId, connecting, error, connect, choosing, setChoosing, disconnect, provider: active?.provider ?? null }),
+    [wallets, account, chainId, connecting, error, connect, choosing, disconnect, active],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
@@ -167,6 +232,35 @@ export function describeTxError(err: unknown): Extract<TxState, { step: 'failed'
     title: 'The wallet could not send the transaction',
     detail: err instanceof Error ? err.message : 'Unknown error.',
   };
+}
+
+/**
+ * Waits for a sent transaction. A wallet can replace it from its own window: with a higher fee,
+ * which is the same call under a new hash, or with something else, which includes cancelling.
+ */
+export async function awaitTransaction(
+  pub: Pick<PublicClient, 'waitForTransactionReceipt'>,
+  hash: Hash,
+  timeout = RECEIPT_TIMEOUT_MS,
+): Promise<{ receipt: TransactionReceipt; replaced: ReplacementReason | null }> {
+  let replaced: ReplacementReason | null = null;
+  const receipt = await pub.waitForTransactionReceipt({ hash, timeout, onReplaced: (r) => (replaced = r.reason) });
+  return { receipt, replaced };
+}
+
+/** What a mined transaction means for the call the visitor signed. */
+export function outcomeOf(receipt: Pick<TransactionReceipt, 'status' | 'transactionHash'>, replaced: ReplacementReason | null): TxState {
+  const hash = receipt.transactionHash;
+  if (replaced === 'cancelled') {
+    return { step: 'failed', title: 'You cancelled the transaction', detail: 'Only the cancellation reached the chain.', hash };
+  }
+  if (replaced === 'replaced') {
+    return { step: 'failed', title: 'Your wallet sent another transaction instead', detail: 'This one did not run.', hash };
+  }
+  if (receipt.status !== 'success') {
+    return { step: 'failed', title: 'The transaction reverted on-chain', detail: 'Its gas was spent; the state did not change.', hash };
+  }
+  return { step: 'confirmed', hash };
 }
 
 function sepoliaChain(id: number): Chain {
@@ -249,13 +343,10 @@ export function useSepoliaWrite() {
         const hash = await wallet.writeContract(request);
         sent = hash;
         setState({ step: 'pending', hash });
-        const receipt = await pub.waitForTransactionReceipt({ hash, timeout: RECEIPT_TIMEOUT_MS });
-        if (receipt.status !== 'success') {
-          setState({ step: 'failed', title: 'The transaction reverted on-chain', detail: 'Its gas was spent; the state did not change.', hash });
-          return null;
-        }
-        setState({ step: 'confirmed', hash });
-        return receipt;
+        const { receipt, replaced } = await awaitTransaction(pub, hash);
+        const outcome = outcomeOf(receipt, replaced);
+        setState(outcome);
+        return outcome.step === 'confirmed' ? receipt : null;
       } catch (err) {
         setState(
           sent
