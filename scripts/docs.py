@@ -178,6 +178,7 @@ def values() -> dict[str, str]:
         "neutron_update_rotate": num(neutron_gas["update_rotates_committee"]),
         "ed25519_cases": num(len(cases)),
         "ed25519_zip215_only": num(sum(1 for c in cases if c["valid"] and not c["rfc8032_cofactorless"])),
+        "max_submission": num(int(find("contracts-evm/src/TendermintLightClient.sol", r"MAX_SUBMISSION_SIZE = ([\d_]+);").replace("_", ""))),
         "min_participants": find("contracts-cosmwasm/contracts/eth-light-client/src/contract.rs", r"MIN_PARTICIPANTS: u32 = (\d+);"),
         "claim_amount": num(int(find("contracts-evm/src/TUSDC.sol", r"CLAIM_AMOUNT = (\d+) \* 1e18;"))),
         "claim_cooldown_h": find("contracts-evm/src/TUSDC.sol", r"CLAIM_COOLDOWN = (\d+) hours;"),

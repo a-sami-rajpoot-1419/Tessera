@@ -254,6 +254,17 @@ export const TendermintLightClientAbi = [
     "type": "error"
   },
   {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "size",
+        "type": "uint256"
+      }
+    ],
+    "name": "SubmissionTooLarge",
+    "type": "error"
+  },
+  {
     "inputs": [],
     "name": "TimeNotIncreasing",
     "type": "error"
@@ -533,6 +544,19 @@ export const TendermintLightClientAbi = [
     ],
     "name": "SubmissionPublished",
     "type": "event"
+  },
+  {
+    "inputs": [],
+    "name": "MAX_SUBMISSION_SIZE",
+    "outputs": [
+      {
+        "internalType": "uint256",
+        "name": "",
+        "type": "uint256"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
   },
   {
     "inputs": [],
