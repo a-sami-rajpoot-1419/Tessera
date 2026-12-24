@@ -1,0 +1,63 @@
+{
+  "description": "CanonicalVote sign-bytes of one vote of a contract fixture with other values, most of which CometBFT refuses to encode. Checked by the contract (contracts-evm/test/unit/Vectors.t.sol) and the relayer (relayer/internal/tendermint).",
+  "fixture": "synthetic-forged-signature",
+  "index": 2,
+  "votes": [
+    {
+      "name": "the fixture's own values",
+      "height": "101",
+      "round": "0",
+      "time_seconds": "1767225605",
+      "time_nanos": "126456789",
+      "sign_bytes": "0x77080211650000000000000022480a206c78db4ca48684ddddfc7e9d227344f907946f7dd77dcd010e4238f9849421d31224080312202d0e006b71bc985089c05137cfdfdf4ff12ffbdde9c617fa04101576160e2ee62a0b0885f2d6ca0610d5a7a63c3213746573736572612d73796e7468657469632d31"
+    },
+    {
+      "name": "vote time 2^64-1",
+      "height": "101",
+      "round": "0",
+      "time_seconds": "18446744073709551615",
+      "time_nanos": "126456789",
+      "sign_bytes": "0x7c080211650000000000000022480a206c78db4ca48684ddddfc7e9d227344f907946f7dd77dcd010e4238f9849421d31224080312202d0e006b71bc985089c05137cfdfdf4ff12ffbdde9c617fa04101576160e2ee62a1008ffffffffffffffffff0110d5a7a63c3213746573736572612d73796e7468657469632d31"
+    },
+    {
+      "name": "vote time in year 10000",
+      "height": "101",
+      "round": "0",
+      "time_seconds": "253402300800",
+      "time_nanos": "0",
+      "sign_bytes": "0x73080211650000000000000022480a206c78db4ca48684ddddfc7e9d227344f907946f7dd77dcd010e4238f9849421d31224080312202d0e006b71bc985089c05137cfdfdf4ff12ffbdde9c617fa04101576160e2ee62a07088083d1ffaf073213746573736572612d73796e7468657469632d31"
+    },
+    {
+      "name": "vote nanoseconds 2^32-1",
+      "height": "101",
+      "round": "0",
+      "time_seconds": "1767225605",
+      "time_nanos": "4294967295",
+      "sign_bytes": "0x78080211650000000000000022480a206c78db4ca48684ddddfc7e9d227344f907946f7dd77dcd010e4238f9849421d31224080312202d0e006b71bc985089c05137cfdfdf4ff12ffbdde9c617fa04101576160e2ee62a0c0885f2d6ca0610ffffffff0f3213746573736572612d73796e7468657469632d31"
+    },
+    {
+      "name": "round 2^32-1",
+      "height": "101",
+      "round": "4294967295",
+      "time_seconds": "1767225605",
+      "time_nanos": "126456789",
+      "sign_bytes": "0x8001080211650000000000000019ffffffff0000000022480a206c78db4ca48684ddddfc7e9d227344f907946f7dd77dcd010e4238f9849421d31224080312202d0e006b71bc985089c05137cfdfdf4ff12ffbdde9c617fa04101576160e2ee62a0b0885f2d6ca0610d5a7a63c3213746573736572612d73796e7468657469632d31"
+    },
+    {
+      "name": "height 2^64-1",
+      "height": "18446744073709551615",
+      "round": "0",
+      "time_seconds": "1767225605",
+      "time_nanos": "126456789",
+      "sign_bytes": "0x77080211ffffffffffffffff22480a206c78db4ca48684ddddfc7e9d227344f907946f7dd77dcd010e4238f9849421d31224080312202d0e006b71bc985089c05137cfdfdf4ff12ffbdde9c617fa04101576160e2ee62a0b0885f2d6ca0610d5a7a63c3213746573736572612d73796e7468657469632d31"
+    },
+    {
+      "name": "every value at its maximum",
+      "height": "18446744073709551615",
+      "round": "4294967295",
+      "time_seconds": "18446744073709551615",
+      "time_nanos": "4294967295",
+      "sign_bytes": "0x8601080211ffffffffffffffff19ffffffff0000000022480a206c78db4ca48684ddddfc7e9d227344f907946f7dd77dcd010e4238f9849421d31224080312202d0e006b71bc985089c05137cfdfdf4ff12ffbdde9c617fa04101576160e2ee62a1108ffffffffffffffffff0110ffffffff0f3213746573736572612d73796e7468657469632d31"
+    }
+  ]
+}

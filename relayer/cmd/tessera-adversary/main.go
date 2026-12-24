@@ -2,8 +2,9 @@
 // client invites: it submits a real Neutron header with one corrupted validator signature,
 // bonded with its own key, so the deployment's watchers can be seen catching it (SPEC §6.4,
 // E3). With -app-hash the header also claims that state root, which is what a watcher
-// compares once such a header is finalized (E12). It is a separate binary so the relayer
-// never carries attack code.
+// compares once such a header is finalized (E12). With -vote-time and -vote-round the forged
+// vote also carries values no validator can sign, which the contract accepts. It is a separate
+// binary so the relayer never carries attack code.
 //
 // With -serve it keeps running and forges a header each time a visitor of the website asks
 // for one, within the limits the database sets (serve.go).
@@ -19,6 +20,7 @@ import (
 	"flag"
 	"fmt"
 	"log/slog"
+	"math"
 	"os"
 	"os/signal"
 	"syscall"
@@ -39,11 +41,13 @@ func main() {
 	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stderr, nil)))
 	wait := flag.Duration("wait", 0, "after submitting, wait up to this long for the header to be resolved and report how")
 	appHash := flag.String("app-hash", "", "claim this app hash (32 bytes of hex) instead of the block's own")
+	voteTime := flag.Uint64("vote-time", 0, "give the forged vote this time, in seconds since 1970, instead of its own")
+	voteRound := flag.Uint("vote-round", 0, "give the commit this round instead of its own (below 2^32)")
 	serve := flag.Bool("serve", false, "keep running and forge a header for each request the website queues")
 	flag.Parse()
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
-	if err := run(ctx, *serve, *wait, *appHash); err != nil {
+	if err := run(ctx, *serve, *wait, forgery{appHash: *appHash, voteTime: *voteTime, voteRound: *voteRound}); err != nil {
 		slog.Error("adversary failed", "err", err)
 		os.Exit(1)
 	}
@@ -57,9 +61,17 @@ func env(key string) (string, error) {
 	return v, nil
 }
 
-func run(ctx context.Context, serve bool, wait time.Duration, appHash string) error {
-	if serve && (wait != 0 || appHash != "") {
-		return errors.New("-serve takes neither -wait nor -app-hash")
+// forgery is what the forged header claims besides its broken signature. Zero values keep the
+// block's own.
+type forgery struct {
+	appHash   string
+	voteTime  uint64
+	voteRound uint
+}
+
+func run(ctx context.Context, serve bool, wait time.Duration, f forgery) error {
+	if serve && (wait != 0 || f != forgery{}) {
+		return errors.New("-serve takes no other flag")
 	}
 	a, err := dial(ctx)
 	if err != nil {
@@ -69,7 +81,7 @@ func run(ctx context.Context, serve bool, wait time.Duration, appHash string) er
 	if serve {
 		return a.serveRequests(ctx)
 	}
-	h, err := a.forge(ctx, appHash)
+	h, err := a.forge(ctx, f)
 	if err != nil || wait == 0 {
 		return err
 	}
@@ -115,9 +127,12 @@ func dial(ctx context.Context) (*attacker, error) {
 		lc: dep.Sepolia.Contracts.TendermintLightClient, bonds: dep.Sepolia.Contracts.BondManager}, nil
 }
 
-// forge submits the newest Neutron header with one validator signature corrupted. An empty
-// appHash keeps the block's own state root.
-func (a *attacker) forge(ctx context.Context, appHash string) (*store.ForgedHeader, error) {
+// forge submits the newest Neutron header with one validator signature corrupted and
+// the claims of f.
+func (a *attacker) forge(ctx context.Context, f forgery) (*store.ForgedHeader, error) {
+	if f.voteRound > math.MaxUint32 {
+		return nil, errors.New("-vote-round must be below 2^32")
+	}
 	lcABI := contracts.MustABI(contracts.TendermintLightClient)
 	out, err := a.sep.Call(ctx, a.lc, lcABI, "latestHeight")
 	if err != nil {
@@ -132,8 +147,8 @@ func (a *attacker) forge(ctx context.Context, appHash string) (*store.ForgedHead
 	if err != nil {
 		return nil, err
 	}
-	if appHash != "" {
-		b, err := hexutil.Decode(appHash)
+	if f.appHash != "" {
+		b, err := hexutil.Decode(f.appHash)
 		if err != nil || len(b) != common.HashLength {
 			return nil, errors.New("-app-hash must be 0x and 32 bytes of hex")
 		}
@@ -153,9 +168,15 @@ func (a *attacker) forge(ctx context.Context, appHash string) (*store.ForgedHead
 		return nil, err
 	}
 	forged := -1
-	for i, cs := range sub.Commit.Signatures {
-		if cs.Flag == uint8(types.BlockIDFlagCommit) {
+	if f.voteRound != 0 {
+		sub.Commit.Round = uint32(f.voteRound) // #nosec G115 -- checked above
+	}
+	for i := range sub.Commit.Signatures {
+		if cs := &sub.Commit.Signatures[i]; cs.Flag == uint8(types.BlockIDFlagCommit) {
 			cs.Signature[10] ^= 0xff // still 64 bytes; no longer the validator's signature
+			if f.voteTime != 0 {
+				cs.TimeSeconds = f.voteTime
+			}
 			forged = i
 			break
 		}

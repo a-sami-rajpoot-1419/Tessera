@@ -228,6 +228,7 @@ The caller MUST have at least `minBond` unlocked in `BondManager`. That amount i
 7. **Non-adjacent header:** `merkleRoot(trustedValidators) == trusted.nextValidatorsHash`. Then sum the power of trusted validators whose public key equals the public key of a commit signature with flag `Commit`, located through `trustedIndex`. Each trusted index is counted at most once (bitmap). The sum must satisfy `3 × sum > total(trustedValidators)` (trust level 1/3).
 8. **Quorum.** The power of validators whose signature has flag `Commit` must satisfy `3 × sum > 2 × total(validators)`.
 9. Every flag is `Absent` (1), `Commit` (2) or `Nil` (3). Signatures with flag `Absent` are empty.
+10. **Size.** `abi.encode(trustedHeight, sub)` is at most <!-- v:max_submission -->120,000<!-- /v --> bytes (`MAX_SUBMISSION_SIZE`). A challenge carries the whole submission, and nodes refuse a transaction above 128 KiB, so a larger header could never be challenged. This also bounds `trustedValidators` and `trustedIndex` of an adjacent header, which no other check reads.
 
 The client stores `pending[id] = {submissionHash = keccak256(abi.encode(trustedHeight, sub)), submitter, height, deadline = block.timestamp + W, consensusState}`, where `id = keccak256(abi.encode(height, header hash, submitter, block.number))`.
 
@@ -288,6 +289,8 @@ Zero-valued scalar fields (`round` 0) are omitted, as in protobuf (S3). `timesta
 3. Verify the Ed25519 signature of `validators[index].pubKey` over the vote sign-bytes for `index`, using ZIP-215 rules ([§6.5](#65-ed25519-verification-rule)).
    - **Invalid:** the pending header is deleted. The submitter's locked `minBond` is slashed: `minBond / 2` to `msg.sender`, the rest to the burn address `0x000000000000000000000000000000000000dEaD`. Emits `HeaderRejected(pendingId, index, challenger)`.
    - **Valid:** revert with `SignatureValid(index)`. The challenger loses only gas.
+
+The submission checks do not bound `round` or a vote's `timeSeconds` and `timeNanos`, and step 3 encodes any value of their types. A watcher MUST encode them the same way, including values CometBFT itself refuses, and MUST NOT treat a header it could not check as valid.
 
 ### 6.5 Ed25519 verification rule
 

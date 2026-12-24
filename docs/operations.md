@@ -109,13 +109,15 @@ Each alert is a label on `tessera_role_alerts_total`.
 | Alert | Role | Meaning | What to do |
 |---|---|---|---|
 | `challenge_missed` | watcher | A forged header outlived its window | **Freeze the light client and pause both applications now.** Then recover the client. |
+| `challenge_failed` | watcher | A forged header was found, but the challenge did not go through. The watcher keeps trying until the window closes. | Check the watcher's test ETH and its RPC provider at once. If another watcher has not rejected the header, **freeze the light client before the window closes**: a frozen client discards it. |
+| `check_failed` | watcher | A submitted header could not be checked. The watcher keeps trying and never treats it as good. | Treat the header as forged until you know why: read the error in the log, and freeze the light client if its window is about to close |
 | `state_mismatch` | watcher | The light client finalized a state that is not Neutron's | **Freeze the light client and pause both applications now.** Then recover the client. |
 | `equivocation` | watcher | A header is validly signed but is not the block Neutron committed | Pause both applications. Find out which chain is right before resuming. |
 | `verifier_disagreement` | watcher | The contract accepts a signature that CometBFT rejects | Pause both applications. This is a bug in the verifier. |
 | `client_frozen` | header-relay, executor | Two conflicting headers became final, or the guardian or owner froze the client | Recover the light client |
 | `trust_expired` | header-relay | No header was finalized within the trusting period | Recover the light client |
 | `bond_insufficient` | header-relay | Not enough unlocked bond to submit | Deposit more |
-| `submission_mismatch` | watcher | The RPC returned a log that does not match the chain | Switch RPC provider |
+| `submission_mismatch` | watcher | The RPC returned a log that does not match the chain, or the chain reorganized | Switch RPC provider |
 | `undecodable_log` | watcher | A submission could not be decoded | Check that the relayer's version matches the contracts |
 
 ## Pause and resume

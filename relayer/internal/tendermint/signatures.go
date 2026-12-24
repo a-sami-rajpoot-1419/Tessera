@@ -3,16 +3,19 @@ package tendermint
 import (
 	"errors"
 	"fmt"
-	"math"
-	"time"
 
 	"github.com/cometbft/cometbft/crypto/ed25519"
+	cmtproto "github.com/cometbft/cometbft/proto/tendermint/types"
 	"github.com/cometbft/cometbft/types"
 	"github.com/tessera-bridge/tessera/internal/contracts"
+	"google.golang.org/protobuf/encoding/protowire"
 )
 
-// SignBytes rebuilds the CanonicalVote sign-bytes of signature index of a submission, as
-// TendermintLightClient.challengeSignature does (SPEC §6.4), using CometBFT's own encoder.
+// SignBytes rebuilds the CanonicalVote sign-bytes of signature index of a submission exactly
+// as TendermintLightClient.challengeSignature does (SPEC §6.4). The submitter chooses the
+// values, and the contract encodes any of them, so this must too: CometBFT's own encoder
+// refuses heights, rounds and times no validator can sign, and a forged header using one would
+// go unchallenged. The tests hold it to CometBFT's encoder and to the contract's.
 func SignBytes(sub contracts.HeaderSubmission, index int) ([]byte, error) {
 	sigs := sub.Commit.Signatures
 	if index < 0 || index >= len(sigs) {
@@ -21,25 +24,38 @@ func SignBytes(sub contracts.HeaderSubmission, index int) ([]byte, error) {
 	if sigs[index].Flag != uint8(types.BlockIDFlagCommit) {
 		return nil, fmt.Errorf("signature %d is not a commit vote", index)
 	}
-	if sub.Header.Height > math.MaxInt64 || sub.Commit.Round > math.MaxInt32 ||
-		sigs[index].TimeSeconds > math.MaxInt64 {
-		return nil, errors.New("submission values out of range")
+	parts := varintField(nil, 1, uint64(sub.Commit.PartsTotal))
+	parts = bytesField(parts, 2, sub.Commit.PartsHash[:])
+	block := bytesField(nil, 1, sub.Commit.BlockHash[:])
+	block = bytesField(block, 2, parts)
+	at := varintField(nil, 1, sigs[index].TimeSeconds)
+	at = varintField(at, 2, uint64(sigs[index].TimeNanos))
+
+	vote := varintField(nil, 1, uint64(cmtproto.PrecommitType))
+	vote = fixed64Field(vote, 2, sub.Header.Height)
+	if sub.Commit.Round != 0 {
+		vote = fixed64Field(vote, 3, uint64(sub.Commit.Round))
 	}
-	commit := &types.Commit{
-		Height: int64(sub.Header.Height),
-		Round:  int32(sub.Commit.Round),
-		BlockID: types.BlockID{
-			Hash:          sub.Commit.BlockHash[:],
-			PartSetHeader: types.PartSetHeader{Total: sub.Commit.PartsTotal, Hash: sub.Commit.PartsHash[:]},
-		},
-		Signatures: make([]types.CommitSig, len(sigs)),
+	vote = bytesField(vote, 4, block)
+	vote = bytesField(vote, 5, at)
+	vote = bytesField(vote, 6, sub.Header.ChainId)
+	return protowire.AppendBytes(nil, vote), nil
+}
+
+// varintField appends a varint field, omitted when zero as proto3 does.
+func varintField(b []byte, num protowire.Number, v uint64) []byte {
+	if v == 0 {
+		return b
 	}
-	commit.Signatures[index] = types.CommitSig{
-		BlockIDFlag: types.BlockIDFlagCommit,
-		Timestamp:   time.Unix(int64(sigs[index].TimeSeconds), int64(sigs[index].TimeNanos)).UTC(),
-		Signature:   sigs[index].Signature,
-	}
-	return commit.VoteSignBytes(string(sub.Header.ChainId), int32(index)), nil // #nosec G115 -- index < len
+	return protowire.AppendVarint(protowire.AppendTag(b, num, protowire.VarintType), v)
+}
+
+func fixed64Field(b []byte, num protowire.Number, v uint64) []byte {
+	return protowire.AppendFixed64(protowire.AppendTag(b, num, protowire.Fixed64Type), v)
+}
+
+func bytesField(b []byte, num protowire.Number, v []byte) []byte {
+	return protowire.AppendBytes(protowire.AppendTag(b, num, protowire.BytesType), v)
 }
 
 // InvalidSignatures returns the indexes of commit votes in sub whose Ed25519 signature

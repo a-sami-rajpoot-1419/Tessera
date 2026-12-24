@@ -422,6 +422,15 @@ wait "$PID_DEMO" 2>/dev/null || true
 grep -q '"level":"ERROR"' "$WORK/adversary-demo.log" && { cat "$WORK/adversary-demo.log" >&2; fail "demo attacker logged errors"; }
 pass "demo: a visitor's forged header was submitted and rejected by a watcher; the next request has to wait"
 
+# E3 again, with vote values no validator can sign. The contract accepts them, so the
+# watchers must check and challenge them like any others.
+for v in "-vote-time 18446744073709551615" "-vote-time 300000000000" "-vote-round 4294967295"; do
+  # shellcheck disable=SC2030,SC2031,SC2086 # $v is a flag and its value
+  (common; ADVERSARY_EVM_PRIVATE_KEY=$ADVERSARY_KEY "$WORK/tessera-adversary" -wait "$((W - 5))s" $v) >"$WORK/adversary-values.log" 2>&1 ||
+    { cat "$WORK/adversary-values.log" >&2; fail "E3 forged header with $v not rejected inside the window"; }
+done
+pass "E3 forged headers with vote times and rounds no validator can sign: all rejected by a watcher"
+
 if grep -q '"level":"error"' "$WORK/web.log"; then
   grep '"level":"error"' "$WORK/web.log" | head -5 >&2
   fail "website logged errors"

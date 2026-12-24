@@ -1,6 +1,8 @@
 # Live testnet evidence
 
-The public deployment on Sepolia and Fetch.ai's testnet, `dorado-1`, was created on 2026-12-23. This page records what ran on it that day, with the transactions. Addresses and checkpoints are in [`deployments/records/testnet.json`](../deployments/records/testnet.json). The source of all six Sepolia contracts is verified on [Etherscan](https://sepolia.etherscan.io/address/0xF86cA753d6de9E0Cd766e4920f2D3ac4Ee1f3f53#code).
+The public deployment on Sepolia and Fetch.ai's testnet, `dorado-1`, was created on 2026-12-23. This page records what ran on it that day, with the transactions. Addresses and checkpoints are in [`deployments/records/testnet-2026-12-23.json`](../deployments/records/testnet-2026-12-23.json). The source of all six Sepolia contracts is verified on [Etherscan](https://sepolia.etherscan.io/address/0xF86cA753d6de9E0Cd766e4920f2D3ac4Ee1f3f53#code).
+
+On 2026-12-24 the contracts were deployed again, with a limit on the size of a header ([M-5](security-review.md)). The website and the operators use the new ones: [`deployments/records/testnet.json`](../deployments/records/testnet.json), source verified on [Etherscan](https://sepolia.etherscan.io/address/0xfda85343da41233c0b0a18dee30b60deb0e6bd1e#code). [What ran on them](#the-second-deployment) is below.
 
 Both operators and the test user belong to the project. Times are block times, in UTC.
 
@@ -37,6 +39,14 @@ Sepolia's current rules charge more than the rules the [benchmarks](../BENCHMARK
 | `execute` | 539,487 to 637,431 |
 | `challengeSignature`, forged signature | 742,000 |
 | Creating `TendermintLightClient` with its `BondManager` | 35,753,552 |
+
+## The second deployment
+
+| Scenario | Result | Transactions |
+|---|---|---|
+| Header with one forged signature | Challenged two blocks later by operator B. The adversary lost its 0.01 ETH bond | forged header [`0x2da724b8…`](https://sepolia.etherscan.io/tx/0x2da724b8457abe1b820133353e49a5e9fb4c5844157558a4bc869950dcfca00c), challenge [`0xc8caf181…`](https://sepolia.etherscan.io/tx/0xc8caf181a519e33ce0e8effe0dea8f5d100b799008be1d5611e31861053ee38d) |
+| Forged header with a vote time and a round no validator can sign | Challenged in the next block by operator A | forged header [`0x17595829…`](https://sepolia.etherscan.io/tx/0x17595829578b8434639427a18031881cc97ffc0c5f809208bfd2db6db6fdddf8), challenge [`0x51c055c9…`](https://sepolia.etherscan.io/tx/0x51c055c90d746fac97bdef5b8d8bb2c00fbacfbb60f31aa96fc14d53a112d424) |
+| Header padded to 162,340 bytes, as a read-only call | Refused with `SubmissionTooLarge`. The same header unpadded, and padded to 114,340 bytes, was accepted | none: nothing was sent |
 
 ## Not run here
 

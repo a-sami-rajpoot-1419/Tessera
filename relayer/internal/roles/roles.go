@@ -9,6 +9,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"runtime/debug"
 	"sync/atomic"
 	"time"
 
@@ -68,7 +69,7 @@ func (r *Runner) Run(ctx context.Context, interval time.Duration) error {
 	defer t.Stop()
 	name := r.role.Name()
 	for {
-		if err := r.role.Step(ctx); err != nil {
+		if err := r.step(ctx); err != nil {
 			if ctx.Err() != nil {
 				return nil
 			}
@@ -83,6 +84,20 @@ func (r *Runner) Run(ctx context.Context, interval time.Duration) error {
 			return nil
 		case <-t.C:
 		}
+	}
+}
+
+// step runs one step. A panic is a failed step, not the end of the process: the roles beside
+// this one, the watcher above all, must keep running.
+func (r *Runner) step(ctx context.Context) (err error) {
+	defer recoverAs(&err)
+	return r.role.Step(ctx)
+}
+
+// recoverAs turns a panic of the function deferring it into its error.
+func recoverAs(err *error) {
+	if r := recover(); r != nil {
+		*err = fmt.Errorf("panic: %v\n%s", r, debug.Stack())
 	}
 }
 

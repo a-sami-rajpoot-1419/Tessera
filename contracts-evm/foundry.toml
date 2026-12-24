@@ -17,9 +17,13 @@ fs_permissions   = [
     { access = "read", path = "../test-vectors" },
     { access = "read", path = "./test/fixtures" },
 ]
+# The full list, in this order: the compiler puts it into the bytecode's metadata hash, so a
+# list detected from whichever nested submodules are checked out would change the bytecode.
+auto_detect_remappings = false
 remappings       = [
     "forge-std/=lib/forge-std/src/",
     "@openzeppelin/=lib/openzeppelin-contracts/",
+    "openzeppelin-contracts/=lib/openzeppelin-contracts/",
 ]
 
 # `--rpc-url sepolia` reads the endpoint from the environment, so a URL that holds an API key

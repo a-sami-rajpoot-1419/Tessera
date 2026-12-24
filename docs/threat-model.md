@@ -94,6 +94,9 @@ Everything outside the two chains' consensus is untrusted for **safety**. Relaye
 | Attack | Mitigation | Status |
 |---|---|---|
 | Forged header, single bad signature | Challenge → reject, 50/50 slash | verified: `test_forgedSignatureIsSlashed`, and E3 in the end-to-end run |
+| Forged header with vote values no validator can sign (a time past the year 9999, a round above 2^31−1) | Watchers encode every value as the contract does | verified: `TestWatcherChallengesVotesCometBFTCannotEncode`, and E3 in the end-to-end run |
+| Forged header too large for a challenge to carry | Submission size bounded below the node limit | verified: `test_rejectsAHeaderTooLargeToChallenge`, `test_rejectsAnAdjacentHeaderPaddedWithUnusedLists`, `test_largestSubmissionCanBeChallenged` |
+| Several forged headers at once, to outlast the window | Watchers challenge side by side; each forged header costs a bond | verified for one watcher and 6 headers: `TestWatcherChallengesAFloodTogether`. Residual: a flood larger than all watchers can send in W |
 | Header that does not reach quorum | Power checked at submission | verified: `test_rejectsBadFlagsAndQuorum` |
 | Equivocation (two valid headers at one height) | Freeze (I-8) | verified: `test_conflictingHeadersFreezeAndOwnerRecovers` |
 | Takeover after a missed window (A-3 broken): the forged header names the attacker's key as the next validator set, and later headers sit at heights Neutron has not reached | Detected by comparison with Neutron; `freeze()`, then a recovery that starts a new epoch | verified: `test_missedForgeryIsFrozenAndRecovered`; live on the devnet in `scripts/devnet/e2e.sh` (E12) |

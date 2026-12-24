@@ -18,6 +18,10 @@ contract TendermintLightClient is ILightClient, ITendermintLightClient, Ownable2
     uint8 internal constant FLAG_COMMIT = 2;
     uint8 internal constant FLAG_NIL = 3;
     uint256 internal constant NO_INDEX = type(uint256).max;
+    /// @notice Largest `abi.encode(trustedHeight, sub)` accepted. A challenge carries the whole
+    /// submission, and nodes refuse transactions above 128 KiB, so a larger header could not be
+    /// challenged. The rest of the 128 KiB is room for the challenge's own fields.
+    uint256 public constant MAX_SUBMISSION_SIZE = 120_000;
 
     bytes32 public immutable chainIdHash;
     uint64 public immutable trustingPeriod;
@@ -113,6 +117,7 @@ contract TendermintLightClient is ILightClient, ITendermintLightClient, Ownable2
         if (_pending[pendingId].submitter != address(0)) revert DuplicatePending(pendingId);
         uint64 deadline = uint64(block.timestamp) + challengeWindow;
         bytes memory submission = abi.encode(trustedHeight, sub);
+        if (submission.length > MAX_SUBMISSION_SIZE) revert SubmissionTooLarge(submission.length);
         _pending[pendingId] = PendingHeader({
             submissionHash: keccak256(submission),
             submitter: msg.sender,

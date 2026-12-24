@@ -180,6 +180,7 @@ def values() -> dict[str, str]:
         "neutron_update_rotate": num(neutron_gas["update_rotates_committee"]),
         "ed25519_cases": num(len(cases)),
         "ed25519_zip215_only": num(sum(1 for c in cases if c["valid"] and not c["rfc8032_cofactorless"])),
+        "max_submission": num(int(find("contracts-evm/src/TendermintLightClient.sol", r"MAX_SUBMISSION_SIZE = ([\d_]+);").replace("_", ""))),
         "min_participants": find("contracts-cosmwasm/contracts/eth-light-client/src/contract.rs", r"MIN_PARTICIPANTS: u32 = (\d+);"),
         "claim_amount": num(int(find("contracts-evm/src/TUSDC.sol", r"CLAIM_AMOUNT = (\d+) \* 1e18;"))),
         "claim_cooldown_h": find("contracts-evm/src/TUSDC.sol", r"CLAIM_COOLDOWN = (\d+) hours;"),
@@ -472,11 +473,11 @@ def check_coverage(docs: dict[str, str]) -> list[str]:
 
     sources = "".join(
         f.read_text(encoding="utf-8")
-        for pattern in ("contracts-evm/test/**/*.sol", "contracts-cosmwasm/contracts/**/*.rs", "contracts-cosmwasm/packages/**/*.rs")
+        for pattern in ("contracts-evm/test/**/*.sol", "contracts-cosmwasm/contracts/**/*.rs", "contracts-cosmwasm/packages/**/*.rs", "relayer/**/*_test.go")
         for f in ROOT.glob(pattern)
     )
     for row in re.findall(r"^\|.*\| (verified: .*) \|$", docs["docs/threat-model.md"], re.MULTILINE):
-        bad += [f"docs/threat-model.md: test {t} does not exist" for t in re.findall(r"`(\w+)`", row) if not re.search(rf"\b(?:function|fn) {t}\b", sources)]
+        bad += [f"docs/threat-model.md: test {t} does not exist" for t in re.findall(r"`(\w+)`", row) if not re.search(rf"\b(?:function|fn|func) {t}\b", sources)]
 
     sql = "".join(f.read_text() for f in sorted((ROOT / "relayer/internal/store/migrations").glob("*.sql")))
     bad += missing("docs/database.md", docs["docs/database.md"], "table", set(re.findall(r"^create table tessera\.(\w+)", sql, re.MULTILINE)))

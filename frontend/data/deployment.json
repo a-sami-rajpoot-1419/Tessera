@@ -4,20 +4,20 @@
   "sepolia": {
     "chain_id": 11155111,
     "domain": "0xafa90c317deacd3d68f330a30f96e4fa7736e35e8d1426b2e1b2c04bce1c2fb7",
-    "start_block": 12396802,
+    "start_block": 12402863,
     "contracts": {
-      "outbox": "0xfb0e2f592823e489d90886b5b8dcb755bdad1c2f",
-      "inbox": "0x7d34e93ccb16f9e5afbf01321ae31cd575b0adb4",
-      "tendermint_light_client": "0xf86ca753d6de9e0cd766e4920f2d3ac4ee1f3f53",
-      "bond_manager": "0xaf7820a7547cb9bac50cb7da356cb3c83eb0504c",
-      "bridge_vault": "0xdc3649002bdd698a4ba70ef4ae5783aea58a9a4e",
-      "tusdc": "0x11514d883505c14cda17d0f2b6bbbc5a4773d842"
+      "outbox": "0xe570599cd5f01b93bdda34631f452dc36df9c49e",
+      "inbox": "0xab2346e6997b682cfca87f3d1cbb04321d18f245",
+      "tendermint_light_client": "0xfda85343da41233c0b0a18dee30b60deb0e6bd1e",
+      "bond_manager": "0xa8a9e20c494273c2efedc11521128fa8ed45f510",
+      "bridge_vault": "0x08466492da28e3f6c84b4bf1f89f5e9fa5c09420",
+      "tusdc": "0x84e0bcd6db7a660edb1f880fe6ad61b3c88caa7e"
     }
   },
   "neutron": {
     "chain_id": "dorado-1",
     "domain": "0x378c54eb5a2ea69ef0d84b322224d5face2ec6348a49d0960d9e8e92b97d1562",
-    "start_height": 26767786,
+    "start_height": 26781812,
     "chain": {
       "name": "Fetch.ai",
       "bech32_prefix": "fetch",
@@ -30,10 +30,10 @@
       "explorer_tx": "https://companion.fetch.ai/dorado-1/transactions/"
     },
     "contracts": {
-      "outbox": "fetch1drml357yrgcrskscn4m7shmx0vlw7xzyc9m2x7p7hvzsqra7dy2q36k39m",
-      "inbox": "fetch15m0shmms5pay5hvpj9va4axm9alwkegeky383dvtljaumt6j0pkq5a54y0",
-      "eth_light_client": "fetch13r96vt8jw02xqzcwd35lu8w4n5jkcp9k3f0l35zjvmd0g7gkkz7s09rvyv",
-      "bridge_mint": "fetch1rrle0rm3sqjzackqt578ysg0mw0szcg34qd3s2jnu7xmtlml0wvqazpwty"
+      "outbox": "fetch1vc5ac7vxktgt204ty7unyqt7sh7rdqt9stxqnkgqaaz5xwtyav5qljzd8l",
+      "inbox": "fetch1wdyd2gtk2fdwpp7szruzd6g2gek2uqm5gjsq9703p7ktqhw2pcusvpenrh",
+      "eth_light_client": "fetch13u88gs06d549rnmte6rk4fvm7xy83e60fzl4c9g78ezhl2t8yqcse5dyqn",
+      "bridge_mint": "fetch1xax2spajze307ra67urag33jxt3g2tayeu8mvg7j2dxnw9l9rl3qm47pcp"
     }
   }
 }
