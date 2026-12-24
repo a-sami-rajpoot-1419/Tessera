@@ -117,6 +117,9 @@ Each alert is a label on `tessera_role_alerts_total`.
 | `client_frozen` | header-relay, executor | Two conflicting headers became final, or the guardian or owner froze the client | Recover the light client |
 | `trust_expired` | header-relay | No header was finalized within the trusting period | Recover the light client |
 | `bond_insufficient` | header-relay | Not enough unlocked bond to submit | Deposit more |
+| `low_balance` | header-relay, executor | The Sepolia key also pays for the watcher's challenges, and holds less than five of them cost. Only the watcher still sends | Top up the account |
+| `above_capacity` | executor | A transfer is larger than its destination's hourly limit, so it cannot be delivered (SPEC §8.3) | Raise the limit, or leave it |
+| `fee_too_low` | executor | A message pays less than `TESSERA_MIN_FEE` | None: another executor, or the sender, can deliver it |
 | `submission_mismatch` | watcher | The RPC returned a log that does not match the chain, or the chain reorganized | Switch RPC provider |
 | `undecodable_log` | watcher | A submission could not be decoded | Check that the relayer's version matches the contracts |
 

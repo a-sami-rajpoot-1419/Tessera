@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/prometheus/client_golang/prometheus"
+	"github.com/tessera-bridge/tessera/internal/chains/evm"
 	"github.com/tessera-bridge/tessera/internal/store"
 )
 
@@ -147,15 +148,65 @@ func (b *backoff) done(id [32]byte) {
 	delete(b.fail, id)
 }
 
-// pendingMessages reads one chain's unexecuted messages from the index.
-func pendingMessages(ctx context.Context, st *store.Store, src store.Chain) ([]store.PendingMessage, error) {
-	var out []store.PendingMessage
-	err := st.InTx(ctx, func(w store.Writer) error {
-		var err error
-		out, err = w.PendingMessages(ctx, src, store.MaxPage)
-		return err
-	})
-	return out, err
+// tried reports whether an attempt at id has failed before.
+func (b *backoff) tried(id [32]byte) bool { return b.fail[id] > 0 }
+
+// eachPending gives fn the unexecuted messages src has sent since block start, oldest first
+// and a page at a time, until there are no more or fn returns false. Messages that can never
+// be delivered stay in the index for good, so no page may be taken for the whole queue.
+func eachPending(ctx context.Context, st *store.Store, src store.Chain, start uint64, fn func([]store.PendingMessage) (bool, error)) error {
+	after := store.Position{Block: start}
+	for {
+		page, err := st.PendingMessages(ctx, src, after, store.MaxPage)
+		if err != nil {
+			return err
+		}
+		if len(page) > 0 {
+			if more, err := fn(page); err != nil || !more {
+				return err
+			}
+		}
+		if len(page) < store.MaxPage {
+			return nil
+		}
+		last := page[len(page)-1]
+		after = store.Position{Block: last.SentBlock, ID: last.ID}
+	}
+}
+
+// watchReserve is the gas a key that also watches keeps for challenges: five of the largest
+// (benchmarks: 1.12M gas with 150 validators). Whatever else the key pays for stops first,
+// so no flood of messages can leave the watcher unable to challenge.
+const watchReserve = 5 * 1_200_000
+
+// reserve guards the gas a watcher's key must keep. The zero value guards nothing.
+type reserve struct {
+	keep bool
+	low  bool // reported
+}
+
+// spare reports whether the key can pay for more than its challenges. It raises an alert
+// each time it cannot, and logs when that changes.
+func (r *reserve) spare(ctx context.Context, role string, s *evm.Sender, m *Metrics) (bool, error) {
+	if !r.keep {
+		return true, nil
+	}
+	ok, err := s.Affords(ctx, watchReserve)
+	if err != nil {
+		return false, err
+	}
+	if !ok {
+		m.alerts.WithLabelValues(role, "low_balance").Inc()
+	}
+	if ok == r.low {
+		r.low = !ok
+		if ok {
+			slog.Info("balance is above the watcher's reserve again", "role", role, "address", s.Address())
+		} else {
+			slog.Error("low balance: only the watcher still sends, from what is left. Top up the account", "role", role, "address", s.Address())
+		}
+	}
+	return ok, nil
 }
 
 // pendingHeaders reads the unresolved Tendermint headers from the index.

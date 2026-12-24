@@ -6,6 +6,7 @@ package config
 import (
 	"errors"
 	"fmt"
+	"math/big"
 	"net"
 	"net/url"
 	"os"
@@ -62,6 +63,10 @@ type Config struct {
 	EVMKey          string // RELAYER_EVM_PRIVATE_KEY: hex secp256k1 key that sends Sepolia txs
 	NeutronMnemonic string // RELAYER_NEUTRON_MNEMONIC: BIP-39 phrase of the Neutron account
 	BeaconURL       string // SEPOLIA_BEACON_URL: beacon API with the light-client endpoints
+
+	// MinFee is TESSERA_MIN_FEE: optional, in tUSDC base units. The executor leaves messages
+	// that pay less alone; nil delivers every message.
+	MinFee *big.Int
 
 	// ReportURL is TESSERA_REPORT_URL: optional. When set, the relayer also sends a signed
 	// report of its roles and sync to that website's /api/v1/network/reports, signed with
@@ -121,6 +126,14 @@ func Load(getenv func(string) string, roles string) (*Config, error) {
 		default:
 			c.PollInterval = d
 		}
+	}
+
+	if f := strings.TrimSpace(getenv("TESSERA_MIN_FEE")); f != "" {
+		fee, ok := new(big.Int).SetString(f, 10)
+		if !ok || fee.Sign() < 0 {
+			errs = append(errs, errors.New("TESSERA_MIN_FEE must be a whole number of tUSDC base units"))
+		}
+		c.MinFee = fee
 	}
 
 	if c.Env != "" && c.Env != Devnet && c.Env != Testnet {

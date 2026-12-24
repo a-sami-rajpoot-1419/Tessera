@@ -184,7 +184,7 @@ func TestSyncNeutronWaitsForTheNodesTxIndex(t *testing.T) {
 	}
 	var pending []store.PendingMessage
 	require.NoError(t, s.InTx(ctx, func(w store.Writer) error {
-		pending, err = w.PendingMessages(ctx, store.Neutron, store.MaxPage)
+		pending, err = w.PendingMessages(ctx, store.Neutron, store.Position{}, store.MaxPage)
 		return err
 	}))
 	require.Len(t, pending, 1, "the burn in the block that was the head at the first sync is indexed")

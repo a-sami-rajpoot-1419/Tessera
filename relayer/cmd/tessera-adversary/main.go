@@ -21,12 +21,14 @@ import (
 	"fmt"
 	"log/slog"
 	"math"
+	"math/big"
 	"os"
 	"os/signal"
 	"syscall"
 	"time"
 
 	"github.com/cometbft/cometbft/types"
+	"github.com/ethereum/go-ethereum"
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/common/hexutil"
 	"github.com/tessera-bridge/tessera/internal/chains/cosmos"
@@ -81,11 +83,15 @@ func run(ctx context.Context, serve bool, wait time.Duration, f forgery) error {
 	if serve {
 		return a.serveRequests(ctx)
 	}
+	from, err := a.sep.LatestBlock(ctx)
+	if err != nil {
+		return err
+	}
 	h, err := a.forge(ctx, f)
 	if err != nil || wait == 0 {
 		return err
 	}
-	return awaitOutcome(ctx, a.sep, a.lc, common.Hash(h.PendingID), h.Height, wait)
+	return awaitOutcome(ctx, a.sep, a.lc, common.Hash(h.PendingID), h.Height, from, wait)
 }
 
 // attacker holds the connections and the key the attack is made with.
@@ -200,28 +206,31 @@ func (a *attacker) forge(ctx context.Context, f forgery) (*store.ForgedHeader, e
 	return h, nil
 }
 
-// awaitOutcome reports whether the forged header was rejected (a watcher challenged it)
-// or finalized (no watcher did: the deployment is unsafe).
-func awaitOutcome(ctx context.Context, sep *evm.Client, lc common.Address, id common.Hash, height uint64, wait time.Duration) error {
-	lcABI := contracts.MustABI(contracts.TendermintLightClient)
+// awaitOutcome reports whether the forged header was rejected (a watcher challenged it) or
+// finalized (no watcher did: the deployment is unsafe). Only the light client's own event
+// says which: a header that is not pending may just be unknown to the node asked. from is a
+// block before the submission.
+func awaitOutcome(ctx context.Context, sep *evm.Client, lc common.Address, id common.Hash, height, from uint64, wait time.Duration) error {
+	events := contracts.MustABI(contracts.TendermintLightClient).Events
+	rejected, finalized := events["HeaderRejected"].ID, events["HeaderFinalized"].ID
+	q := ethereum.FilterQuery{FromBlock: new(big.Int).SetUint64(from), Addresses: []common.Address{lc},
+		Topics: [][]common.Hash{{rejected, finalized}, {id}}}
 	ctx, cancel := context.WithTimeout(ctx, wait)
 	defer cancel()
 	for {
-		out, err := sep.Call(ctx, lc, lcABI, "pendingHeader", id)
-		if err != nil {
+		logs, err := sep.FilterLogs(ctx, q)
+		if err != nil && ctx.Err() == nil {
 			return err
 		}
-		p, err := contracts.Convert[contracts.PendingHeader](out[0])
-		if err != nil {
-			return err
-		}
-		if p.Submitter == (common.Address{}) {
-			_, err := sep.Call(ctx, lc, lcABI, "finalizedAppHash", height)
-			if contracts.IsRevert(err, "NotFinalized") {
-				slog.Info("forged header rejected: a watcher challenged it", "pending_id", id)
+		for _, l := range logs {
+			switch {
+			case l.Removed:
+			case l.Topics[0] == rejected:
+				slog.Info("forged header rejected: a watcher challenged it", "pending_id", id, "tx", l.TxHash)
 				return nil
+			case l.Topics[0] == finalized:
+				return fmt.Errorf("forged header at height %d was finalized: no watcher challenged it", height)
 			}
-			return fmt.Errorf("forged header at height %d was finalized: no watcher challenged it", height)
 		}
 		select {
 		case <-ctx.Done():

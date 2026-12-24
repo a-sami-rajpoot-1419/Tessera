@@ -430,7 +430,7 @@ abi.encode(uint8 recipientLength, bytes32 recipient, uint256 amount, uint256 fee
 
 ### 8.3 Rate limit
 
-Each destination app has a token bucket with capacity `C` that refills linearly at `C` per hour. An execution whose `amount` exceeds the available capacity reverts with `RateLimited(available)`. The message stays executable later. Testnet `C` = <!-- v:rate_limit -->100,000<!-- /v --> tUSDC.
+Each destination app has a token bucket with capacity `C` that refills linearly at `C` per hour. An execution whose `amount` exceeds the available capacity reverts with `RateLimited(available)`. The message stays executable later, unless its `amount` is above `C` itself: then it waits until the owner raises `C`. The source app does not know the other chain's `C` and accepts such a transfer, so a sender must check it first. The website refuses it, and relayers leave the message alone. Testnet `C` = <!-- v:rate_limit -->100,000<!-- /v --> tUSDC.
 
 ## 9. Roles, economics and parameters
 

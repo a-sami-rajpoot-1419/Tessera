@@ -48,11 +48,15 @@ type fakeSepolia struct {
 	challenged map[[32]byte]int64
 	mined      map[common.Hash]time.Time
 	nonce      uint64
+	balance    *big.Int
+	unwanted   [32]byte // the header whose finalize fails
+	finalized  map[[32]byte]bool
 }
 
 func newFakeSepolia(t *testing.T) *fakeSepolia {
 	return &fakeSepolia{t: t, abi: contracts.MustABI(contracts.TendermintLightClient),
-		pending: map[[32]byte]contracts.PendingHeader{}, challenged: map[[32]byte]int64{}, mined: map[common.Hash]time.Time{}}
+		pending: map[[32]byte]contracts.PendingHeader{}, challenged: map[[32]byte]int64{}, mined: map[common.Hash]time.Time{},
+		balance: big.NewInt(1e18), finalized: map[[32]byte]bool{}}
 }
 
 // publish adds a pending header whose submission is data, in block.
@@ -128,6 +132,8 @@ func (f *fakeSepolia) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		result = hexutil.Uint64(1)
 	case "eth_estimateGas":
 		result = hexutil.Uint64(800_000)
+	case "eth_getBalance":
+		result = (*hexutil.Big)(f.balance)
 	case "eth_getTransactionCount":
 		result = hexutil.Uint64(f.nonce)
 	case "eth_getLogs":
@@ -153,6 +159,18 @@ func (f *fakeSepolia) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		tx := new(types.Transaction)
 		if err := tx.UnmarshalBinary(raw); err != nil {
 			failure = err.Error()
+			break
+		}
+		if m, err := f.abi.MethodById(tx.Data()); err == nil && m.Name == "finalize" {
+			id := [32]byte(tx.Data()[4:36])
+			if id == f.unwanted {
+				failure = "refused by the node"
+				break
+			}
+			f.finalized[id] = true
+			f.nonce++
+			f.mined[tx.Hash()] = time.Now()
+			result = tx.Hash()
 			break
 		}
 		args, err := f.abi.Methods["challengeSignature"].Inputs.Unpack(tx.Data()[4:])
@@ -183,7 +201,7 @@ func (f *fakeSepolia) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(out)
 }
 
-func startWatcher(t *testing.T, f *fakeSepolia) *Watcher {
+func dialFake(t *testing.T, f *fakeSepolia) *evm.Sender {
 	t.Helper()
 	srv := httptest.NewServer(f)
 	t.Cleanup(srv.Close)
@@ -194,15 +212,23 @@ func startWatcher(t *testing.T, f *fakeSepolia) *Watcher {
 	require.NoError(t, err)
 	s, err := c.NewSender(hex.EncodeToString(crypto.FromECDSA(key)))
 	require.NoError(t, err)
+	return s
+}
+
+func startWatcher(t *testing.T, f *fakeSepolia) *Watcher {
+	t.Helper()
+	s := dialFake(t, f)
 	// Neutron is only read for headers whose signatures are all valid; none here is.
 	w, err := NewWatcher(t.Context(), fakeLC, s, nil, NewMetrics(prometheus.NewRegistry()))
 	require.NoError(t, err)
 	return w
 }
 
-func alerts(w *Watcher, name string) float64 {
+func alerts(w *Watcher, name string) float64 { return alertCount(w.m, "watcher", name) }
+
+func alertCount(m *Metrics, role, name string) float64 {
 	reg := prometheus.NewRegistry()
-	reg.MustRegister(w.m.alerts.WithLabelValues("watcher", name))
+	reg.MustRegister(m.alerts.WithLabelValues(role, name))
 	got, err := reg.Gather()
 	if err != nil || len(got) != 1 {
 		return math.NaN()
@@ -344,4 +370,56 @@ func TestRunnerSurvivesAPanic(t *testing.T) {
 	require.NoError(t, r.Run(ctx, 5*time.Millisecond))
 	require.Greater(t, p.steps, 1)
 	require.Error(t, r.Ready(time.Nanosecond))
+}
+
+func relayOn(s *evm.Sender) *HeaderRelay {
+	return &HeaderRelay{lc: newTMClient(s.Client(), fakeLC), sender: s, m: NewMetrics(prometheus.NewRegistry()),
+		trusting: time.Hour, own: map[[32]byte]ownHeader{}, resolved: map[[32]byte]bool{}, inflight: map[uint64]time.Time{}}
+}
+
+// The fake always answers with an empty state, as a node does that has not yet seen the block
+// which finalized the height another node named.
+func TestHeaderRelayWaitsForANodeThatLagsBehind(t *testing.T) {
+	r := relayOn(dialFake(t, newFakeSepolia(t)))
+	for range unseenLimit - 1 {
+		require.NoError(t, r.advance(t.Context(), nil, time.Now()))
+	}
+	require.ErrorContains(t, r.advance(t.Context(), nil, time.Now()), "has been empty")
+	require.Zero(t, alertCount(r.m, "header-relay", "trust_expired"), "no owner recovery is asked for")
+}
+
+func TestHeaderRelayFinalizesPastAHeaderThatFails(t *testing.T) {
+	f := newFakeSepolia(t)
+	f.unwanted = [32]byte{5}
+	r := relayOn(dialFake(t, f))
+	for i := range byte(10) {
+		r.own[[32]byte{i}] = ownHeader{height: uint64(i)}
+	}
+	require.ErrorContains(t, r.finalize(t.Context(), nil, time.Now()), "refused by the node")
+	require.Len(t, f.finalized, 9)
+	require.Contains(t, r.own, f.unwanted, "tried again next step")
+}
+
+func TestReserveKeepsGasForChallenges(t *testing.T) {
+	f := newFakeSepolia(t)
+	s := dialFake(t, f)
+	m := NewMetrics(prometheus.NewRegistry())
+	need := big.NewInt(watchReserve * 1e9) // at the 1 gwei floor: the fake's price is lower
+
+	f.balance = new(big.Int).Sub(need, big.NewInt(1))
+	r := reserve{keep: true}
+	ok, err := r.spare(t.Context(), "executor", s, m)
+	require.NoError(t, err)
+	require.False(t, ok)
+	require.InDelta(t, 1, alertCount(m, "executor", "low_balance"), 0)
+
+	f.balance = need
+	ok, err = r.spare(t.Context(), "executor", s, m)
+	require.NoError(t, err)
+	require.True(t, ok)
+
+	f.balance = new(big.Int)
+	ok, err = (&reserve{}).spare(t.Context(), "executor", s, m)
+	require.NoError(t, err)
+	require.True(t, ok, "a key that watches nothing may be spent")
 }

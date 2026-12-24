@@ -254,8 +254,9 @@ func (w *Watcher) check(ctx context.Context, p *published) (settled bool, err er
 		return true, nil
 	}
 	log.Warn("forged header: invalid signature", "index", bad[0], "invalid", len(bad))
-	// A challenge not mined in a third of the window is sent again while there is time.
-	cctx, cancel := context.WithTimeout(ctx, w.window/3)
+	// The sender raises the fee of a challenge that is not mined, for as long as the window is
+	// open. Past it, the contract is still asked, since its clock decides.
+	cctx, cancel := context.WithTimeout(ctx, max(time.Until(deadline(h)), w.window/3))
 	defer cancel()
 	rcpt, err := w.sender.Send(cctx, w.lc.addr, w.lc.abi, nil, "challengeSignature", [32]byte(p.id), trusted, sub, big.NewInt(int64(bad[0])))
 	switch {
