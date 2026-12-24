@@ -2,147 +2,147 @@
   "network": "testnet",
   "sepolia_chain_id": 11155111,
   "cosmos_chain_id": "dorado-1",
-  "commit": "0632bb8953a55c545f789362e96ea28ccc8e2430",
+  "commit": "69f2661601e35023c64583d97c1d1e38dcef341f",
   "sepolia_owner": "0xC7d50093c4396F67E5E8eE82bB826C8291B1d935",
   "cosmos_owner": "fetch1x72ue6ta9trj84eqq2w9m8htzp754cvwcg6qun",
   "code": {
     "bridge_mint": {
-      "id": 13773,
+      "id": 13777,
       "sha256": "e483f1b0a66aa1918a36ca6fda251c3d1e9f5b1ca3636ee3f3054c1b05f37b56"
     },
     "eth_light_client": {
-      "id": 13771,
+      "id": 13775,
       "sha256": "1f882131ed0377e7013592ab6333b80adcc70713cdb40cf7df5d5c3caf0453ee"
     },
     "inbox": {
-      "id": 13772,
+      "id": 13776,
       "sha256": "19b87e741717c59657a0b3f094f15d487225100a02b344e9a896aed3b0de9dd2"
     },
     "outbox": {
-      "id": 13770,
+      "id": 13774,
       "sha256": "ac10e4eba8e310e0d888681b17ff44e979cb5cb4bf6bd3f62cb73513d534fb8c"
     }
   },
   "contracts": {
-    "bond_manager": "0xAf7820A7547Cb9BAC50Cb7DA356Cb3C83EB0504c",
-    "bridge_mint": "fetch1rrle0rm3sqjzackqt578ysg0mw0szcg34qd3s2jnu7xmtlml0wvqazpwty",
-    "bridge_vault": "0xDc3649002BDD698a4BA70Ef4AE5783aEA58A9a4e",
-    "cosmos_inbox": "fetch15m0shmms5pay5hvpj9va4axm9alwkegeky383dvtljaumt6j0pkq5a54y0",
-    "cosmos_outbox": "fetch1drml357yrgcrskscn4m7shmx0vlw7xzyc9m2x7p7hvzsqra7dy2q36k39m",
-    "eth_light_client": "fetch13r96vt8jw02xqzcwd35lu8w4n5jkcp9k3f0l35zjvmd0g7gkkz7s09rvyv",
-    "sepolia_inbox": "0x7d34E93cCB16f9E5AfBf01321AE31cd575b0ADB4",
-    "sepolia_outbox": "0xFB0e2F592823e489d90886B5B8dCb755BDAD1C2f",
-    "tendermint_light_client": "0xF86cA753d6de9E0Cd766e4920f2D3ac4Ee1f3f53",
-    "tusdc": "0x11514D883505c14cda17D0F2b6bBbC5A4773d842"
+    "bond_manager": "0xA8a9e20C494273C2EfEdC11521128fa8Ed45F510",
+    "bridge_mint": "fetch1xax2spajze307ra67urag33jxt3g2tayeu8mvg7j2dxnw9l9rl3qm47pcp",
+    "bridge_vault": "0x08466492da28E3F6C84B4BF1F89F5E9Fa5C09420",
+    "cosmos_inbox": "fetch1wdyd2gtk2fdwpp7szruzd6g2gek2uqm5gjsq9703p7ktqhw2pcusvpenrh",
+    "cosmos_outbox": "fetch1vc5ac7vxktgt204ty7unyqt7sh7rdqt9stxqnkgqaaz5xwtyav5qljzd8l",
+    "eth_light_client": "fetch13u88gs06d549rnmte6rk4fvm7xy83e60fzl4c9g78ezhl2t8yqcse5dyqn",
+    "sepolia_inbox": "0xaB2346e6997b682cFca87F3d1cBb04321D18F245",
+    "sepolia_outbox": "0xE570599Cd5f01B93BDdA34631f452dc36df9C49e",
+    "tendermint_light_client": "0xFDa85343DA41233c0B0a18DeE30b60dEB0e6Bd1e",
+    "tusdc": "0x84E0bcD6DB7A660eDb1F880fe6AD61B3C88CAa7E"
   },
-  "start_block": 12396802,
-  "start_height": 26767786,
+  "start_block": 12402863,
+  "start_height": 26781812,
   "checkpoints": {
     "tendermint": {
-      "height": 26767786,
-      "block_hash": "0x2e7f913efa6446aefacbe45e4489c0bb0a47d7c826197b35984ac54431aa69ee",
-      "time": "2026-12-23T14:28:28.121022781Z"
+      "height": 26781812,
+      "block_hash": "0x78c7092370a17e14b1da36868858c39542d8cd65b28d5d94a2c3bafc821ecc63",
+      "time": "2026-12-24T12:11:45.534787899Z"
     },
     "ethereum": {
-      "slot": 11858464,
-      "block_root": "0x1c46c31daf079228b74f9c3b41b296db19b01240f2aaaf7ca724481cbd3d673c"
+      "slot": 11864992,
+      "block_root": "0xcdb8fba825d72e2dc73fba15ddd12fc4928603aecf88a974fd95e668ee40a1cd"
     }
   },
   "transactions": [
     {
       "name": "store outbox",
       "chain": "dorado-1",
-      "tx": "7B3906E877F7F1492FFFEC86A3E6F8E7CED4C8CBC173ABFC4FC419FC54C7A1E7",
-      "gas_used": 2186729
+      "tx": "47B73B1CC5761AC656E0621A6E9465917DAC4958DFB347728F7018337824020F",
+      "gas_used": 2173495
     },
     {
       "name": "instantiate outbox",
       "chain": "dorado-1",
-      "tx": "AE27CB199CFAA5B73CC5E702EAA26B197188C3055F84A66322BF78B8C917CE4C",
+      "tx": "0BBD705129345B0FB6B06BB0BBBB19E6121C58C19F90AA5585FC1733B57C62F9",
       "gas_used": 174153
     },
     {
       "name": "create TUSDC",
       "chain": "sepolia",
-      "tx": "0x235bfcb4baec6bda29d920f6625313bc51841671adccd119d48137c6a3e39640",
+      "tx": "0x42bfd313b3b9a858244554764bd5d7c38ec0af7e8224402f996dd28b709fd5de",
       "gas_used": 3776297
     },
     {
       "name": "create TendermintLightClient",
       "chain": "sepolia",
-      "tx": "0xa6d5caf8a7a97ebf61d58195f592675109edd608160f173ed0ea9ab6187018a4",
-      "gas_used": 35753552
+      "tx": "0x7f2b50c0151ee14940e8b1ae5db37ecbdc0810cb91662b456620dcc43a4650e0",
+      "gas_used": 35875649
     },
     {
       "name": "create TesseraOutbox",
       "chain": "sepolia",
-      "tx": "0x6659c689707113e8ae9cd9fa98a8c44b191c7dba425469ee81a538c20eb91799",
+      "tx": "0xf843ea5b6b4dd155b75c19b27f0a88f05c36c9660d103eae7ae4f26040ade521",
       "gas_used": 3577157
     },
     {
       "name": "create TesseraInbox",
       "chain": "sepolia",
-      "tx": "0x72b5adfd1417bb83da8f57a22eb109f92b6310102696db52fc4940bbe3047318",
-      "gas_used": 7872089
+      "tx": "0x580e76403c3c6a4993c936951c8c85c1a06fa4114c04b6ad8732703938b9b932",
+      "gas_used": 7872077
     },
     {
       "name": "create BridgeVault",
       "chain": "sepolia",
-      "tx": "0xe9febff81eb89342e159b5aec8315d6226b41dd00914e950ece61da1b2aa3139",
+      "tx": "0x1fe83a3266cdee426ca58f86d9cde705707bdfaa46a099b1fba06003e95847eb",
       "gas_used": 7688136
     },
     {
       "name": "TesseraOutbox.setApp",
       "chain": "sepolia",
-      "tx": "0xc9abfbe24ce6aca547ae12bef6454dba45548b5a292d28b25aa19fe7bc3828ef",
-      "gas_used": 129831
+      "tx": "0x3988dd777b36eb5ddebf13eba5cb3a61db0b953d7587c4c3dc0a391469c2b49b",
+      "gas_used": 129843
     },
     {
       "name": "store eth_light_client",
       "chain": "dorado-1",
-      "tx": "9D90637BEEB995752168570CD67B6DD3CCB3B8F9393F4FDB322B966B74E78705",
+      "tx": "6515509DE98F91C342ABD2E7193F892FD50E8AE4E7B45D364DA35E54CCB31634",
       "gas_used": 2650924
     },
     {
       "name": "instantiate eth_light_client",
       "chain": "dorado-1",
-      "tx": "7A9D3BF7F43D6BEF207C1CD8A29E5FCF25B2B6248F4D2FA397E78EFC43598388",
-      "gas_used": 3096106
+      "tx": "950E02BA1ECFF265C92F3BA18EA19F78697BF2648A0C9812EBB1A3F0733D0A8A",
+      "gas_used": 3096149
     },
     {
       "name": "store inbox",
       "chain": "dorado-1",
-      "tx": "547F99019DBE13E813DEE13EB8D3314C2C98CA30EEF2A2EC4055736FD451637A",
+      "tx": "439A90B0DAC2CBD6698CD80E3B1F86389699547926FD90314126D3EEDED553FA",
       "gas_used": 2238077
     },
     {
       "name": "instantiate inbox",
       "chain": "dorado-1",
-      "tx": "28DD9042A42CB391FEB83CFFA65DDEC9D6F1E4079D750445ACE9AC0938E269CD",
+      "tx": "0D3A7A6783E19D5CE2905098A408CDE477ABEA1001CE669A11D9D76A4CD7919D",
       "gas_used": 188488
     },
     {
       "name": "store bridge_mint",
       "chain": "dorado-1",
-      "tx": "650092542794DDD7978B6A8CAC148CA7AC7B640D057F7AF7DE4FD2F3CCD9098D",
+      "tx": "4534504A48A8C0CD2BCC0A7D263587F875D3C3C0F0A0037DCDDE5CEAA5B41908",
       "gas_used": 2374110
     },
     {
       "name": "instantiate bridge_mint",
       "chain": "dorado-1",
-      "tx": "5FCD637D55D4630288B8AE1377E12E9545CA95B6DEBB19C9F3DA38A938EF7130",
+      "tx": "8642ABBD2E19977A48FA6A10B9CD05CBCF039D0D7F62ABD3E9EE81FC70B1DB6E",
       "gas_used": 2300004
     },
     {
       "name": "outbox.set_app",
       "chain": "dorado-1",
-      "tx": "C6FDA5971F998D970521774534D596E6E3ED0E57D1254CE64471CDEF38EC0DA8",
+      "tx": "DD3C5833DB2753B6F6E6FD3A7BFE1B2399E08036AB8EFB4DCBF5A96D78A5CFFA",
       "gas_used": 125389
     },
     {
       "name": "BridgeVault.setRemoteApp",
       "chain": "sepolia",
-      "tx": "0xeec31e748cad6969b1ee9f2cc93a0c96106848e0893545e619bcaf481ff4567c",
+      "tx": "0x8ac658131a8b02f42aa67ec1559546008abeeb42fab5643ea85707284f9947d2",
       "gas_used": 129261
     }
   ]

@@ -1,6 +1,6 @@
 # Live testnet evidence
 
-The public deployment on Sepolia and Fetch.ai's testnet, `dorado-1`, was created on 2026-12-23. This page records what ran on it that day, with the transactions. Addresses and checkpoints are in [`deployments/records/testnet.json`](../deployments/records/testnet.json). The source of all six Sepolia contracts is verified on [Etherscan](https://sepolia.etherscan.io/address/0xF86cA753d6de9E0Cd766e4920f2D3ac4Ee1f3f53#code).
+The public deployment on Sepolia and Fetch.ai's testnet, `dorado-1`, was created on 2026-12-23. This page records what ran on it that day, with the transactions. Addresses and checkpoints are in [`deployments/records/testnet-2026-12-23.json`](../deployments/records/testnet-2026-12-23.json). The source of all six Sepolia contracts is verified on [Etherscan](https://sepolia.etherscan.io/address/0xF86cA753d6de9E0Cd766e4920f2D3ac4Ee1f3f53#code).
 
 Both operators and the test user belong to the project. Times are block times, in UTC.
 
