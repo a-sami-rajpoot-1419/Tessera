@@ -49,6 +49,8 @@ const raw = z.object({
   // The request header the hosting proxy sets to the visitor's address. Anything else a
   // client can forge, so it is named explicitly rather than guessed.
   TESSERA_CLIENT_IP_HEADER: z.enum(['x-real-ip', 'cf-connecting-ip', 'x-forwarded-for', 'none']),
+  // The site's public address, for canonical links, the sitemap and link previews.
+  TESSERA_SITE_URL: z.string().min(1).optional(),
   TESSERA_NETWORK_HOST: hostname.optional(),
   TESSERA_TUSDC_HOST: hostname.optional(),
   // Cloudflare Turnstile: both turn the public forged-header demonstration on.
@@ -65,6 +67,8 @@ export type ServerEnv = {
   databaseUrl: string;
   rateLimitSecret: string;
   clientIpHeader: z.infer<typeof raw>['TESSERA_CLIENT_IP_HEADER'];
+  /** The main host's origin, without a trailing slash. A testnet always has one. */
+  siteUrl: string | null;
   hosts: { network?: string; tusdc?: string };
   turnstile: { siteKey: string; secret: string } | null;
 };
@@ -93,6 +97,20 @@ function endpointList(env: EnvName, name: string, value: string, schemes: string
   return list;
 }
 
+function siteOrigin(env: EnvName, value: string, problems: string[]): string | null {
+  const p = checkEndpoint(env, value, ['http', 'https']);
+  if (p) {
+    problems.push(`TESSERA_SITE_URL: ${p}`);
+    return null;
+  }
+  const u = new URL(value);
+  if (u.pathname !== '/' || u.search || u.hash || u.username || u.password) {
+    problems.push('TESSERA_SITE_URL: give only the scheme and host, such as https://bridge.example');
+    return null;
+  }
+  return u.origin;
+}
+
 /** Parses the environment; throws ConfigError naming every problem, never a value. */
 export function parseServerEnv(source: Record<string, string | undefined>): ServerEnv {
   const blankToUndefined = Object.fromEntries(
@@ -110,6 +128,13 @@ export function parseServerEnv(source: Record<string, string | undefined>): Serv
   if (db) problems.push(`TESSERA_WEB_DATABASE_URL: ${db}`);
   if (e.TESSERA_ENV !== 'devnet' && e.TESSERA_CLIENT_IP_HEADER === 'none') {
     problems.push('TESSERA_CLIENT_IP_HEADER: a testnet deployment must name the proxy header that carries the client address');
+  }
+  // Vercel names the project's production address itself, on previews too.
+  const vercelHost = blankToUndefined.VERCEL_PROJECT_PRODUCTION_URL;
+  const site = e.TESSERA_SITE_URL ?? (vercelHost && `https://${vercelHost}`);
+  const siteUrl = site ? siteOrigin(e.TESSERA_ENV, site, problems) : null;
+  if (e.TESSERA_ENV !== 'devnet' && !site) {
+    problems.push('TESSERA_SITE_URL: a testnet deployment must name its public address');
   }
   const siteKey = e.TESSERA_TURNSTILE_SITE_KEY;
   const secret = e.TESSERA_TURNSTILE_SECRET;
@@ -129,6 +154,7 @@ export function parseServerEnv(source: Record<string, string | undefined>): Serv
     databaseUrl: e.TESSERA_WEB_DATABASE_URL,
     rateLimitSecret: e.TESSERA_RATE_LIMIT_SECRET,
     clientIpHeader: e.TESSERA_CLIENT_IP_HEADER,
+    siteUrl,
     hosts: { network: e.TESSERA_NETWORK_HOST, tusdc: e.TESSERA_TUSDC_HOST },
     turnstile: siteKey && secret ? { siteKey, secret } : null,
   };

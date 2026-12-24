@@ -24,4 +24,4 @@ Thanks for your interest. Issues and pull requests are welcome.
 - **No secrets.** Keys, mnemonics and RPC URLs with embedded keys never belong in the repository.
 - **Testnet only.**
 
-By contributing, you agree that your work is licensed under [Apache-2.0](LICENSE).
+By contributing, you agree that your work is licensed under [Apache-2.0](LICENSE). Add any code or data you bring from elsewhere to the [third-party notices](THIRD_PARTY_NOTICES.md).

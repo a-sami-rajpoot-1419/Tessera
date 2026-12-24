@@ -121,8 +121,14 @@ describe('linkPrefixes', () => {
     expect(linkPrefixes('example.org', hosts, 'https')).toEqual({
       network: 'https://network.example.org',
       tusdc: 'https://tusdc.example.org',
+      site: '',
     });
-    expect(linkPrefixes('network.example.org', hosts, 'https')).toEqual({ network: '', tusdc: 'https://tusdc.example.org' });
-    expect(linkPrefixes('127.0.0.1:3000', {}, 'http')).toEqual({ network: '/network', tusdc: '/tusdc' });
+    // An app's own host has no /about or /docs, so the footer must leave for the main site.
+    expect(linkPrefixes('network.example.org', hosts, 'https', 'https://example.org')).toEqual({
+      network: '',
+      tusdc: 'https://tusdc.example.org',
+      site: 'https://example.org',
+    });
+    expect(linkPrefixes('127.0.0.1:3000', {}, 'http')).toEqual({ network: '/network', tusdc: '/tusdc', site: '' });
   });
 });

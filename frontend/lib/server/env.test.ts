@@ -6,6 +6,7 @@ const testnet = {
   TESSERA_ENV: 'testnet',
   TESSERA_NETWORK: 'testnet',
   TESSERA_DEPLOYMENTS_DIR: '/srv/deployments',
+  TESSERA_SITE_URL: 'https://bridge.example',
   SEPOLIA_RPC_URLS: 'https://eth-sepolia.example/v2/sEcReTkEy, https://sepolia.backup.example',
   NEUTRON_RPC_URLS: 'https://rpc.neutron.example',
   TESSERA_WEB_DATABASE_URL: 'postgres://tessera_web.ref:pA55w0rd@pooler.example:6543/postgres?sslmode=require',
@@ -72,6 +73,16 @@ describe('parseServerEnv', () => {
       TESSERA_CLIENT_IP_HEADER: 'none',
     });
     expect(e.env).toBe('devnet');
+  });
+
+  it('takes the site address from TESSERA_SITE_URL, else from Vercel, and requires one on a testnet', () => {
+    expect(parseServerEnv({ ...testnet, TESSERA_SITE_URL: 'https://bridge.example/' }).siteUrl).toBe('https://bridge.example');
+    const vercel = { ...testnet, TESSERA_SITE_URL: undefined, VERCEL_PROJECT_PRODUCTION_URL: 'tessera.vercel.app' };
+    expect(parseServerEnv(vercel).siteUrl).toBe('https://tessera.vercel.app');
+    expect(problems({ TESSERA_SITE_URL: undefined }).join()).toMatch(/TESSERA_SITE_URL/);
+    for (const bad of ['http://bridge.example', 'https://localhost', 'https://bridge.example/app', 'https://bridge.example?a=1', 'bridge.example']) {
+      expect(problems({ TESSERA_SITE_URL: bad }), bad).toHaveLength(1);
+    }
   });
 
   it('requires a trusted client-address header on a testnet', () => {

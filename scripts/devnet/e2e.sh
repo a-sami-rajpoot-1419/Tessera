@@ -116,7 +116,7 @@ sql "$DB_NAME" "alter role tessera_web login password '$WEB_DB_PASS'" >/dev/null
   # Cloudflare's published test keys, which pass every visitor.
   # nosemgrep: generic.secrets.security.detected-generic-secret.detected-generic-secret
   export TESSERA_TURNSTILE_SITE_KEY=1x00000000000000000000AA TESSERA_TURNSTILE_SECRET=1x0000000000000000000000000000000AA
-  export TESSERA_RATE_LIMIT_SECRET TESSERA_CLIENT_IP_HEADER=x-forwarded-for PORT=$WEB_PORT HOSTNAME=127.0.0.1
+  export TESSERA_RATE_LIMIT_SECRET TESSERA_CLIENT_IP_HEADER=x-forwarded-for PORT=$WEB_PORT HOSTNAME=127.0.0.1 TESSERA_SITE_URL=$WEB
   cd "$ROOT/frontend/.next/standalone" && exec node server.js) >"$WORK/web.log" 2>&1 &
 PIDS+=($!)
 # Each API check comes from its own client address, so the rate-limit check below cannot
@@ -313,7 +313,7 @@ for p in "/|Each chain checks the other." "/network|Who is keeping the bridge ho
   "/network/attack|Forge a header. Watch it get caught." "/network/onboard|Run a relayer in five steps." "/tusdc|Move tUSDC between" \
   "/tusdc/transfers|Your transfers, both directions." "/tusdc/transfers/$ID|← My transfers" \
   "/tusdc/faucet|Test tUSDC, free." "/docs|did this really happen on the source chain?" \
-  "/docs/run-a-relayer|Anyone can run a relayer." "/benchmark|Benchmarks"; do
+  "/docs/run-a-relayer|Anyone can run a relayer." "/benchmark|Benchmarks" "/about|Why I built it" "/docs/whitepaper|Adding another chain" "/docs/licensing|What is original here"; do
   OUT=$(page "${p%%|*}")
   eq "$(tail -1 <<<"$OUT")" 200 "page ${p%%|*}"
   grep -qF "${p#*|}" <<<"$OUT" || fail "page ${p%%|*} lacks '${p#*|}'"
@@ -321,6 +321,14 @@ done
 eq "$(page /network/relayers/0x12 | tail -1)" 404 "invalid relayer page"
 eq "$(page /tusdc/transfers/0x12 | tail -1)" 404 "invalid transfer page"
 eq "$(page /docs/no-such-page | tail -1)" 404 "unknown docs page"
+# What crawlers and AI agents read. A devnet asks not to be indexed.
+grep -q '^Disallow: /$' <<<"$(page /robots.txt)" || fail "devnet robots.txt allows indexing"
+grep -qF "<loc>$WEB/docs/whitepaper</loc>" <<<"$(page /sitemap.xml)" || fail "sitemap lacks the brief"
+grep -qF "$WEB/docs/architecture.md" <<<"$(page /llms.txt)" || fail "llms.txt lacks the architecture page"
+grep -q '^# Architecture' <<<"$(page /docs/architecture.md)" || fail "architecture page as Markdown"
+eq "$(page /docs/no-such-page.md | tail -1)" 404 "unknown Markdown page"
+grep -qF "<link rel=\"canonical\" href=\"$WEB/about\"" <<<"$(page /about)" || fail "canonical link of /about"
+eq "$(curl -sS -o /dev/null -w '%{content_type}' "$WEB/opengraph-image")" image/png "link preview image"
 # The browser must get the page's own scripts and styles, or nothing on it runs.
 ASSETS=$(page /network | grep -oE '/_next/static/[^"]+\.(js|css)' | sort -u)
 [ -n "$ASSETS" ] || fail "console page references no assets"
@@ -347,6 +355,9 @@ while [ "$SENT" -le 241 ]; do
 done
 [ "$SENT" -le 241 ] || fail "rate limit never applied in 241 requests"
 eq "$(api protocol/deployment >/dev/null; curl -sS -o /dev/null -w '%{http_code}' -H 'x-forwarded-for: 198.51.100.4' "$WEB/api/v1/protocol/deployment")" 200 "other clients unaffected"
+# A client that says it is a browser's prefetch gets no way around the limit.
+eq "$(curl -sS -D - -o /dev/null -H 'purpose: prefetch' -H 'x-forwarded-for: 198.51.100.4' "$WEB/api/v1/protocol/deployment" |
+  grep -ci '^ratelimit-remaining:')" 1 "rate limit on a request marked as a prefetch"
 pass "API errors are typed with a request ref; CSP with nonce; rate limit 429 after 120/min per client"
 # E7: a visitor delivers their own transfer, with no executor running. Operator A restarts
 # without its executor; the burn goes through the website's API, signed as Keplr signs; once

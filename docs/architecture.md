@@ -172,7 +172,7 @@ sequenceDiagram
   M-->>R: mint fee
 ```
 
-This direction has no challenge window, but it waits for Ethereum finality, about two epochs. Its latency has not been measured.
+This direction has no challenge window, but it waits for Ethereum finality, about two epochs. On the public testnets the median was <!-- v:live_s2n_min -->17<!-- /v --> minutes. See [Benchmarks](../BENCHMARKS.md#latency-and-gas-on-the-public-testnets).
 
 ## What makes a message safe
 

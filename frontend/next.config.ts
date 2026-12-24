@@ -2,18 +2,17 @@ import type { NextConfig } from 'next';
 import path from 'path';
 
 const nextConfig: NextConfig = {
-  // Standalone bundles only the modules actually imported into a server.js
-  // entrypoint at .next/standalone/server.js — used by the Railway Dockerfile.
+  // For the container (Dockerfile): only the modules actually imported, with a server.js.
   output: 'standalone',
   turbopack: {
     root: path.resolve(__dirname),
   },
-  // Allow images from any hostname for testnet explorers
-  images: {
-    remotePatterns: [
-      { protocol: 'https', hostname: 'sepolia.etherscan.io' },
-      { protocol: 'https', hostname: 'neutron.celat.one' },
-    ],
+  // Each documentation page as Markdown, for AI agents and other tools: /docs/<page>.md.
+  async rewrites() {
+    return [
+      { source: '/docs.md', destination: '/docs-md/overview' },
+      { source: '/docs/:slug([a-z0-9-]+).md', destination: '/docs-md/:slug' },
+    ];
   },
   // Pages and /api get their security headers, CSP included, from proxy.ts. Static assets
   // bypass the proxy and need only these.

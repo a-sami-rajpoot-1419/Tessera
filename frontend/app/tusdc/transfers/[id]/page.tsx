@@ -7,7 +7,7 @@ const TRANSFER_ID = /^0x[0-9a-fA-F]{64}$/;
 
 export async function generateMetadata({ params }: Props) {
   const { id } = await params;
-  return { title: TRANSFER_ID.test(id) ? `Transfer ${id.slice(0, 10)}…` : 'Transfer' };
+  return { robots: { index: false, follow: true }, title: TRANSFER_ID.test(id) ? `Transfer ${id.slice(0, 10)}…` : 'Transfer' };
 }
 
 export default async function Page({ params }: Props) {

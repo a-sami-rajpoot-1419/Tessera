@@ -1,6 +1,6 @@
 import { TransfersPage } from '../_components/TransfersPage';
 
-export const metadata = { title: 'My transfers' };
+export const metadata = { title: 'My transfers', robots: { index: false, follow: true } };
 
 type Props = { searchParams: Promise<{ account?: string | string[] }> };
 

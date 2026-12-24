@@ -1,6 +1,10 @@
 import type { Metadata, Viewport } from 'next';
 import { connection } from 'next/server';
 import { Instrument_Serif } from 'next/font/google';
+import { AUTHOR } from '@/lib/author';
+import { serverEnv } from '@/lib/server/env';
+import { canonical } from '@/lib/server/metadata';
+import { indexable } from '@/lib/server/seo';
 import './globals.css';
 
 const instrumentSerif = Instrument_Serif({
@@ -11,22 +15,27 @@ const instrumentSerif = Instrument_Serif({
   display: 'swap',
 });
 
-export const metadata: Metadata = {
-  title: {
-    default: 'Tessera — light-client interoperability',
-    template: '%s · Tessera',
-  },
-  description:
-    'Tessera carries messages between an Ethereum and a Cosmos testnet. Each chain verifies the other with a light client, and every message is proven against the other chain’s state.',
-  openGraph: {
-    type: 'website',
-    locale: 'en_US',
-    siteName: 'Tessera',
-    title: 'Tessera — light-client interoperability',
-    description: 'Each chain checks the other. Nobody to trust in between.',
-  },
-  robots: { index: true, follow: true },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const env = serverEnv();
+  const url = await canonical();
+  return {
+    ...(env.siteUrl && { metadataBase: new URL(env.siteUrl) }),
+    title: {
+      default: 'Tessera — light-client interoperability',
+      template: '%s · Tessera',
+    },
+    description:
+      'Tessera carries messages between an Ethereum and a Cosmos testnet. Each chain verifies the other with a light client, and every message is proven against the other chain’s state.',
+    applicationName: 'Tessera',
+    authors: [{ name: AUTHOR.name, url: AUTHOR.portfolio }],
+    creator: AUTHOR.name,
+    alternates: { canonical: url },
+    // Without a title or description of their own, previews use the page's.
+    openGraph: { type: 'website', locale: 'en_US', siteName: 'Tessera', url },
+    twitter: { card: 'summary_large_image' },
+    robots: { index: indexable(env), follow: indexable(env) },
+  };
+}
 
 export const viewport: Viewport = {
   width: 'device-width',

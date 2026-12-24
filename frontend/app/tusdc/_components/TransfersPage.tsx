@@ -4,11 +4,12 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useId, useState } from 'react';
 import { isAddress } from 'viem';
+import { Hash } from '@/components/ui/Hash';
 import { LiveError } from '@/components/ui/LiveNote';
 import { Notice } from '@/components/ui/Notice';
 import { Eyebrow } from '@/components/ui/Section';
 import { useNow } from '@/components/ui/use-now';
-import { appHref, usePublicConfig } from '@/lib/client/config';
+import { appHref, neutronTxUrl, sepoliaTxUrl, usePublicConfig } from '@/lib/client/config';
 import { ago, short, units } from '@/lib/client/format';
 import { useNeutronWallet } from '@/lib/client/keplr';
 import { useLive } from '@/lib/client/live';
@@ -130,25 +131,40 @@ export function TransfersPage({ watch }: { watch: string | null }) {
         </div>
       ) : (
         <div className="mt-6 overflow-x-auto rounded-[10px] border border-stone-800 bg-stone-900">
-          <table className="data-table min-w-[760px]" data-source="index">
+          <table className="data-table min-w-[980px]" data-source="index">
             <thead>
               <tr>
-                <th scope="col" className="w-[22%]">DIRECTION</th>
-                <th scope="col" className="w-[18%]">AMOUNT</th>
-                <th scope="col" className="w-[22%]">STAGE</th>
-                <th scope="col" className="w-[18%]">SENT</th>
-                <th scope="col" className="w-[20%]">TRANSFER</th>
+                <th scope="col" className="w-[18%]">DIRECTION</th>
+                <th scope="col" className="w-[15%]">AMOUNT</th>
+                <th scope="col" className="w-[15%]">STAGE</th>
+                <th scope="col" className="w-[13%]">SENT</th>
+                <th scope="col" className="w-[23%]">TRANSACTIONS</th>
+                <th scope="col" className="w-[16%]">TRANSFER</th>
               </tr>
             </thead>
             <tbody>
               {rows.map((t) => {
                 const s = STAGE[t.stage] ?? { label: t.stage.toUpperCase(), cls: 'text-stone-400' };
+                const fromSepolia = t.direction === 'sepolia-to-neutron';
+                const [srcUrl, dstUrl] = fromSepolia ? [sepoliaTxUrl, neutronTxUrl] : [neutronTxUrl, sepoliaTxUrl];
                 return (
                   <tr key={t.id}>
-                    <td>{t.direction === 'sepolia-to-neutron' ? `Sepolia → ${cosmos}` : `${cosmos} → Sepolia`}</td>
+                    <td>{fromSepolia ? `Sepolia → ${cosmos}` : `${cosmos} → Sepolia`}</td>
                     <td className="font-mono">{decimals === null || t.amount === null ? '—' : units(t.amount, decimals)} tUSDC</td>
                     <td className={`font-mono text-xs ${s.cls}`}>{s.label}</td>
                     <td title={t.sent.at}>{ago(t.sent.at, now)}</td>
+                    <td className="text-sm">
+                      <div>
+                        <span className="text-xs text-stone-500">sent </span>
+                        <Hash value={t.sent.tx} href={srcUrl(cfg, t.sent.tx)} />
+                      </div>
+                      {t.executed && (
+                        <div className="mt-1">
+                          <span className="text-xs text-stone-500">delivered </span>
+                          <Hash value={t.executed.tx} href={dstUrl(cfg, t.executed.tx)} />
+                        </div>
+                      )}
+                    </td>
                     <td>
                       <Link href={appHref(cfg, 'tusdc', `/transfers/${t.id}`)} className="font-mono">
                         {short(t.id)} →

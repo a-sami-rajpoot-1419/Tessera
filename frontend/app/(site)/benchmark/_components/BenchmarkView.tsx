@@ -2,6 +2,7 @@
 
 import { AlertCircle, AlertTriangle, ArrowUpRight, Clock } from 'lucide-react';
 import { motion } from 'framer-motion';
+import { Fragment } from 'react';
 import Card from '@/components/Card';
 import SectionLabel from '@/components/SectionLabel';
 import { Stat } from '@/components/ui/Stat';
@@ -206,8 +207,12 @@ export default function BenchmarkView({ data }: { data: BenchmarkSummary }) {
         <div className="text-[10px] font-mono uppercase tracking-[0.2em] text-stone-500 mb-2">Benchmark</div>
         <h1 className="font-display text-4xl sm:text-5xl text-stone-100 mb-3">Measured, with the data behind it.</h1>
         <p className="text-stone-400 max-w-3xl">
-          Gas and latency from runs of this repository&apos;s code. Every figure links to the raw data it was computed
-          from and the commit it was measured at; the method is in{' '}
+          Gas and latency from runs of this repository&apos;s code. Every figure of ours links to the raw data it was
+          computed from and the commit it was measured at. Other systems&apos; figures are{' '}
+          <a className="underline decoration-stone-600 hover:text-stone-200" href="#other-systems">
+            shown separately
+          </a>
+          , with their sources. The method is in{' '}
           <a className="underline decoration-stone-600 hover:text-stone-200" href={`${REPO_URL}/blob/main/BENCHMARKS.md`}>
             BENCHMARKS.md
           </a>
@@ -446,6 +451,51 @@ export default function BenchmarkView({ data }: { data: BenchmarkSummary }) {
           </motion.div>
         </>
       )}
+
+      {/* ── Other systems ── */}
+      <div id="other-systems" className="scroll-mt-6">
+        <SectionLabel className="mb-6">Beside other systems&apos; published figures</SectionLabel>
+      </div>
+      <motion.div className="mb-16 space-y-6" {...fade(0.4)}>
+        <p className="text-stone-400 max-w-3xl">
+          We measured only Tessera. The other figures are the ones each team published, on other chains, dates and
+          settings. They show whether our measurements are plausible and what each design gives up. They are not a ranking.
+        </p>
+        <Table minWidth="min-w-[760px]" head={<><Th>System</Th><Th>Figure</Th><Th>Basis</Th></>}>
+          {data.published.topics.map((t) => (
+            <Fragment key={t.id}>
+              <tr className="border-b border-stone-800/60 bg-stone-950/40">
+                <th scope="colgroup" colSpan={3} className="px-5 pt-5 pb-3 text-left font-normal">
+                  <span className="text-stone-100">{t.topic}</span>
+                  <span className="mt-1 block max-w-3xl text-xs leading-relaxed text-stone-400">{t.reading}</span>
+                </th>
+              </tr>
+              <Row accent>
+                <td className="px-5 py-3 text-stone-100">Tessera</td>
+                <td className="px-5 py-3 font-mono text-stone-200" data-source={t.ours.source}>{t.ours.value}</td>
+                <td className="px-5 py-3 text-stone-400">measured here</td>
+              </Row>
+              {t.others.map((o) => (
+                <Row key={o.system}>
+                  <td className="px-5 py-3">
+                    <a className="text-stone-300 underline decoration-stone-700 hover:text-stone-100" href={o.url} rel="noopener">
+                      {o.system}
+                    </a>
+                  </td>
+                  <td className="px-5 py-3 font-mono text-stone-300" data-source={data.published.source}>{o.value}</td>
+                  <td className="px-5 py-3 text-stone-400">{o.basis} by them</td>
+                </Row>
+              ))}
+            </Fragment>
+          ))}
+        </Table>
+        <p className="font-mono text-[11px] text-stone-500 break-all">
+          <a className="underline decoration-stone-700 hover:text-stone-300" href={`${REPO_URL}/blob/main/${data.published.source}`}>
+            {data.published.source}
+          </a>{' '}
+          · with the sentence each was taken from · pages read {data.published.readAt}
+        </p>
+      </motion.div>
 
       {/* ── Analysis ── */}
       <SectionLabel className="mb-10">Analysis</SectionLabel>

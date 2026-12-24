@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { ConfigError, serverEnv, type ServerEnv } from '@/lib/server/env';
 import { ApiError } from '@/lib/server/errors';
 import { log } from '@/lib/server/log';
+import { CANONICAL_HEADER, canonicalUrl } from '@/lib/server/seo';
 import { clientAddress, hit, limitClass, limitHeaders } from '@/lib/server/ratelimit';
 
 // Runs before every request (Next.js 16 proxy, Node.js runtime):
@@ -12,6 +13,9 @@ import { clientAddress, hit, limitClass, limitHeaders } from '@/lib/server/ratel
 //   4. security headers, with a per-request CSP nonce for pages.
 
 const APPS = ['network', 'tusdc'] as const;
+
+/** Files for crawlers and link previews, the same on every host. */
+const SITE_FILES = /^\/(robots\.txt|sitemap\.xml|llms(-full)?\.txt|icon\.svg|(apple-icon|opengraph-image)[^/]*)$/;
 
 function envOrNull(): ServerEnv | null {
   try {
@@ -102,10 +106,15 @@ export async function proxy(req: NextRequest) {
 
   // An app host serves its app at its root: network.example/relayers -> /network/relayers.
   const app = appForHost(req.headers.get('host'), env);
+  const own = app && !SITE_FILES.test(path) && !APPS.some((a) => path === `/${a}` || path.startsWith(`/${a}/`));
+  const served = own ? `/${app}${path === '/' ? '' : path}` : path;
+  const canonical = env && canonicalUrl(env, served);
+  if (canonical) headers.set(CANONICAL_HEADER, canonical);
+  else headers.delete(CANONICAL_HEADER);
   let res: NextResponse;
-  if (app && !APPS.some((a) => path === `/${a}` || path.startsWith(`/${a}/`))) {
+  if (own) {
     const url = req.nextUrl.clone();
-    url.pathname = `/${app}${path === '/' ? '' : path}`;
+    url.pathname = served;
     res = NextResponse.rewrite(url, { request: { headers } });
   } else {
     res = NextResponse.next({ request: { headers } });
@@ -116,14 +125,7 @@ export async function proxy(req: NextRequest) {
 }
 
 export const config = {
-  matcher: [
-    {
-      source: '/((?!_next/static|_next/image|favicon.ico).*)',
-      // Link prefetches do not render a page, so they need no nonce.
-      missing: [
-        { type: 'header', key: 'next-router-prefetch' },
-        { type: 'header', key: 'purpose', value: 'prefetch' },
-      ],
-    },
-  ],
+  // No exception for link prefetches: any client can send a prefetch header, and would skip
+  // the rate limit with it.
+  matcher: ['/((?!_next/static|_next/image|favicon.ico).*)'],
 };

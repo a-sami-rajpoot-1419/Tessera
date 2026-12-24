@@ -895,6 +895,116 @@
       "sepoliaEth": "0.00013228"
     }
   },
+  "published": {
+    "source": "benchmarks/published.json",
+    "readAt": "2026-12-24",
+    "topics": [
+      {
+        "id": "ed25519_verify",
+        "topic": "Check one Ed25519 signature in Solidity",
+        "reading": "Our figure is in line with the published ones. It includes the cost of the transaction itself.",
+        "others": [
+          {
+            "system": "Succinct",
+            "value": "up to 500,000 gas",
+            "basis": "stated",
+            "url": "https://blog.succinct.xyz/ibc/",
+            "quote": "Verifying a single Ed25519 signature can cost up to 500,000 gas"
+          },
+          {
+            "system": "Electron Labs",
+            "value": "500,000 gas",
+            "basis": "stated",
+            "url": "https://ethresear.ch/t/bringing-ibc-to-ethereum-using-zk-snarks/13634",
+            "quote": "One ed25519 costs 500K gas"
+          }
+        ],
+        "ours": {
+          "value": "530,814 gas",
+          "source": "benchmarks/data/2026-12-23/gas-evm.json"
+        }
+      },
+      {
+        "id": "full_verify_100",
+        "topic": "Check the signatures of 100 validators in Solidity",
+        "reading": "The published estimate and our measurement agree: checking every signature is not practical on Ethereum.",
+        "others": [
+          {
+            "system": "Electron Labs",
+            "value": "at least 50 million gas",
+            "basis": "estimated",
+            "url": "https://ethresear.ch/t/bringing-ibc-to-ethereum-using-zk-snarks/13634",
+            "quote": "would cost at least 50 mn gas (100 validators)"
+          }
+        ],
+        "ours": {
+          "value": "55,329,109 gas",
+          "source": "benchmarks/data/2026-12-23/gas-evm.json"
+        }
+      },
+      {
+        "id": "header_100",
+        "topic": "Get a 100-validator Cosmos header accepted on Ethereum",
+        "reading": "A zero-knowledge proof takes less gas and has no challenge window. It needs a prover off chain. The published figure is for checking the proof only; ours covers submitting and finalizing the header.",
+        "others": [
+          {
+            "system": "Succinct SP1, zero-knowledge",
+            "value": "about 200,000 gas",
+            "basis": "stated",
+            "url": "https://blog.succinct.xyz/ibc/",
+            "quote": "a single proof that can be verified for just ~200K gas"
+          }
+        ],
+        "ours": {
+          "value": "1,731,031 gas",
+          "source": "benchmarks/data/2026-12-23/gas-evm.json"
+        }
+      },
+      {
+        "id": "to_ethereum",
+        "topic": "Time for a message to reach Ethereum, optimistic design",
+        "reading": "This is not a claim to be faster. Both designs wait for a challenge window, and Tessera's is a short testnet setting while Rainbow Bridge's protected real funds.",
+        "others": [
+          {
+            "system": "NEAR Rainbow Bridge",
+            "value": "4 to 8 hours, with a 4-hour window",
+            "basis": "stated",
+            "url": "https://docs.near.org/chain-abstraction/omnibridge/how-it-works",
+            "quote": "transactions from NEAR to Ethereum take between 4 and 8 hours due to the 4-hour challenge period"
+          }
+        ],
+        "ours": {
+          "value": "127 seconds, with a 60-second window",
+          "source": "benchmarks/data/2026-12-23/testnet-latency-n2s.jsonl"
+        }
+      },
+      {
+        "id": "from_ethereum",
+        "topic": "Time for a message to leave Ethereum",
+        "reading": "Waiting for Ethereum finality takes most of the time in both Tessera and CCTP Standard. CCTP Fast does not wait for finality. In CCTP, Circle attests to each transfer.",
+        "others": [
+          {
+            "system": "Circle CCTP, Standard",
+            "value": "about 15 to 19 minutes",
+            "basis": "stated average",
+            "url": "https://developers.circle.com/cctp/concepts/finality-and-block-confirmations",
+            "quote": "Ethereum | ~65 | ~15-19 minutes"
+          },
+          {
+            "system": "Circle CCTP, Fast",
+            "value": "about 20 seconds",
+            "basis": "stated average",
+            "url": "https://developers.circle.com/cctp/concepts/finality-and-block-confirmations",
+            "quote": "Ethereum | 2 | ~20 seconds"
+          }
+        ],
+        "ours": {
+          "value": "17 minutes",
+          "source": "benchmarks/data/2026-12-23/testnet-latency-s2n.jsonl"
+        }
+      }
+    ]
+  },
   "notMeasured": [
     {
       "what": "Gas by validator count under Sepolia's current rules",

@@ -13,6 +13,7 @@ export function linkPrefixes(
   host: string | null,
   hosts: { network?: string; tusdc?: string },
   scheme: 'http' | 'https',
+  siteUrl: string | null = null,
 ): PublicConfig['links'] {
   const here = host?.toLowerCase() ?? '';
   const prefix = (app: 'network' | 'tusdc') => {
@@ -20,7 +21,8 @@ export function linkPrefixes(
     if (own && here === own) return '';
     return own ? `${scheme}://${own}` : `/${app}`;
   };
-  return { network: prefix('network'), tusdc: prefix('tusdc') };
+  const onAppHost = here !== '' && (here === hosts.network || here === hosts.tusdc);
+  return { network: prefix('network'), tusdc: prefix('tusdc'), site: onAppHost ? (siteUrl ?? '') : '' };
 }
 
 export async function publicConfig(): Promise<PublicConfig> {
@@ -55,7 +57,7 @@ export async function publicConfig(): Promise<PublicConfig> {
       explorerTx: chain.explorer_tx ?? null,
       contracts: { bridgeMint: dep.neutron.contracts.bridge_mint },
     },
-    links: linkPrefixes(host, env.hosts, scheme),
+    links: linkPrefixes(host, env.hosts, scheme, env.siteUrl),
     attackDemo: env.turnstile !== null,
     source: `deployments/${dep.network}.json`,
   };

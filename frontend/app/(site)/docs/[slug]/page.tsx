@@ -2,6 +2,8 @@ import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
 import { DOCS_HOME, docHref } from '@/lib/client/doc-links';
 import { docPages, findDoc } from '@/lib/docs';
+import { markdownPath } from '@/lib/server/agent-docs';
+import { canonical } from '@/lib/server/metadata';
 import { DocArticle } from '../_components/DocArticle';
 
 type Props = { params: Promise<{ slug: string }> };
@@ -12,7 +14,12 @@ export function generateStaticParams() {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const doc = findDoc((await params).slug);
-  return doc ? { title: doc.title, description: doc.description } : {};
+  if (!doc) return {};
+  return {
+    title: doc.title,
+    description: doc.description,
+    alternates: { canonical: await canonical(), types: { 'text/markdown': markdownPath(doc.slug) } },
+  };
 }
 
 export default async function DocPage({ params }: Props) {
