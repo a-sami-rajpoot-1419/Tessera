@@ -25,7 +25,7 @@ export async function generateMetadata(): Promise<Metadata> {
       template: '%s · Tessera',
     },
     description:
-      'Tessera carries messages between an Ethereum and a Cosmos testnet. Each chain verifies the other with a light client, and every message is proven against the other chain’s state.',
+      'Tessera carries messages between Ethereum and Cosmos testnets. Each chain checks the other with a light client, and every message is proven on arrival.',
     applicationName: 'Tessera',
     authors: [{ name: AUTHOR.name, url: AUTHOR.portfolio }],
     creator: AUTHOR.name,

@@ -37,7 +37,7 @@ function Cell({ label, children, tone }: { label: string; children: React.ReactN
   return (
     <div className="flex justify-between gap-2 rounded-md border border-stone-800 p-2.5">
       <span className="whitespace-nowrap text-stone-400">{label}</span>
-      <span className={cn('min-w-0 text-right font-mono break-all', tone === 'ok' && 'text-emerald-400')}>{children}</span>
+      <span className={cn('min-w-0 text-right font-mono wrap-anywhere', tone === 'ok' && 'text-emerald-400')}>{children}</span>
     </div>
   );
 }
@@ -101,7 +101,7 @@ export function BridgeCard({
   else if (paused) blocker = 'The bridge is paused';
   else if (frozen && !s2n) blocker = `The ${cosmos} light client is frozen`;
   else if (!amountText.trim()) blocker = 'Enter an amount';
-  else if (amount === null || amount === 0n) blocker = 'Enter a positive amount';
+  else if (amount === null || amount === 0n) blocker = `Enter an amount above 0, with at most ${decimals} decimals`;
   else if ((s2n ? evm.account : keplr.address) && (fromBalance === null || (s2n && allowance === null)))
     blocker = (s2n ? sepAcct : ntrAcct).error ? 'Your balance could not be read' : 'Reading your balance…';
   else if (fromBalance !== null && amount > BigInt(fromBalance)) blocker = 'More than your balance';

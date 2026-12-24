@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Builds the website, deploys it to Vercel without giving it the public address, tests that
-# deployment, and only then makes it live. A failure at any step leaves the live site as it is.
+# deployment, and only then makes it live. A failure before "promote" leaves the live site as it
+# is. A failure of the last check means the new version is live: see "Go back by hand" in
+# docs/operations.md.
 #
 #   VERCEL_TOKEN VERCEL_ORG_ID VERCEL_PROJECT_ID VERCEL_AUTOMATION_BYPASS_SECRET SITE_URL
 set -euo pipefail
