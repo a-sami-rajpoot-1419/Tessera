@@ -80,11 +80,52 @@ A new version may need a newer database. Run `tessera migrate` first: running re
 The site in `frontend/` runs on Vercel, or in the container from [`frontend/Dockerfile`](../frontend/Dockerfile).
 
 1. **Create the project** with `frontend` as its root directory. The framework and the Node.js version are detected.
-2. **Set the variables** of the website section in [`.env.example`](../.env.example), with `TESSERA_ENV` and `TESSERA_NETWORK` set to `testnet`. On Vercel, `TESSERA_CLIENT_IP_HEADER` is `x-real-ip`. Leave `TESSERA_DEPLOYMENTS_DIR` unset: the build carries the public deployment.
+2. **Set the variables** of the website section in [`.env.example`](../.env.example), with `TESSERA_ENV` and `TESSERA_NETWORK` set to `testnet`. On Vercel, `TESSERA_CLIENT_IP_HEADER` is `x-real-ip`. Leave `TESSERA_DEPLOYMENTS_DIR` unset: the build carries the public deployment. `TESSERA_SITE_URL` is the site's public address; Vercel provides it, so set it there only for a custom domain.
 3. **Deploy and check** that `/api/v1/health` answers `"ok": true`.
 4. **List the operators:** set `TESSERA_REPORT_URL` to the site's address in `network.env` and restart the relayers.
+5. **Tell search engines:** add the site to Google Search Console and Bing Webmaster Tools, and submit `/sitemap.xml`.
+
+The site describes itself to machines at `/robots.txt`, `/sitemap.xml`, `/llms.txt` and `/llms-full.txt`, and serves each documentation page as Markdown at `/docs/<page>.md`. Search and AI crawlers are welcome everywhere except `/api`. A devnet asks not to be indexed.
 
 A missing or invalid variable stops the server at start, and its log names the variable.
+
+## Deploy automatically
+
+A push to `main` runs the tests and then deploys what it changed: the website, the relayers, both or neither. A change to one side never redeploys the other. Both deployments are off until you switch them on, and either can be off while the other is on.
+
+| | Website | Relayers |
+|---|---|---|
+| Runs when | `frontend/` changed | `relayer/`, `deploy/relayers/compose.yml` or `deployments/testnet.json` changed |
+| Steps | Build, deploy without the public address, check, make live, check again | Build for ARM64, push to GitHub's registry, replace the operators one at a time |
+| On failure | The live site is untouched | The server returns to the previous image by itself |
+| Script | [`site.sh`](../scripts/deploy/site.sh) | [`relayers.sh`](../scripts/deploy/relayers.sh), [`deploy`](../deploy/server/deploy) |
+
+GitHub emails whoever pushed when a run fails. Only the newest commit on `main` is deployed: an older run that finishes later stops.
+
+**Set up the website, once:**
+
+1. Create a Vercel token and save it to `.secrets/deploy/vercel-token` with `chmod 600`.
+2. Run `scripts/deploy/site-setup.py --check`, then without `--check`. It creates the project and its variables, and deploys nothing.
+3. Run `scripts/deploy/github-setup.sh site`.
+
+**Set up the relayers, once,** on an Ubuntu 24.04 server you reach by SSH:
+
+1. Fill in the three settings files described in [Run the relayers on a server](#run-the-relayers-on-a-server).
+2. Run `scripts/deploy/server-setup.sh ubuntu@<address>`. It installs Docker and automatic security updates, turns password logins off, and copies the settings. The key it makes for GitHub can only ask for a deployment.
+3. Run `scripts/deploy/github-setup.sh relayers`.
+4. **Stop every other copy of these operators.** Two copies share a key and send conflicting transactions.
+
+**Switch on or off:** `scripts/deploy/github-setup.sh on site`, or `off`, and the same for `relayers`. To deploy without a change, start the CI workflow by hand and choose what to deploy.
+
+**Go back by hand:**
+
+- Website: in Vercel, open the previous deployment and choose Instant Rollback. The free plan keeps only that one.
+- Relayers: revert the commit and push.
+
+**What the pipeline refuses to do:**
+
+- It never migrates the database. Run `tessera migrate` first when a release adds a migration, or the new relayer will not start and the server will keep the old one.
+- It never changes settings or keys on the server. After changing `compose.yml` or `deployments/testnet.json`, run `server-setup.sh` again; until then a deployment stops with a message saying so.
 
 ## Run the attack demonstration
 
