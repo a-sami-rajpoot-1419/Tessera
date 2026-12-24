@@ -59,7 +59,9 @@ jobs:
           ALL: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
           PUSH: ${{ github.event_name == 'push' }}
           DEPLOY: ${{ inputs.deploy || 'none' }}
-          BASE: ${{ github.event.before || github.event.pull_request.base.sha }}
+          # A pull request is always compared with its base: `before` is only its last push, and
+          # a harmless one after a failing one would turn the required check green.
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
           HEAD: ${{ github.sha }}
         run: scripts/ci/changes.sh | tee -a "$GITHUB_OUTPUT"
 
@@ -304,9 +306,9 @@ jobs:
         run: test "$FAILED" = false
 
   # ─── Deployment ─────────────────────────────────────────────────────────────
-  # Runs on main only, after every check of this run passed, and only while the repository variable
-  # DEPLOY_SITE or DEPLOY_RELAYERS is "true". A failed job fails the run, and GitHub emails
-  # whoever pushed. The secrets belong to the two environments, which accept main alone.
+  # Runs on main only, after every check of this run passed, and only while the repository
+  # variable DEPLOY_SITE or DEPLOY_RELAYERS is "true". A failed job fails the run, and GitHub
+  # emails whoever pushed. The secrets belong to the two environments, which accept main alone.
   # `!cancelled()` is needed: without a status function, GitHub skips a job when any job
   # before it, however far back, was skipped.
 
