@@ -258,35 +258,35 @@ Ethereum Sepolia and Fetch.ai dorado-1 · 30 transfers per direction · W = 60 s
 
 | Stage | n | Median (95% CI) | p90 | Min | Max |
 |:---|---:|---:|---:|---:|---:|
-| Total, sent → executed | 30 | 127.2 s (124.1 s–137.3 s) | 149.3 s | 113.4 s | 183.8 s |
-|   burn block → header submitted | 30 | 38.0 s (33.0 s–41.0 s) | 53.0 s | 26.9 s | 57.2 s |
-|   header submitted → finalized | 30 | 72.0 s (72.0 s–72.0 s) | 84.0 s | 72.0 s | 108.0 s |
-|   finalized → executed | 30 | 12.0 s (12.0 s–12.0 s) | 25.2 s | 12.0 s | 60.0 s |
+| Total, sent → executed | 30 | 124.9 s (124.0 s–126.3 s) | 134.4 s | 115.7 s | 149.7 s |
+|   burn block → header submitted | 30 | 40.0 s (35.9 s–40.9 s) | 42.6 s | 31.7 s | 53.1 s |
+|   header submitted → finalized | 30 | 72.0 s (72.0 s–72.0 s) | 72.0 s | 72.0 s | 72.0 s |
+|   finalized → executed | 30 | 12.0 s (12.0 s–12.0 s) | 24.0 s | 12.0 s | 36.0 s |
 
 | Gas used, from receipts | Median | Min | Max |
 |:---|---:|---:|---:|
-| `burn` on Fetch.ai dorado-1 | 276,793 | 276,757 | 276,871 |
-| `submitHeader` on Sepolia | 1,078,429 | 1,078,169 | 1,081,633 |
-| `finalize` on Sepolia | 484,854 | 484,830 | 484,854 |
-| `execute` on Sepolia | 494,488 | 463,768 | 498,584 |
+| `burn` on Fetch.ai dorado-1 | 276,693 | 276,657 | 276,702 |
+| `submitHeader` on Sepolia | 1,078,482 | 1,078,252 | 1,081,692 |
+| `finalize` on Sepolia | 484,854 | 484,842 | 484,854 |
+| `execute` on Sepolia | 514,968 | 496,536 | 548,614 |
 
-Source: `benchmarks/data/2026-12-23/testnet-latency-n2s.jsonl` · commit `924781d6bfff` · 2026-12-23T16:37:19Z
+Source: `benchmarks/data/2026-12-24/testnet-latency-n2s.jsonl` · commit `764b36ce2c76` · 2026-12-24T12:31:16Z
 
 **Sepolia → Neutron side**
 
 | Stage | n | Median (95% CI) | p90 | Min | Max |
 |:---|---:|---:|---:|---:|---:|
-| Total, sent → executed | 30 | 1028.5 s (967.7 s–1094.1 s) | 1166.1 s | 856.3 s | 1199.8 s |
-|   lock block → block proven to the light client | 30 | 1014.6 s (948.4 s–1080.2 s) | 1160.0 s | 839.7 s | 1188.5 s |
-|   proven → executed | 30 | 16.7 s (11.2 s–16.8 s) | 22.4 s | 5.5 s | 27.9 s |
+| Total, sent → executed | 30 | 1021.4 s (975.6 s–1090.0 s) | 1149.0 s | 846.1 s | 1213.2 s |
+|   lock block → block proven to the light client | 30 | 1007.4 s (955.4 s–1076.0 s) | 1142.2 s | 818.1 s | 1202.1 s |
+|   proven → executed | 30 | 16.7 s (13.9 s–22.3 s) | 27.8 s | 5.5 s | 33.3 s |
 
 | Gas used, from receipts | Median | Min | Max |
 |:---|---:|---:|---:|
 | `lock` on Sepolia | 202,199 | 190,583 | 202,199 |
-| `prove` on Fetch.ai dorado-1 | 145,739 | 145,434 | 145,894 |
-| `execute` on Fetch.ai dorado-1 | 459,204 | 454,702 | 464,103 |
+| `prove` on Fetch.ai dorado-1 | 145,861 | 145,575 | 146,016 |
+| `execute` on Fetch.ai dorado-1 | 456,488 | 451,809 | 460,451 |
 
-Source: `benchmarks/data/2026-12-23/testnet-latency-s2n.jsonl` · commit `924781d6bfff` · 2026-12-23T16:37:19Z
+Source: `benchmarks/data/2026-12-24/testnet-latency-s2n.jsonl` · commit `764b36ce2c76` · 2026-12-24T12:31:16Z
 <!-- /generated:testnet -->
 
 - **Stages** are measured between block timestamps of the two chains, so any disagreement between
@@ -361,7 +361,7 @@ gives up. They do not rank the systems.
 |  | [Electron Labs](https://ethresear.ch/t/bringing-ibc-to-ethereum-using-zk-snarks/13634) | at least 50 million gas | estimated |
 | **Get a 100-validator Cosmos header accepted on Ethereum** | Tessera | 1,731,031 gas | measured |
 |  | [Succinct SP1, zero-knowledge](https://blog.succinct.xyz/ibc/) | about 200,000 gas | stated |
-| **Time for a message to reach Ethereum, optimistic design** | Tessera | 127 seconds, with a 60-second window | measured |
+| **Time for a message to reach Ethereum, optimistic design** | Tessera | 125 seconds, with a 60-second window | measured |
 |  | [NEAR Rainbow Bridge](https://docs.near.org/chain-abstraction/omnibridge/how-it-works) | 4 to 8 hours, with a 4-hour window | stated |
 | **Time for a message to leave Ethereum** | Tessera | 17 minutes | measured |
 |  | [Circle CCTP, Standard](https://developers.circle.com/cctp/concepts/finality-and-block-confirmations) | about 15 to 19 minutes | stated average |

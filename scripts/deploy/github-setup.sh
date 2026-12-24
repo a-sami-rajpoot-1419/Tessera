@@ -37,6 +37,15 @@ case ${1:-} in
     ;;
   on | off)
     case ${2:-} in site) V=DEPLOY_SITE ;; relayers) V=DEPLOY_RELAYERS ;; *) usage ;; esac
+    # The hourly check of the live site (.github/workflows/live.yml) follows the website's switch.
+    if [ "$2" = site ]; then
+      if [ "$1" = on ]; then
+        [ -s "$D/site-url" ] || { echo "$D/site-url is missing" >&2; exit 1; }
+        gh variable set LIVE_URL --repo "$REPO" <"$D/site-url"
+      else
+        gh variable delete LIVE_URL --repo "$REPO" 2>/dev/null || true
+      fi
+    fi
     if [ "$1" = on ]; then gh variable set "$V" --repo "$REPO" --body true; else gh variable set "$V" --repo "$REPO" --body false; fi
     ;;
   *) usage ;;

@@ -1,0 +1,29 @@
+{
+  "method": "scripts/bench/latency-testnet.sh (frontend/scripts/bench-testnet.ts)",
+  "kind": "latency",
+  "network": "testnet",
+  "networks": {
+    "sepolia_side": "Ethereum Sepolia",
+    "neutron_side": "Fetch.ai dorado-1"
+  },
+  "rpc": "https://ethereum-sepolia-rpc.publicnode.com and https://rpc-dorado.fetch.ai",
+  "commit": "764b36ce2c76ae37dd7c60d93576fec8a4b3a2e8",
+  "started_at": "2026-12-24T12:31:16Z",
+  "continued": [],
+  "finished_at": "2026-12-24T13:55:00Z",
+  "params": {
+    "challenge_window_s": 60,
+    "transfers_per_direction": 30,
+    "amount_tusdc": 1,
+    "fee_tusdc": 0.01,
+    "operators": "A: indexer, header-relay, eth-updater, executor, watcher; B: watcher, executor"
+  },
+  "samples": 30,
+  "warmup": "none: the relayers were already running",
+  "outliers": "none dropped",
+  "sequencing": "both directions at once; Neutron side to Sepolia one at a time, Sepolia to the Neutron side one lock every 137 s, so neighbouring locks can share a finality update",
+  "wall_clock": "broadcast = before the transfer is signed; executed = first 2 s poll of TesseraInbox.executed on Sepolia that is true",
+  "tools": {
+    "node": "v26.15.1"
+  }
+}

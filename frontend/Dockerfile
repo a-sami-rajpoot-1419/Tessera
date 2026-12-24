@@ -46,6 +46,8 @@ COPY --from=builder /app/.next/standalone ./
 COPY --from=builder /app/.next/static ./.next/static
 # The one directory it writes: Next.js's image-optimisation cache.
 RUN mkdir -p .next/cache && chown 1000:1000 .next/cache
+# The server is started with node alone. npm would only add its own dependencies to patch.
+RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
 USER 1000:1000
 
 EXPOSE 3000

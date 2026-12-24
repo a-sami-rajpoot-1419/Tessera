@@ -684,15 +684,10 @@
         "neutron_side": "Fetch.ai dorado-1"
       },
       "rpc": "https://ethereum-sepolia-rpc.publicnode.com and https://rpc-dorado.fetch.ai",
-      "commit": "924781d6bfff3f4f2f53715a233c02a1ad998154",
-      "started_at": "2026-12-23T16:37:19Z",
-      "continued": [
-        {
-          "commit": "e422be65e07e58bd040607ad4894631c9ad813a5",
-          "at": "2026-12-23T17:55:47Z"
-        }
-      ],
-      "finished_at": "2026-12-23T18:04:13Z",
+      "commit": "764b36ce2c76ae37dd7c60d93576fec8a4b3a2e8",
+      "started_at": "2026-12-24T12:31:16Z",
+      "continued": [],
+      "finished_at": "2026-12-24T13:55:00Z",
       "params": {
         "challenge_window_s": 60,
         "transfers_per_direction": 30,
@@ -710,33 +705,33 @@
       }
     },
     "n2s": {
-      "source": "benchmarks/data/2026-12-23/testnet-latency-n2s.jsonl",
+      "source": "benchmarks/data/2026-12-24/testnet-latency-n2s.jsonl",
       "total": {
         "n": 30,
-        "median": 127.24,
+        "median": 124.93,
         "median_ci95": [
-          124.12,
-          137.35
+          123.99,
+          126.29
         ],
-        "p90": 149.28,
-        "p99": 177.15,
-        "min": 113.41,
-        "max": 183.85
+        "p90": 134.44,
+        "p99": 146.05,
+        "min": 115.66,
+        "max": 149.72
       },
       "stages": [
         {
           "id": "relay",
           "label": "burn block → header submitted",
           "n": 30,
-          "median": 38.0,
+          "median": 39.99,
           "median_ci95": [
-            33.03,
-            41.03
+            35.85,
+            40.93
           ],
-          "p90": 53.03,
-          "p99": 56.4,
-          "min": 26.91,
-          "max": 57.22
+          "p90": 42.58,
+          "p99": 50.16,
+          "min": 31.66,
+          "max": 53.07
         },
         {
           "id": "window",
@@ -747,10 +742,10 @@
             72.0,
             72.0
           ],
-          "p90": 84.0,
-          "p99": 104.52,
+          "p90": 72.0,
+          "p99": 72.0,
           "min": 72.0,
-          "max": 108.0
+          "max": 72.0
         },
         {
           "id": "delivery",
@@ -761,85 +756,85 @@
             12.0,
             12.0
           ],
-          "p90": 25.2,
-          "p99": 53.04,
+          "p90": 24.0,
+          "p99": 32.52,
           "min": 12.0,
-          "max": 60.0
+          "max": 36.0
         }
       ],
       "gas": [
         {
           "id": "burn",
           "chain": "neutron",
-          "median": 276793,
-          "min": 276757,
-          "max": 276871
+          "median": 276693,
+          "min": 276657,
+          "max": 276702
         },
         {
           "id": "submitHeader",
           "chain": "sepolia",
-          "median": 1078429,
-          "min": 1078169,
-          "max": 1081633
+          "median": 1078482,
+          "min": 1078252,
+          "max": 1081692
         },
         {
           "id": "finalize",
           "chain": "sepolia",
           "median": 484854,
-          "min": 484830,
+          "min": 484842,
           "max": 484854
         },
         {
           "id": "execute",
           "chain": "sepolia",
-          "median": 494488,
-          "min": 463768,
-          "max": 498584
+          "median": 514968,
+          "min": 496536,
+          "max": 548614
         }
       ]
     },
     "s2n": {
-      "source": "benchmarks/data/2026-12-23/testnet-latency-s2n.jsonl",
+      "source": "benchmarks/data/2026-12-24/testnet-latency-s2n.jsonl",
       "total": {
         "n": 30,
-        "median": 1028.55,
+        "median": 1021.37,
         "median_ci95": [
-          967.71,
-          1094.13
+          975.65,
+          1089.99
         ],
-        "p90": 1166.13,
-        "p99": 1199.57,
-        "min": 856.31,
-        "max": 1199.77
+        "p90": 1148.96,
+        "p99": 1204.46,
+        "min": 846.15,
+        "max": 1213.21
       },
       "stages": [
         {
           "id": "proof",
           "label": "lock block → block proven to the light client",
           "n": 30,
-          "median": 1014.59,
+          "median": 1007.43,
           "median_ci95": [
-            948.43,
-            1080.23
+            955.39,
+            1076.03
           ],
-          "p90": 1160.01,
-          "p99": 1188.38,
-          "min": 839.71,
-          "max": 1188.55
+          "p90": 1142.24,
+          "p99": 1191.75,
+          "min": 818.11,
+          "max": 1202.14
         },
         {
           "id": "delivery",
           "label": "proven → executed",
           "n": 30,
-          "median": 16.7,
+          "median": 16.73,
           "median_ci95": [
-            11.21,
-            16.8
+            13.95,
+            22.27
           ],
-          "p90": 22.44,
-          "p99": 27.85,
-          "min": 5.54,
-          "max": 27.87
+          "p90": 27.79,
+          "p99": 31.75,
+          "min": 5.51,
+          "max": 33.27
         }
       ],
       "gas": [
@@ -853,16 +848,16 @@
         {
           "id": "prove",
           "chain": "neutron",
-          "median": 145739,
-          "min": 145434,
-          "max": 145894
+          "median": 145861,
+          "min": 145575,
+          "max": 146016
         },
         {
           "id": "execute",
           "chain": "neutron",
-          "median": 459204,
-          "min": 454702,
-          "max": 464103
+          "median": 456488,
+          "min": 451809,
+          "max": 460451
         }
       ]
     }
@@ -974,8 +969,8 @@
           }
         ],
         "ours": {
-          "value": "127 seconds, with a 60-second window",
-          "source": "benchmarks/data/2026-12-23/testnet-latency-n2s.jsonl"
+          "value": "125 seconds, with a 60-second window",
+          "source": "benchmarks/data/2026-12-24/testnet-latency-n2s.jsonl"
         }
       },
       {
@@ -1000,7 +995,7 @@
         ],
         "ours": {
           "value": "17 minutes",
-          "source": "benchmarks/data/2026-12-23/testnet-latency-s2n.jsonl"
+          "source": "benchmarks/data/2026-12-24/testnet-latency-s2n.jsonl"
         }
       }
     ]

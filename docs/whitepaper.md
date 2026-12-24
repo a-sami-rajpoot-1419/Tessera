@@ -77,9 +77,9 @@ Claims about cost and speed are easy to make and hard to check, so measurement w
 
 | Measurement | Result |
 |---|---:|
-| Cosmos testnet → Sepolia, median of <!-- v:live_samples -->30<!-- /v --> transfers | <!-- v:live_n2s -->127<!-- /v --> s |
+| Cosmos testnet → Sepolia, median of <!-- v:live_samples -->30<!-- /v --> transfers | <!-- v:live_n2s -->125<!-- /v --> s |
 | Sepolia → Cosmos testnet, median of <!-- v:live_samples -->30<!-- /v --> transfers | <!-- v:live_s2n_min -->17<!-- /v --> min |
-| Sepolia gas for one transfer to Sepolia | <!-- v:live_n2s_gas -->2,057,771<!-- /v --> |
+| Sepolia gas for one transfer to Sepolia | <!-- v:live_n2s_gas -->2,078,304<!-- /v --> |
 | Submit and finalize a header, 150 validators | <!-- v:optimistic_150 -->2,409,052<!-- /v --> gas |
 | Check every signature instead, 150 validators | <!-- v:full_150 -->84,513,236<!-- /v --> gas |
 

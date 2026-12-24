@@ -71,9 +71,9 @@ On the public testnets, Sepolia and Fetch.ai's `dorado-1`:
 
 | Measurement | Result |
 |---|---:|
-| `dorado-1` → Sepolia, median time (<!-- v:live_samples -->30<!-- /v --> transfers) | <!-- v:live_n2s -->127<!-- /v --> s |
+| `dorado-1` → Sepolia, median time (<!-- v:live_samples -->30<!-- /v --> transfers) | <!-- v:live_n2s -->125<!-- /v --> s |
 | Sepolia → `dorado-1`, median time (<!-- v:live_samples -->30<!-- /v --> transfers), mostly Ethereum finality | <!-- v:live_s2n_min -->17<!-- /v --> min |
-| Sepolia gas per `dorado-1` → Sepolia transfer | <!-- v:live_n2s_gas -->2,057,771<!-- /v --> |
+| Sepolia gas per `dorado-1` → Sepolia transfer | <!-- v:live_n2s_gas -->2,078,304<!-- /v --> |
 
 On local chains, which use Sepolia's previous gas rules:
 
