@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ApiClientError } from './api';
-import { BURN_TIMEOUT_MS, REFUSED_CHECK_MS, settleBurn, txHash } from './neutron-burn';
+import { BURN_TIMEOUT_MS, REFUSED_CHECK_MS, settleBurn } from './burn-outcome';
+import { txHash } from './neutron-burn';
 import type { BurnStatus } from './types';
 
 /** Runs a burn on a clock that moves only when the code waits. */

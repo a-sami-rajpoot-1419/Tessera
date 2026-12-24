@@ -4,7 +4,8 @@ import { useCallback, useRef, useState } from 'react';
 import { ApiClientError, apiGet, apiPost } from '@/lib/client/api';
 import { usePublicConfig } from '@/lib/client/config';
 import { isKeplrRejection, useNeutronWallet } from '@/lib/client/keplr';
-import { authInfo, burnBody, settleBurn, SIMULATION_GAS, txBase64, txHash, type BurnParams } from '@/lib/client/neutron-burn';
+import { settleBurn } from '@/lib/client/burn-outcome';
+import { authInfo, burnBody, SIMULATION_GAS, txBase64, txHash, type BurnParams } from '@/lib/client/neutron-burn';
 import type { BurnSimulation, BurnStatus, NeutronAccount } from '@/lib/client/types';
 
 // A BridgeMint burn from Keplr: read the account, simulate through the server (which
