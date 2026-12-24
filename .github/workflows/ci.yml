@@ -1,16 +1,31 @@
 name: CI
 
+# One pipeline: a push runs the jobs its files affect and then, on main, deploys the part
+# that changed, the website (Vercel) or the relayers (the server), each on its own. Set-up
+# and switches: docs/operations.md, "Deploy automatically".
 on:
   push:
     branches: [main]
   pull_request:
     branches: [main]
+  # Everything, weekly: new advisories appear without a commit.
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+    inputs:
+      deploy:
+        description: Deploy after the tests
+        type: choice
+        options: [none, site, relayers, both]
+        default: none
 
 permissions:
   contents: read
 
+# A newer push to a pull request replaces its run. Runs on main each finish: each one
+# deploys its own change.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: true
 
 # Toolchains are pinned so CI runs exactly what was verified locally.
@@ -20,10 +35,40 @@ env:
   RUST_TOOLCHAIN: 1.100.1
   GO_VERSION: 1.27.5
   NODE_VERSION: 26
+  COSMWASM_CHECK_VERSION: 3.0.12
+  CARGO_AUDIT_VERSION: 0.23.0
 
 jobs:
+  changes:
+    name: Changes
+    runs-on: ubuntu-latest
+    outputs:
+      evm: ${{ steps.changes.outputs.evm }}
+      cosmwasm: ${{ steps.changes.outputs.cosmwasm }}
+      go: ${{ steps.changes.outputs.go }}
+      frontend: ${{ steps.changes.outputs.frontend }}
+      deploy_files: ${{ steps.changes.outputs.deploy_files }}
+      ship_site: ${{ steps.changes.outputs.ship_site }}
+      ship_relayers: ${{ steps.changes.outputs.ship_relayers }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - id: changes
+        env:
+          ALL: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
+          PUSH: ${{ github.event_name == 'push' }}
+          DEPLOY: ${{ inputs.deploy || 'none' }}
+          # A pull request is always compared with its base: `before` is only its last push, and
+          # a harmless one after a failing one would turn the required check green.
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.sha }}
+        run: scripts/ci/changes.sh | tee -a "$GITHUB_OUTPUT"
+
   contracts-evm:
     name: Solidity
+    needs: changes
+    if: needs.changes.outputs.evm == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -62,6 +107,8 @@ jobs:
 
   contracts-cosmwasm:
     name: CosmWasm
+    needs: changes
+    if: needs.changes.outputs.cosmwasm == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -80,6 +127,19 @@ jobs:
             ~/.cargo/git
             contracts-cosmwasm/target
           key: ${{ runner.os }}-cargo-${{ env.RUST_TOOLCHAIN }}-${{ hashFiles('contracts-cosmwasm/Cargo.lock') }}
+      - name: Compiled audit tools
+        id: rust-tools
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/bin/cosmwasm-check
+            ~/.cargo/bin/cargo-audit
+          key: ${{ runner.os }}-rust-tools-${{ env.RUST_TOOLCHAIN }}-${{ env.COSMWASM_CHECK_VERSION }}-${{ env.CARGO_AUDIT_VERSION }}
+      - name: Build the audit tools
+        if: steps.rust-tools.outputs.cache-hit != 'true'
+        run: |
+          cargo install --locked "cosmwasm-check@$COSMWASM_CHECK_VERSION"
+          cargo install --locked "cargo-audit@$CARGO_AUDIT_VERSION"
       - name: Format
         run: cargo fmt --all -- --check
       - name: Clippy
@@ -95,17 +155,16 @@ jobs:
           git diff --exit-code -- contracts-cosmwasm/artifacts/checksums.txt
       - name: Wasm capability check
         run: |
-          cargo install --locked cosmwasm-check@3.0.12
           cosmwasm-check --available-capabilities "$WASM_CAPABILITIES" artifacts/*.wasm
         env:
           WASM_CAPABILITIES: iterator,staking,stargate,neutron,cosmwasm_1_1,cosmwasm_1_2,cosmwasm_1_3,cosmwasm_1_4,cosmwasm_2_0,cosmwasm_2_1,cosmwasm_2_2
       - name: Dependency audit
-        run: |
-          cargo install --locked cargo-audit@0.23.0
-          cargo audit
+        run: cargo audit
 
   go:
     name: Go (${{ matrix.module }})
+    needs: changes
+    if: needs.changes.outputs.go == 'true'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -152,6 +211,8 @@ jobs:
 
   frontend:
     name: Frontend
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -176,19 +237,39 @@ jobs:
         run: pnpm test
       - name: Diagrams (parse, no drift)
         run: pnpm check:diagrams
-      # The /benchmark page's summary, BENCHMARKS.md and the charts match benchmarks/data.
-      - name: Benchmark report (no drift)
-        working-directory: .
-        run: python3 benchmarks/report.py --check
-      # Figures, tables and diagrams in the docs, the site's copy and versions.txt match
-      # their sources; links resolve; routes, settings and alerts are documented.
-      - name: Documentation (no drift)
-        working-directory: .
-        run: python3 scripts/docs.py --check
       - name: Build
         run: pnpm build
       - name: Dependency audit
         run: pnpm audit
+
+  # The documents quote the contracts, the relayer and the benchmark data, so any change can
+  # make them stale. Seconds, on every push.
+  docs:
+    name: Documentation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # The /benchmark page's summary, BENCHMARKS.md and the charts match benchmarks/data.
+      - name: Benchmark report (no drift)
+        run: python3 benchmarks/report.py --check
+      # Figures, tables and diagrams in the docs, the site's copy and versions.txt match
+      # their sources; links resolve; routes, settings and alerts are documented.
+      - name: Documentation (no drift)
+        run: python3 scripts/docs.py --check
+
+  deploy-files:
+    name: Deployment files
+    needs: changes
+    if: needs.changes.outputs.deploy_files == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Scripts
+        run: git ls-files -z 'scripts/*.sh' deploy/server | xargs -0 shellcheck -S warning
+      - name: Change detection and server deployment (success, refusal, rollback)
+        run: |
+          scripts/ci/changes.test.sh
+          deploy/server/deploy.test.sh
 
   secrets:
     name: Secret scan
@@ -210,16 +291,102 @@ jobs:
           ./gitleaks git --no-banner --redact --exit-code 1 .
 
   # The one check the rules on main require, so jobs can be added or renamed without
-  # changing the rules. It runs even when a job before it failed: a skipped required check
-  # would count as passed.
+  # changing the rules. It runs even when a job before it failed, since a skipped required
+  # check would count as passed. A job skipped because its files did not change is fine.
   passed:
     name: CI passed
-    needs: [contracts-evm, contracts-cosmwasm, go, frontend, secrets]
+    needs: [changes, contracts-evm, contracts-cosmwasm, go, frontend, docs, deploy-files, secrets]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Every job succeeded
+      - name: No job failed
         env:
           FAILED: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
         run: test "$FAILED" = false
+
+  # ─── Deployment ─────────────────────────────────────────────────────────────
+  # Runs on main only, after every check of this run passed, and only while the repository
+  # variable DEPLOY_SITE or DEPLOY_RELAYERS is "true". A failed job fails the run, and GitHub
+  # emails whoever pushed. The secrets belong to the two environments, which accept main alone.
+  # `!cancelled()` is needed: without a status function, GitHub skips a job when any job
+  # before it, however far back, was skipped.
+
+  deploy-site:
+    name: Deploy the website
+    needs: [changes, passed]
+    if: >-
+      !cancelled() && needs.passed.result == 'success' &&
+      github.ref == 'refs/heads/main' && github.event_name != 'pull_request' &&
+      needs.changes.outputs.ship_site == 'true' && vars.DEPLOY_SITE == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: site
+      url: ${{ vars.SITE_URL }}
+    concurrency:
+      group: deploy-site
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Is this still the newest website?
+        id: newest
+        run: if scripts/ci/superseded.sh frontend; then echo "deploy=false"; else echo "deploy=true"; fi | tee -a "$GITHUB_OUTPUT"
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        if: steps.newest.outputs.deploy == 'true'
+        with:
+          package_json_file: frontend/package.json
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: steps.newest.outputs.deploy == 'true'
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      # Every package by its hash, without install scripts, and before any secret is in reach.
+      - name: Vercel CLI
+        if: steps.newest.outputs.deploy == 'true'
+        run: npm ci --prefix scripts/deploy/vercel --ignore-scripts --no-fund --no-audit
+      - name: Build, stage, test, then go live
+        if: steps.newest.outputs.deploy == 'true'
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+          VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
+          SITE_URL: ${{ vars.SITE_URL }}
+          VERCEL_TELEMETRY_DISABLED: "1"
+        run: scripts/deploy/site.sh
+
+  deploy-relayers:
+    name: Deploy the relayers
+    needs: [changes, passed]
+    if: >-
+      !cancelled() && needs.passed.result == 'success' &&
+      github.ref == 'refs/heads/main' && github.event_name != 'pull_request' &&
+      needs.changes.outputs.ship_relayers == 'true' && vars.DEPLOY_RELAYERS == 'true'
+    # The server is ARM too, so the image can be started here before it goes there.
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    environment: relayers
+    concurrency:
+      group: deploy-relayers
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Is this still the newest relayer?
+        id: newest
+        run: |
+          if scripts/ci/superseded.sh relayer deploy/relayers/compose.yml deployments/testnet.json
+          then echo "deploy=false"; else echo "deploy=true"; fi | tee -a "$GITHUB_OUTPUT"
+      - name: Build, start once, push, then roll out
+        if: steps.newest.outputs.deploy == 'true'
+        env:
+          REGISTRY_TOKEN: ${{ github.token }}
+          IMAGE_REPO: ghcr.io/${{ github.repository_owner }}/tessera-relayer
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_KEY: ${{ secrets.DEPLOY_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: scripts/deploy/relayers.sh

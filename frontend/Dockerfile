@@ -35,9 +35,9 @@ FROM node:26-alpine AS runner
 WORKDIR /app
 
 ENV NODE_ENV=production
-# Listen on every interface (Railway requires 0.0.0.0).
+# Listen on every interface of the container.
 ENV HOSTNAME=0.0.0.0
-# PORT is provided by Railway; default to 3000 for local docker run.
+# Many hosts set PORT themselves; 3000 otherwise.
 ENV PORT=3000
 
 # Standalone output bundles only the modules actually imported. The server runs as the

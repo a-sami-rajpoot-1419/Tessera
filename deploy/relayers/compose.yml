@@ -10,12 +10,17 @@ name: tessera
 
 x-operator: &operator
   build: ../../relayer
-  image: tessera-relayer
+  # On the server: the image CI built, by digest (deploy/server/deploy). Elsewhere: a local build.
+  image: ${TESSERA_RELAYER_IMAGE:-tessera-relayer}
   restart: unless-stopped
   read_only: true
   cap_drop: [ALL]
   security_opt: ["no-new-privileges:true"]
-  mem_limit: 512m
+  # Measured use is about 1% of a core and 25 MB each. The limits keep a fault here from
+  # taking the server from its other projects.
+  mem_limit: 256m
+  cpus: 0.5
+  pids_limit: 256
   volumes:
     - ../../deployments:/etc/tessera/deployments:ro
   logging:

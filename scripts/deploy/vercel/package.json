@@ -1,0 +1,9 @@
+{
+  "name": "tessera-deploy-tools",
+  "private": true,
+  "description": "The Vercel CLI the pipeline deploys with, locked by hash (package-lock.json).",
+  "license": "Apache-2.0",
+  "dependencies": {
+    "vercel": "69.10.0"
+  }
+}

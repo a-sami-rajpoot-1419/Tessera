@@ -66,3 +66,6 @@ deployments/rehearsal.json
 deployments/records/rehearsal.json
 # Key files of testnet deployments (relayer/cmd/tessera-keys)
 .secrets/
+
+# Vercel CLI: project link, pulled settings and build output.
+.vercel/

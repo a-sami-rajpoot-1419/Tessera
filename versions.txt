@@ -12,8 +12,8 @@ optimizer:      cosmwasm/optimizer@sha256:7e0b9229c1a4118d0c9a2af2e7f5d95a91f264
 neutrond:       v11.1.0
 slither:        0.11.6
 halmos:         0.3.3
-cosmwasm-check: 3.0.12
-cargo-audit:    0.23.0
+cosmwasm-check: $COSMWASM_CHECK_VERSION"
+cargo-audit:    $CARGO_AUDIT_VERSION"
 staticcheck:    v0.8.2
 govulncheck:    v1.11.0
 gitleaks:       8.30.1
