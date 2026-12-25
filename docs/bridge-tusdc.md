@@ -2,7 +2,7 @@
 
 This guide shows how to get test tokens and move them in either direction with the website. tUSDC is a test token with no value.
 
-The contracts are live on Sepolia and Fetch.ai's testnet, but the website is not public yet. Until it is, you can follow this guide on a [local run](getting-started.md). On the public deployment, the chain this guide calls Neutron is Fetch.ai's `dorado-1`.
+The contracts are live on Sepolia and Fetch.ai's testnet, and the app is at [tessera-bridge.vercel.app/tusdc](https://tessera-bridge.vercel.app/tusdc). You can also follow this guide on a [local run](getting-started.md). On the public deployment, the chain this guide calls Neutron is Fetch.ai's `dorado-1`.
 
 ## Before you start
 

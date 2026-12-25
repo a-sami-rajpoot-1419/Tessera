@@ -72,7 +72,7 @@ The [threat model](threat-model.md) goes through each assumption and what happen
 | Contracts on both chains, relayer, website | Built and tested |
 | Neutron → Sepolia transfer | Runs end to end on local chains and public testnets |
 | Sepolia → Neutron transfer | Runs end to end on public testnets. The local network has no beacon chain, so there each step is tested with recorded Sepolia data. |
-| Public testnet deployment of v2 | Contracts live, with transfers in both directions ([evidence](demo-evidence.md)). The website is not public yet. |
+| Public testnet deployment of v2 | Contracts live, with transfers in both directions ([evidence](demo-evidence.md)). The website is at [tessera-bridge.vercel.app](https://tessera-bridge.vercel.app). |
 | External audit | Not done. The project's own review is in the [security review](security-review.md). |
 
 ## Where to go next
