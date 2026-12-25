@@ -40,4 +40,4 @@ ships() { # key target regex
   echo "$1=$v"
 }
 ships ship_site site '^frontend/'
-ships ship_relayers relayers '^(relayer/|deploy/relayers/compose\.yml$|deployments/testnet\.json$)'
+ships ship_relayers relayers '^(relayer/|deployments/testnet\.json$)'

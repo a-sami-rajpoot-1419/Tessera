@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"math/big"
@@ -52,6 +53,15 @@ func (a *attacker) serveRequests(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	// During an update two copies overlap, and both would top up the bond.
+	claim, err := store.NewClaim(ctx, pool, a.sender.Address().Hex())
+	if err != nil {
+		return nil //nolint:nilerr // interrupted while waiting
+	}
+	ctx, stop := context.WithCancelCause(ctx)
+	kept := make(chan struct{})
+	go func() { defer close(kept); stop(claim.Keep(ctx)) }()
+	defer func() { stop(nil); <-kept; claim.Close() }()
 	d := &demo{
 		q: st, address: a.sender.Address().Bytes(), now: time.Now, bond: a.ensureBond,
 		// The header is always the chain's own: with every watcher down it would finalize a
@@ -67,6 +77,9 @@ func (a *attacker) serveRequests(ctx context.Context) error {
 		}
 		select {
 		case <-ctx.Done():
+			if err := context.Cause(ctx); errors.Is(err, store.ErrClaimLost) {
+				return err
+			}
 			return nil
 		case <-tick.C:
 		}

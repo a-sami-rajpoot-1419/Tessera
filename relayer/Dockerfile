@@ -46,7 +46,7 @@ CMD ["-serve"]
 
 # ─── Runtime ──────────────────────────────────────────────────────────────────
 
-FROM alpine:3.22
+FROM alpine:3.22 AS relayer
 
 # TLS roots for https endpoints, from the builder image's bundle: the binary needs nothing
 # else from the OS (it loads no time zones), so the runtime stage installs no packages.

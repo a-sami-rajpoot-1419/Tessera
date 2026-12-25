@@ -10,8 +10,7 @@ name: tessera
 
 x-operator: &operator
   build: ../../relayer
-  # On the server: the image CI built, by digest (deploy/server/deploy). Elsewhere: a local build.
-  image: ${TESSERA_RELAYER_IMAGE:-tessera-relayer}
+  image: tessera-relayer
   restart: unless-stopped
   read_only: true
   cap_drop: [ALL]

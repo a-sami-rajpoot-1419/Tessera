@@ -278,6 +278,9 @@ func Pending(ctx context.Context, pool *pgxpool.Pool) ([]string, error) {
 	return pending, nil
 }
 
+// maxConns is more than a relayer uses at once.
+const maxConns = 4
+
 // Open connects to Postgres and checks the connection. The URL must request TLS
 // for any non-local host; Supabase URLs carry sslmode=require.
 func Open(ctx context.Context, url string) (*pgxpool.Pool, error) {
@@ -289,6 +292,9 @@ func Open(ctx context.Context, url string) (*pgxpool.Pool, error) {
 		// pgx error messages can echo the URL; never wrap them.
 		return nil, errors.New("database URL is not a valid Postgres connection string")
 	}
+	// pgx opens up to one connection per processor of the host, which on a large shared host
+	// would use up a small database's limit.
+	cfg.MaxConns = min(cfg.MaxConns, maxConns)
 	pool, err := pgxpool.NewWithConfig(ctx, cfg)
 	if err != nil {
 		return nil, fmt.Errorf("create pool: %w", err)
