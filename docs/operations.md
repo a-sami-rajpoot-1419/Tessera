@@ -122,7 +122,7 @@ What each service runs is in `relayers.sh`. On Railway's Free plan, usage beyond
 
 **Switch on or off:** `scripts/deploy/github-setup.sh on site`, or `off`, and the same for `relayers`. To deploy without a change, start the CI workflow by hand and choose what to deploy.
 
-**Hourly check:** switching the website on also starts [`live.yml`](../.github/workflows/live.yml). Every hour it checks the pages, that both chains are indexed up to date, that a relayer is online and that the light client is not frozen. GitHub emails you when it fails. It is not a pager: a forged header must be caught by a watcher within its window.
+**Regular check:** switching the website on also starts [`live.yml`](../.github/workflows/live.yml). GitHub is asked to run it every hour, but starts it late or skips it when busy. It checks the pages, that both chains are indexed up to date, that a relayer is online and that the light client is not frozen. GitHub emails you when it fails. It is not a pager: a forged header must be caught by a watcher within its window.
 
 **Go back by hand:**
 

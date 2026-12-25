@@ -1,6 +1,6 @@
 # Security review: v2 contracts
 
-This record covers the v2 message layer and the tUSDC application: what was reviewed, which tools ran with which versions, every finding, and how each was resolved. A section is added for every later contract phase. Rerun the whole audit with `make audit`.
+This record covers the v2 message layer and the tUSDC application: what was reviewed, which tools ran with which versions, every finding, and how each was resolved. Later phases have sections of their own, and the [last one](#8-final-review-phase-11) covers the whole system. Rerun the whole audit with `make audit`.
 
 **Status labels:** *fixed* (changed, with a test), *accepted* (kept as is, reason given), *false positive* (the tool's premise does not hold; reason given).
 
@@ -258,3 +258,53 @@ No High or Medium finding is open.
 
 - A full Sepolia → Neutron message through the real light client needs a commitment written by a deployed Sepolia outbox in a finalized block. It cannot run on local chains, where the inbox is tested with real MPT proofs and a stand-in client (§2), and the light client with real Sepolia data and a real storage proof. On the public testnets it has run ([transactions](demo-evidence.md)).
 - The BLS host functions are trusted as part of wasmvm (cosmwasm-crypto 3.0.12).
+
+## 8. Final review (phase 11)
+
+Done on 2026-12-25 at commit `2f3a867`, by the project itself. It is not an external audit.
+
+### Scope
+
+- Read in full: the Solidity contracts except `Ed25519` and `Sha512`, whose evidence is in §6; the CosmWasm contracts and the `mpt` package; the relayer's watcher, executor, header relay and account claim; the website's request handling and write endpoints.
+- Checked in part: the build and deployment pipeline, and the live website, database and relayers.
+
+### Tools and results
+
+| Tool | Result |
+|---|---|
+| forge test | 146 passed, 0 failed |
+| forge coverage | `src/`: 100% of lines, statements, branches and functions |
+| slither | 0 results |
+| aderyn | no new kind of finding; those listed are covered by §3 and §6 |
+| semgrep `p/smart-contracts` | gas-style suggestions only |
+| halmos | 6 properties hold |
+| echidna, medusa | 7 properties hold in each (50,000 calls per echidna run; medusa past 100,000) |
+| cargo test, clippy, cargo audit | 39 passed; no warnings; no new advisory (C-1 and C-2 stand) |
+| go test with the race detector, staticcheck | relayer and tools pass; no warnings |
+| govulncheck | 0 vulnerabilities in code that is called (F-2) |
+| Website tests, type check, lint, pnpm audit | 143 passed; no warnings; no known vulnerability |
+| gitleaks, whole history | no leaks in 132 commits |
+
+### Findings
+
+| ID | Source | Finding | Status |
+|---|---|---|---|
+| F-1 | code review | The contracts accept a transfer larger than the destination's hourly limit, which then cannot be delivered until the owner raises the limit. The website refuses one and the relayer raises `above_capacity`, but the user guide did not say so. | **Fixed** in the documentation. The behaviour is by design (SPEC §8.3): neither chain can read the other's limit. |
+| F-2 | govulncheck | GO-2025-3442, a block-sync flaw in the required CometBFT module | **Accepted**: it affects nodes. The relayer uses the module's types and light-client checks and never syncs blocks. |
+| F-3 | Supabase advisor | `public.rls_auto_enable()` can be executed by the public roles | **False positive**: it returns `event_trigger`, so Postgres refuses to run it as a query. The hosting provider created it. The public roles can write to none of this project's tables. |
+| F-4 | operations | GitHub started the hourly check of the live site 3 times in 17 hours | **Accepted**: the schedule is best effort on GitHub's side, and the operations guide now says so. Safety does not depend on it. |
+| F-5 | code review | The account claim is a database lock, so whoever can log in to the database can keep a relayer from starting | **Accepted**: this can delay delivery, not forge a message. The login is the relayer's own secret or the website's. |
+
+No High or Medium finding is open.
+
+### Live checks
+
+- **Hostile requests** to the website's API were all refused with the intended error: malformed and oversized bodies, script and SQL text in parameters, an out-of-range limit, a transaction that is not a burn, and an attack request without the human check.
+- **Security headers** are present on pages and API responses, with a content policy that allows scripts by nonce only.
+- **The attack demonstration** ran on the hosted services, and operator B slashed the forger after 12 seconds ([transactions](demo-evidence.md#the-hosted-deployment)).
+
+### Not covered
+
+- An external audit.
+- Freeze and recovery on the live contracts.
+- The website's own error log at its host.

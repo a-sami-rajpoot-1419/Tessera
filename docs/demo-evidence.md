@@ -50,8 +50,18 @@ Sepolia's current rules charge more than the rules the [benchmarks](../BENCHMARK
 | 30 transfers Fetch.ai → Sepolia, 1 tUSDC each | All delivered. Times and gas are in the [benchmark](../BENCHMARKS.md#latency-and-gas-on-the-public-testnets) | first: burn [`745EDFE2…`](https://companion.fetch.ai/dorado-1/transactions/745EDFE2A46588087EB2E5C82FBA3603784FDCC74ABC8BD19FC2156A9541FDE9), delivery [`0x496f10d2…`](https://sepolia.etherscan.io/tx/0x496f10d2667eaac4ed711b010d3e5fa198123c4d76d0ed641c84680bf4f6afb6) |
 | 30 transfers Sepolia → Fetch.ai, 1 tUSDC each, at the same time | All delivered | first: lock [`0x6d88d546…`](https://sepolia.etherscan.io/tx/0x6d88d546ba5239751e3b2b84554a1db4d3855adf4d20db023d953f8f96e49a15), delivery [`84AA76EE…`](https://companion.fetch.ai/dorado-1/transactions/84AA76EE3CEE1CB4F34A16D89748473E18481ADC6321504FB1931D97863AA915) |
 
+## The hosted deployment
+
+Since 2026-12-25 the relayers and the attacker's service run on Railway, and the website on Vercel. This ran on them that day, with nothing relaying from the author's computer:
+
+| Scenario | Result | Transactions |
+|---|---|---|
+| Fetch.ai → Sepolia, 1 tUSDC | Delivered by operator B in 132 s | delivery [`0x82b280e0…`](https://sepolia.etherscan.io/tx/0x82b280e06c4938871b21748edb9ddc20636eb1b8cd3f65e5ba1280affd20ffb1) |
+| Sepolia → Fetch.ai, 1 tUSDC | Delivered by operator B in 1,075 s | delivery [`2A5303CC…`](https://companion.fetch.ai/dorado-1/transactions/2A5303CCA6BAB7BDA09EEEB6109E6F1E398C544731DA86E13D0F74F85FFEBFA0) |
+| "Forge a header", pressed on the website | Challenged 12 s later by operator B. The attacker lost its 0.01 ETH bond | forged header [`0xafa38077…`](https://sepolia.etherscan.io/tx/0xafa3807714262751913bea1697ae6c971f5761f558c0a576b2600b230e1bb12c), challenge [`0xe643b4b5…`](https://sepolia.etherscan.io/tx/0xe643b4b55875dd13495419f72d4c44d30a0196776e44c54e9e082a9a9de10998) |
+| The Ethereum light client moves to the next sync committee | Accepted, signed by 481 of 512 members | [`29EB156B…`](https://companion.fetch.ai/dorado-1/transactions/29EB156BCF6CE2D5D47D3351C3692066057E0ACFCC0282E5D06EA1549F7F19AE) |
+
 ## Not run here
 
 - A freeze and recovery of the live light client. It is covered by the local end-to-end run.
-- A sync-committee rotation on `dorado-1`. The next committee was learned; the period has not changed since.
 - Transfers by people outside the project.
