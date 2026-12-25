@@ -122,10 +122,12 @@ export function Overview() {
             </div>
           )}
           {relayers && relayers.length > 0 && (
-            <RelayersTable
-              relayers={relayers.slice(0, 10)}
-              heads={{ sepolia: o?.index.sepolia.head ?? null, neutron: o?.index.neutron.head ?? null }}
-            />
+            <div className="overflow-x-auto rounded-[10px] border border-stone-800 bg-stone-900">
+              <RelayersTable
+                relayers={relayers.slice(0, 10)}
+                heads={{ sepolia: o?.index.sepolia.head ?? null, neutron: o?.index.neutron.head ?? null }}
+              />
+            </div>
           )}
         </div>
       </div>
@@ -145,11 +147,13 @@ export function Overview() {
             </p>
           )}
           {hdr.data && hdr.data.headers.length > 0 && (
-            <HeadersTable
-              headers={hdr.data.headers}
-              windowSeconds={o?.params.lightClient.challengeWindowSeconds ?? null}
-              relayers={byAddress}
-            />
+            <div className="overflow-x-auto rounded-[10px] border border-stone-800 bg-stone-900">
+              <HeadersTable
+                headers={hdr.data.headers}
+                windowSeconds={o?.params.lightClient.challengeWindowSeconds ?? null}
+                relayers={byAddress}
+              />
+            </div>
           )}
         </div>
       </div>

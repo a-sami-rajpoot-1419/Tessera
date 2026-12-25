@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useId, useState } from 'react';
 import { isAddress } from 'viem';
 import { Hash } from '@/components/ui/Hash';
+import { ListBox, PAGE_ROWS } from '@/components/ui/ListBox';
 import { LiveError } from '@/components/ui/LiveNote';
 import { Notice } from '@/components/ui/Notice';
 import { Eyebrow } from '@/components/ui/Section';
@@ -24,9 +25,13 @@ const STAGE: Record<string, { label: string; cls: string }> = {
   executed: { label: '✓ EXECUTED', cls: 'text-emerald-400' },
 };
 
-/** Transfers of one account, polled while the page is open. */
-function useAccountTransfers(account: string | null) {
-  return useLive<TransfersResponse>(account ? `/api/v1/tusdc/transfers?account=${encodeURIComponent(account)}&limit=50` : null, 10_000);
+/** The most transfers of one account the API lists. */
+const MAX_LISTED = 200;
+
+/** One account's newest transfers up to and including `page`, and one more to tell if there is a next. */
+function useAccountTransfers(account: string | null, page: number) {
+  const limit = Math.min(MAX_LISTED, (page + 1) * PAGE_ROWS + 1);
+  return useLive<TransfersResponse>(account ? `/api/v1/tusdc/transfers?account=${encodeURIComponent(account)}&limit=${limit}` : null, 10_000);
 }
 
 export function TransfersPage({ watch }: { watch: string | null }) {
@@ -39,8 +44,12 @@ export function TransfersPage({ watch }: { watch: string | null }) {
   const keplr = useNeutronWallet();
   const ov = useLive<TusdcOverview>('/api/v1/tusdc/overview', 0);
   const watched = watch && (isAddress(watch, { strict: false }) || isCosmosAddress(watch)) ? watch : null;
-  const a = useAccountTransfers(watched ?? evm.account);
-  const b = useAccountTransfers(watched ? null : keplr.address);
+  const listKey = watched ?? `${evm.account} ${keplr.address}`;
+  // Another account's list starts at its first page.
+  const [paging, setPaging] = useState({ listKey, page: 0 });
+  const page = paging.listKey === listKey ? paging.page : 0;
+  const a = useAccountTransfers(watched ?? evm.account, page);
+  const b = useAccountTransfers(watched ? null : keplr.address, page);
   const [lookup, setLookup] = useState('');
   const [lookupError, setLookupError] = useState<string | null>(null);
   const inputId = useId();
@@ -48,7 +57,11 @@ export function TransfersPage({ watch }: { watch: string | null }) {
 
   const byId = new Map<string, TransferSummary>();
   for (const t of [...(a.data?.transfers ?? []), ...(b.data?.transfers ?? [])]) byId.set(t.id, t);
-  const rows = [...byId.values()].sort((x, y) => Date.parse(y.sent.at) - Date.parse(x.sent.at));
+  // Both accounts' lists are merged here, so a page is cut from the merged list. Past
+  // MAX_LISTED one list could miss rows the other has, so paging stops there.
+  const all = [...byId.values()].sort((x, y) => Date.parse(y.sent.at) - Date.parse(x.sent.at)).slice(0, MAX_LISTED);
+  const rows = all.slice(page * PAGE_ROWS, (page + 1) * PAGE_ROWS);
+  const hasMore = all.length > (page + 1) * PAGE_ROWS;
   const accounts = watched ? [watched] : [evm.account, keplr.address].filter((x): x is NonNullable<typeof x> => Boolean(x));
   const loading = a.loading || b.loading;
 
@@ -119,9 +132,9 @@ export function TransfersPage({ watch }: { watch: string | null }) {
           <div className="font-display text-[26px] text-stone-100">Connect a wallet, or look one up</div>
           <p className="mt-2 text-sm text-stone-400">Connect your Sepolia wallet or Keplr above to list your transfers.</p>
         </div>
-      ) : loading && rows.length === 0 ? (
+      ) : loading && all.length === 0 ? (
         <div aria-busy="true" className="skeleton mt-6 h-40 rounded-[10px]" />
-      ) : rows.length === 0 ? (
+      ) : all.length === 0 ? (
         <div className="mt-6 rounded-[10px] border border-dashed border-stone-700 p-6 text-center">
           <div className="font-display text-[26px] text-stone-100">No transfers yet</div>
           <p className="mt-2 text-sm text-stone-400">
@@ -130,51 +143,61 @@ export function TransfersPage({ watch }: { watch: string | null }) {
           </p>
         </div>
       ) : (
-        <div className="mt-6 overflow-x-auto rounded-[10px] border border-stone-800 bg-stone-900">
-          <table className="data-table min-w-[980px]" data-source="index">
-            <thead>
-              <tr>
-                <th scope="col" className="w-[18%]">DIRECTION</th>
-                <th scope="col" className="w-[15%]">AMOUNT</th>
-                <th scope="col" className="w-[15%]">STAGE</th>
-                <th scope="col" className="w-[13%]">SENT</th>
-                <th scope="col" className="w-[23%]">TRANSACTIONS</th>
-                <th scope="col" className="w-[16%]">TRANSFER</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((t) => {
-                const s = STAGE[t.stage] ?? { label: t.stage.toUpperCase(), cls: 'text-stone-400' };
-                const fromSepolia = t.direction === 'sepolia-to-neutron';
-                const [srcUrl, dstUrl] = fromSepolia ? [sepoliaTxUrl, neutronTxUrl] : [neutronTxUrl, sepoliaTxUrl];
-                return (
-                  <tr key={t.id}>
-                    <td>{fromSepolia ? `Sepolia → ${cosmos}` : `${cosmos} → Sepolia`}</td>
-                    <td className="font-mono">{decimals === null || t.amount === null ? '—' : units(t.amount, decimals)} tUSDC</td>
-                    <td className={`font-mono text-xs ${s.cls}`}>{s.label}</td>
-                    <td title={t.sent.at}>{ago(t.sent.at, now)}</td>
-                    <td className="text-sm">
-                      <div>
-                        <span className="text-xs text-stone-500">sent </span>
-                        <Hash value={t.sent.tx} href={srcUrl(cfg, t.sent.tx)} />
-                      </div>
-                      {t.executed && (
-                        <div className="mt-1">
-                          <span className="text-xs text-stone-500">delivered </span>
-                          <Hash value={t.executed.tx} href={dstUrl(cfg, t.executed.tx)} />
+        <div className="mt-6">
+          <ListBox
+            label="Transfers"
+            page={page}
+            rows={rows.length}
+            hasMore={hasMore}
+            onPage={(next) => setPaging({ listKey, page: next })}
+            busy={a.turning || b.turning}
+            note={all.length === MAX_LISTED && !hasMore && 'older transfers are not listed; look one up by its ID'}
+          >
+            <table className="data-table min-w-[980px]" data-source="index">
+              <thead>
+                <tr>
+                  <th scope="col" className="w-[18%]">DIRECTION</th>
+                  <th scope="col" className="w-[15%]">AMOUNT</th>
+                  <th scope="col" className="w-[15%]">STAGE</th>
+                  <th scope="col" className="w-[13%]">SENT</th>
+                  <th scope="col" className="w-[23%]">TRANSACTIONS</th>
+                  <th scope="col" className="w-[16%]">TRANSFER</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((t) => {
+                  const s = STAGE[t.stage] ?? { label: t.stage.toUpperCase(), cls: 'text-stone-400' };
+                  const fromSepolia = t.direction === 'sepolia-to-neutron';
+                  const [srcUrl, dstUrl] = fromSepolia ? [sepoliaTxUrl, neutronTxUrl] : [neutronTxUrl, sepoliaTxUrl];
+                  return (
+                    <tr key={t.id}>
+                      <td>{fromSepolia ? `Sepolia → ${cosmos}` : `${cosmos} → Sepolia`}</td>
+                      <td className="font-mono">{decimals === null || t.amount === null ? '—' : units(t.amount, decimals)} tUSDC</td>
+                      <td className={`font-mono text-xs ${s.cls}`}>{s.label}</td>
+                      <td title={t.sent.at}>{ago(t.sent.at, now)}</td>
+                      <td className="text-sm">
+                        <div>
+                          <span className="text-xs text-stone-500">sent </span>
+                          <Hash value={t.sent.tx} href={srcUrl(cfg, t.sent.tx)} />
                         </div>
-                      )}
-                    </td>
-                    <td>
-                      <Link href={appHref(cfg, 'tusdc', `/transfers/${t.id}`)} className="font-mono">
-                        {short(t.id)} →
-                      </Link>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+                        {t.executed && (
+                          <div className="mt-1">
+                            <span className="text-xs text-stone-500">delivered </span>
+                            <Hash value={t.executed.tx} href={dstUrl(cfg, t.executed.tx)} />
+                          </div>
+                        )}
+                      </td>
+                      <td>
+                        <Link href={appHref(cfg, 'tusdc', `/transfers/${t.id}`)} className="font-mono">
+                          {short(t.id)} →
+                        </Link>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </ListBox>
         </div>
       )}
     </>

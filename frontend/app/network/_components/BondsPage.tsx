@@ -1,7 +1,9 @@
 'use client';
 
 import Link from 'next/link';
+import { useState } from 'react';
 import { Hash } from '@/components/ui/Hash';
+import { ListBox, PAGE_ROWS } from '@/components/ui/ListBox';
 import { Freshness, LiveError } from '@/components/ui/LiveNote';
 import { Eyebrow, SectionRule } from '@/components/ui/Section';
 import { Stat, StatRow } from '@/components/ui/Stat';
@@ -15,7 +17,8 @@ import { operatorName, useRelayers } from './operators';
 export function BondsPage() {
   const cfg = usePublicConfig();
   const ov = useLive<NetworkOverview>('/api/v1/network/overview', 15_000);
-  const sl = useLive<SlashesResponse>('/api/v1/network/slashes?limit=100', 15_000);
+  const [page, setPage] = useState(0);
+  const sl = useLive<SlashesResponse>(`/api/v1/network/slashes?limit=${PAGE_ROWS}&offset=${page * PAGE_ROWS}`, 15_000);
   const { byAddress } = useRelayers(30_000);
   const b = ov.data?.params.bonds;
   const w = ov.data?.params.lightClient.challengeWindowSeconds;
@@ -75,13 +78,20 @@ export function BondsPage() {
           <LiveError live={sl} what="the slash history" />
           <SepoliaUnread sepoliaLive={sl.data?.sepoliaLive} />
           {sl.loading && <div aria-hidden="true" className="skeleton h-32 rounded-[10px]" />}
-          {sl.data && sl.data.slashes.length === 0 && (
+          {sl.data && sl.data.slashes.length === 0 && page === 0 && (
             <p className="rounded-[10px] border border-stone-800 bg-stone-900 p-6 text-stone-400">
               No relayer has been slashed on this network.
             </p>
           )}
-          {sl.data && sl.data.slashes.length > 0 && (
-            <div className="overflow-x-auto rounded-[10px] border border-stone-800 bg-stone-900">
+          {sl.data && (sl.data.slashes.length > 0 || page > 0) && (
+            <ListBox
+              label="Slash history"
+              page={page}
+              rows={sl.data.slashes.length}
+              hasMore={sl.data.hasMore}
+              onPage={setPage}
+              busy={sl.turning}
+            >
               <table className="data-table min-w-[980px]">
                 <thead>
                   <tr>
@@ -129,7 +139,7 @@ export function BondsPage() {
                   ))}
                 </tbody>
               </table>
-            </div>
+            </ListBox>
           )}
         </div>
       </div>

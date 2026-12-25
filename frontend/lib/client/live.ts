@@ -57,6 +57,8 @@ export type Live<T> = {
   /** When `data` was read, in ms since the epoch; 0 before the first success. */
   updatedAt: number;
   loading: boolean;
+  /** `data` is another page of the same list, on screen until the one asked for arrives. */
+  turning: boolean;
   /** Polling stopped after failing for GIVE_UP_MS. */
   gaveUp: boolean;
   retry: () => void;
@@ -86,6 +88,19 @@ function failureRun(query: Tracked | undefined): { since: number; failures: numb
   return { since: run.since, failures: s.errorUpdateCount - run.base };
 }
 
+/** Whether two paths differ only in which page of the list they ask for. */
+export function sameList(a: string | null | undefined, b: string | null): boolean {
+  if (!a || !b) return false;
+  const bare = (path: string) => {
+    const [route, search] = path.split('?');
+    const q = new URLSearchParams(search);
+    q.delete('limit');
+    q.delete('offset');
+    return `${route}?${q}`;
+  };
+  return bare(a) === bare(b);
+}
+
 /** Polls `path` every `everyMs` (0 = read once) with the policy above. */
 export function useLive<T>(path: string | null, everyMs: number): Live<T> {
   const key = ['api', path];
@@ -93,6 +108,7 @@ export function useLive<T>(path: string | null, everyMs: number): Live<T> {
     queryKey: key,
     queryFn: ({ signal }) => apiGet<T>(path as string, signal),
     enabled: path !== null,
+    placeholderData: (previous, query) => (sameList(query?.queryKey[1] as string | null, path) ? previous : undefined),
     refetchInterval: everyMs
       ? (query) => {
           // Measured to the latest failure, so polling stops GIVE_UP_MS after the first one.
@@ -108,6 +124,7 @@ export function useLive<T>(path: string | null, everyMs: number): Live<T> {
     error: asClientError(q.error),
     updatedAt: q.dataUpdatedAt,
     loading: q.isPending && path !== null,
+    turning: q.isPlaceholderData,
     gaveUp: run !== null && q.errorUpdatedAt - run.since >= GIVE_UP_MS,
     retry: () => {
       if (query) runs.delete(query);

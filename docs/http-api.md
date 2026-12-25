@@ -5,7 +5,7 @@ The website serves a read API under `/api/v1`. It is what the site itself uses. 
 ## Conventions
 
 - Responses are JSON. Token and ETH amounts are strings in base units.
-- List routes accept `limit`.
+- List routes accept `limit`. Headers, slashes and a relayer's activity also accept `offset`, and say in `hasMore` whether older rows follow.
 - Every response has an `x-request-id` header. Errors repeat it as `ref`:
 
   ```json

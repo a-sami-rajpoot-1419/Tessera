@@ -1,6 +1,8 @@
 'use client';
 
 import Link from 'next/link';
+import { useState } from 'react';
+import { ListBox, PAGE_ROWS } from '@/components/ui/ListBox';
 import { Freshness, LiveError } from '@/components/ui/LiveNote';
 import { Eyebrow, SectionRule } from '@/components/ui/Section';
 import { appHref, usePublicConfig } from '@/lib/client/config';
@@ -15,6 +17,10 @@ export function RelayersPage() {
   const { live } = useRelayers(10_000);
   const ov = useLive<NetworkOverview>('/api/v1/network/overview', 10_000);
   const relayers = live.data?.relayers;
+  const [asked, setPage] = useState(0);
+  // The list can shrink while a late page is open.
+  const page = Math.min(asked, Math.max(0, Math.ceil((relayers?.length ?? 0) / PAGE_ROWS) - 1));
+  const shown = relayers?.slice(page * PAGE_ROWS, (page + 1) * PAGE_ROWS) ?? [];
   const online = relayers?.filter((r) => r.online).length;
   return (
     <>
@@ -40,10 +46,18 @@ export function RelayersPage() {
             </div>
           )}
           {relayers && relayers.length > 0 && (
-            <RelayersTable
-              relayers={relayers}
-              heads={{ sepolia: ov.data?.index.sepolia.head ?? null, neutron: ov.data?.index.neutron.head ?? null }}
-            />
+            <ListBox
+              label="Relayers"
+              page={page}
+              rows={shown.length}
+              hasMore={(page + 1) * PAGE_ROWS < relayers.length}
+              onPage={setPage}
+            >
+              <RelayersTable
+                relayers={shown}
+                heads={{ sepolia: ov.data?.index.sepolia.head ?? null, neutron: ov.data?.index.neutron.head ?? null }}
+              />
+            </ListBox>
           )}
         </div>
       </div>

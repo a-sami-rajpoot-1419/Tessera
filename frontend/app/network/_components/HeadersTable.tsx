@@ -65,7 +65,6 @@ export function HeadersTable({
   const now = useNow();
   const who = (a: string | null) => operatorName(relayers, a) ?? (a ? short(a) : 'unknown');
   return (
-    <div className="overflow-x-auto rounded-[10px] border border-stone-800 bg-stone-900">
       <table className="data-table min-w-[980px]">
         <thead>
           <tr>
@@ -107,6 +106,5 @@ export function HeadersTable({
           ))}
         </tbody>
       </table>
-    </div>
   );
 }
