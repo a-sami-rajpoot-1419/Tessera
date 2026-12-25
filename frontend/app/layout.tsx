@@ -48,7 +48,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   // page is rendered per request. This opts every page into that.
   await connection();
   return (
-    <html lang="en" className={`${instrumentSerif.variable} h-full`} suppressHydrationWarning>
+    // data-scroll-behavior: Next.js turns smooth scrolling off while it opens a page. Without it
+    // the scroll to the top is still animating when Next.js checks it, and the page opens lower down.
+    <html lang="en" data-scroll-behavior="smooth" className={`${instrumentSerif.variable} h-full`} suppressHydrationWarning>
       <body className="min-h-full flex flex-col bg-[#0c0a09] text-stone-100 antialiased">{children}</body>
     </html>
   );
