@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { ListBox, PAGE_ROWS } from '@/components/ui/ListBox';
 import { Freshness, LiveError } from '@/components/ui/LiveNote';
 import { Eyebrow, SectionRule } from '@/components/ui/Section';
 import { duration } from '@/lib/client/format';
@@ -24,7 +25,11 @@ const FILTERS = [
 export function HeadersPage() {
   const cosmos = useCosmosName();
   const [status, setStatus] = useState<(typeof FILTERS)[number]['value']>(null);
-  const live = useLive<HeadersResponse>(`/api/v1/network/headers?limit=100${status ? `&status=${status}` : ''}`, 5_000);
+  const [page, setPage] = useState(0);
+  const live = useLive<HeadersResponse>(
+    `/api/v1/network/headers?limit=${PAGE_ROWS}&offset=${page * PAGE_ROWS}${status ? `&status=${status}` : ''}`,
+    5_000,
+  );
   const ov = useLive<NetworkOverview>('/api/v1/network/overview', 30_000);
   const { byAddress } = useRelayers(30_000);
   const w = ov.data?.params.lightClient.challengeWindowSeconds;
@@ -44,7 +49,10 @@ export function HeadersPage() {
             key={f.label}
             type="button"
             aria-pressed={status === f.value}
-            onClick={() => setStatus(f.value)}
+            onClick={() => {
+              setStatus(f.value);
+              setPage(0);
+            }}
             className={cn(
               'min-h-11 rounded-full border px-4 text-sm',
               status === f.value ? 'border-orange-400 text-stone-100' : 'border-stone-700 text-stone-400 hover:text-stone-100',
@@ -62,13 +70,22 @@ export function HeadersPage() {
           <LiveError live={live} what="the headers" />
           <SepoliaUnread sepoliaLive={live.data?.sepoliaLive} />
           {live.loading && <div aria-hidden="true" className="skeleton h-40 rounded-[10px]" />}
-          {live.data && live.data.headers.length === 0 && (
+          {live.data && live.data.headers.length === 0 && page === 0 && (
             <p className="rounded-[10px] border border-stone-800 bg-stone-900 p-6 text-stone-400">
               {status ? 'No header has this status.' : `No ${cosmos} header has been submitted to Sepolia yet.`}
             </p>
           )}
-          {live.data && live.data.headers.length > 0 && (
-            <HeadersTable headers={live.data.headers} windowSeconds={w ?? null} relayers={byAddress} />
+          {live.data && (live.data.headers.length > 0 || page > 0) && (
+            <ListBox
+              label="Headers"
+              page={page}
+              rows={live.data.headers.length}
+              hasMore={live.data.hasMore}
+              onPage={setPage}
+              busy={live.turning}
+            >
+              <HeadersTable headers={live.data.headers} windowSeconds={w ?? null} relayers={byAddress} />
+            </ListBox>
           )}
         </div>
       </div>

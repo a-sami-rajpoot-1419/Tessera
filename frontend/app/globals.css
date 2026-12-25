@@ -180,4 +180,6 @@ body::before {
 .data-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 14px; }
 .data-table th { font-family: var(--font-mono); font-size: 11px; letter-spacing: .12em; font-weight: 500; color: #a8a29e; text-align: left; padding: 14px 18px; border-bottom: 1px solid #292524; }
 .data-table td, .data-table tbody th { padding: 16px 18px; border-bottom: 1px solid #292524; color: #e7e5e4; vertical-align: top; font-family: inherit; font-size: 14px; letter-spacing: normal; }
+.list-scroll .data-table thead th { position: sticky; top: 0; z-index: 1; background: #1c1917; }
+.list-scroll:focus-visible { box-shadow: inset 0 0 0 2px #fb923c; }
 .data-table tbody tr:last-child td, .data-table tbody tr:last-child th { border-bottom: 0; }

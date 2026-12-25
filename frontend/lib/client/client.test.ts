@@ -4,11 +4,22 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiClientError, apiGet, errorFromResponse } from './api';
 import { appPath, consolePath } from './config';
 import { ago, countdown, duration, eth, short, units } from './format';
-import { GIVE_UP_MS, MAX_POLL_MS, MAX_RETRIES, MAX_RETRY_DELAY_MS, nextPoll, retryDelay, shouldRetry } from './live';
+import { GIVE_UP_MS, MAX_POLL_MS, MAX_RETRIES, MAX_RETRY_DELAY_MS, nextPoll, retryDelay, sameList, shouldRetry } from './live';
 import { NEEDS_BEACON, NEEDS_EVM_KEY, NEEDS_NEUTRON_KEY, OPERATOR_NAME, ROLES, relayerEnv } from './onboard';
 
 const envelope = (code: string, retryable: boolean, extra: Record<string, unknown> = {}) =>
   JSON.stringify({ error: { code, message: `msg ${code}`, retryable, ref: 'r-1', ...extra } });
+
+describe('sameList', () => {
+  const h = '/api/v1/network/headers?limit=20&offset=0';
+  it('keeps rows on screen only while turning pages of the same list', () => {
+    expect(sameList(h, '/api/v1/network/headers?limit=20&offset=40')).toBe(true);
+    expect(sameList(h, '/api/v1/network/headers?limit=20&offset=0&status=pending')).toBe(false);
+    expect(sameList('/api/v1/tusdc/transfers?account=0xa&limit=21', '/api/v1/tusdc/transfers?account=0xb&limit=21')).toBe(false);
+    expect(sameList('/api/v1/tusdc/transfers?account=0xa&limit=21', '/api/v1/tusdc/transfers?account=0xa&limit=41')).toBe(true);
+    expect(sameList(undefined, h)).toBe(false);
+  });
+});
 
 describe('errorFromResponse', () => {
   it('keeps the server envelope: code, message, retryability, Retry-After and ref', async () => {

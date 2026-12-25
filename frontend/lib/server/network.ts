@@ -6,6 +6,7 @@ import { query } from './db';
 import { deployment, deploymentStart } from './deployment';
 import type { Deployment } from './manifest';
 import { neutronStatus, smartQuery } from './neutron';
+import { pageWindow, type PageRequest } from './paging';
 import { chainRead, sepolia } from './sepolia';
 import { resolutionOf, unfinalized, type LiveBondEvent, type LiveHeader, type Unfinalized } from './unfinalized';
 
@@ -282,13 +283,14 @@ export function liveActivity(live: Unfinalized, evm: string, headers: IndexedHea
   return items;
 }
 
+const activityKey = (a: { tx: string; kind: string }) => `${a.tx} ${a.kind}`;
+
 /** The index's activity with the overlay's merged in, newest first. */
 export function mergeActivity(rows: ActivityRow[], live: Unfinalized | null, headers: IndexedHeader[], liveItems: ActivityItem[], limit: number) {
   const statusOf = new Map(headers.map((h) => [h.submitted_tx, resolutionOf(live, h.pending_id)?.status]));
-  const key = (a: { tx: string; kind: string }) => `${a.tx} ${a.kind}`;
-  const fresh = new Set(liveItems.map(key));
+  const fresh = new Set(liveItems.map(activityKey));
   const indexed = rows
-    .filter((a) => !fresh.has(key(a)))
+    .filter((a) => !fresh.has(activityKey(a)))
     .map((a): ActivityItem => {
       const status = a.kind === 'header_submitted' ? statusOf.get(a.tx) : undefined;
       return {
@@ -304,7 +306,7 @@ export function mergeActivity(rows: ActivityRow[], live: Unfinalized | null, hea
   return [...liveItems, ...indexed].sort((a, b) => (b.blockTime ?? '').localeCompare(a.blockTime ?? '')).slice(0, limit);
 }
 
-export async function relayerDetail(addr: Address, limit: number) {
+export async function relayerDetail(addr: Address, page: PageRequest) {
   const [dep, live, start] = await Promise.all([deployment(), unfinalized(), deploymentStart()]);
   const lower = addr.toLowerCase();
   const liveSlashes = slashesIn(live).filter((x) => x.relayer === lower || x.challenger === lower);
@@ -327,11 +329,15 @@ export async function relayerDetail(addr: Address, limit: number) {
   ]);
   const report = rows[0] ? reportView(rows[0], Date.now()) : null;
   const neutronHex = rows[0]?.neutron_address ?? null;
+  const liveItems = live ? liveActivity(live, lower, headers, messages) : [];
+  const window = pageWindow(page, liveItems.length);
   const activity = await query<ActivityRow>(
     (db) => db`select * from public.relayer_activity(${lower}, ${neutronHex}, ${INDEX_PAGE})
                 where block >= case chain when 'sepolia' then ${start.sepolia}::bigint else ${start.neutron}::bigint end
-                order by block_time desc nulls last limit ${limit}`,
+                  and tx || ' ' || kind <> all(${liveItems.map(activityKey)}::text[])
+                order by block_time desc nulls last, tx, kind limit ${window.take} offset ${window.skip}`,
   );
+  const shown = window.cut(mergeActivity(activity, live, headers, liveItems, Infinity));
   const lost = liveSlashes.filter((x) => x.relayer === lower);
   const won = liveSlashes.filter((x) => x.challenger === lower);
   return {
@@ -353,7 +359,9 @@ export async function relayerDetail(addr: Address, limit: number) {
     },
     activity: {
       source: historySource(live),
-      items: mergeActivity(activity, live, headers, live ? liveActivity(live, lower, headers, messages) : [], limit),
+      ...shown,
+      /** Set on the last page when the index had more than it lists. */
+      newestOnly: !shown.hasMore && window.skip + activity.length + liveItems.length >= INDEX_PAGE ? INDEX_PAGE : null,
     },
   };
 }
@@ -447,20 +455,33 @@ export async function headerByPendingId(id: string): Promise<HeaderView | null> 
   return overlayHeaders(rows, live, null, Infinity).find((h) => h.pendingId === id) ?? null;
 }
 
-export async function headerList(status: HeaderStatus | null, limit: number) {
+export async function headerList(status: HeaderStatus | null, page: PageRequest) {
   const [live, start] = await Promise.all([unfinalized(), deploymentStart()]);
-  // Headers that ended above the index may have any status in it, so they are read whatever
-  // the filter, on top of the limit; the filter then runs on what the overlay makes of them.
-  const ids = [...(live?.resolved.keys() ?? []), ...(live?.headers.keys() ?? [])];
-  const rows = await query<HeaderRow>(
-    (db) => db`select pending_id, height, trusted_height, submitter, deadline, status, challenger,
-                      challenged_index, submitted_tx, submitted_block_time, resolved_tx, resolved_block_time
-                 from public.tm_headers
-                where submitted_block >= ${start.sepolia}
-                  and (${status}::text is null or status = ${status} or pending_id = any(${ids}::text[]))
-                order by submitted_block_time desc limit ${limit + ids.length}`,
-  );
-  return { headers: overlayHeaders(rows, live, status, limit), sepoliaLive: live !== null };
+  // Headers the overlay knows may have any status in the index, so they are read apart from
+  // the filtered page; the filter then runs on what the overlay makes of them.
+  const ids = [...new Set([...(live?.resolved.keys() ?? []), ...(live?.headers.keys() ?? [])])];
+  const window = pageWindow(page, ids.length);
+  const [known, rows] = await Promise.all([
+    ids.length === 0
+      ? []
+      : query<HeaderRow>(
+          (db) => db`select pending_id, height, trusted_height, submitter, deadline, status, challenger,
+                            challenged_index, submitted_tx, submitted_block_time, resolved_tx, resolved_block_time
+                       from public.tm_headers
+                      where submitted_block >= ${start.sepolia} and pending_id = any(${ids}::text[])`,
+        ),
+    query<HeaderRow>(
+      (db) => db`select pending_id, height, trusted_height, submitter, deadline, status, challenger,
+                        challenged_index, submitted_tx, submitted_block_time, resolved_tx, resolved_block_time
+                   from public.tm_headers
+                  where submitted_block >= ${start.sepolia}
+                    and (${status}::text is null or status = ${status})
+                    and pending_id <> all(${ids}::text[])
+                  order by submitted_block_time desc, pending_id limit ${window.take} offset ${window.skip}`,
+    ),
+  ]);
+  const { items, hasMore } = window.cut(overlayHeaders([...known, ...rows], live, status, Infinity));
+  return { headers: items, hasMore, sepoliaLive: live !== null };
 }
 
 export type SlashRow = {
@@ -475,21 +496,24 @@ export type SlashRow = {
 };
 
 /** Every slash, newest first, with the rejected header it settled where one is known. */
-export async function slashList(limit: number) {
+export async function slashList(page: PageRequest) {
   const [live, start] = await Promise.all([unfinalized(), deploymentStart()]);
+  const fresh = slashesIn(live).map((b) => b.tx as string);
+  const window = pageWindow(page, fresh.length);
   const [rows, headers] = await Promise.all([
     query<SlashRow>(
       (db) => db`select b.tx, b.block, b.block_time, b.relayer, b.challenger, b.amount as reward, b.burned, h.height
                    from public.bond_events b
                    left join public.tm_headers h on h.resolved_tx = b.tx and h.status = 'rejected'
-                  where b.kind = 'slashed' and b.block >= ${start.sepolia}
+                  where b.kind = 'slashed' and b.block >= ${start.sepolia} and b.tx <> all(${fresh}::text[])
                   order by b.block desc, b.log_index desc
-                  limit ${limit}`,
+                  limit ${window.take} offset ${window.skip}`,
     ),
     indexedHeaders(live),
   ]);
   const heights = new Map(headers.map((h) => [h.pending_id, Number(h.height)]));
-  return { source: historySource(live), slashes: overlaySlashes(rows, live, heights, limit), sepoliaLive: live !== null };
+  const { items, hasMore } = window.cut(overlaySlashes(rows, live, heights, Infinity));
+  return { source: historySource(live), slashes: items, hasMore, sepoliaLive: live !== null };
 }
 
 export function overlaySlashes(rows: SlashRow[], live: Unfinalized | null, heights: Map<string, number>, limit: number) {

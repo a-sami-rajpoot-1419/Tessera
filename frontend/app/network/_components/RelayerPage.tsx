@@ -1,12 +1,14 @@
 'use client';
 
 import Link from 'next/link';
+import { useState } from 'react';
 import { Hash } from '@/components/ui/Hash';
+import { ListBox, PAGE_ROWS } from '@/components/ui/ListBox';
 import { Freshness, LiveError } from '@/components/ui/LiveNote';
 import { Panel, SectionRule } from '@/components/ui/Section';
 import { useNow } from '@/components/ui/use-now';
 import { appHref, neutronTxUrl, sepoliaTxUrl, usePublicConfig } from '@/lib/client/config';
-import { ago, clock, count, duration, eth, short, units } from '@/lib/client/format';
+import { ago, count, dateTime, duration, eth, short, units } from '@/lib/client/format';
 import { useLive } from '@/lib/client/live';
 import type { NetworkOverview, RelayerDetail, TusdcOverview } from '@/lib/client/types';
 import { useWallet } from '@/lib/client/wallet';
@@ -81,7 +83,8 @@ export function RelayerPage({ address }: { address: `0x${string}` }) {
   const cfg = usePublicConfig();
   const now = useNow();
   const { account } = useWallet();
-  const live = useLive<RelayerDetail>(`/api/v1/network/relayers/${address}?limit=50`, 10_000);
+  const [page, setPage] = useState(0);
+  const live = useLive<RelayerDetail>(`/api/v1/network/relayers/${address}?limit=${PAGE_ROWS}&offset=${page * PAGE_ROWS}`, 10_000);
   const ov = useLive<NetworkOverview>('/api/v1/network/overview', 15_000);
   const tusdc = useLive<TusdcOverview>('/api/v1/tusdc/overview', 0);
   const d = live.data;
@@ -212,44 +215,55 @@ export function RelayerPage({ address }: { address: `0x${string}` }) {
               <SectionRule label="ACTIVITY" id="activity">
                 <Freshness live={live} source={historyLabel(d.sepoliaLive)} />
               </SectionRule>
-              {d.activity.items.length === 0 ? (
+              {d.activity.items.length === 0 && page === 0 ? (
                 <p className="mt-4 rounded-[10px] border border-stone-800 bg-stone-900 p-6 text-stone-400">
                   No activity from this address yet.
                 </p>
               ) : (
-                <div className="mt-4 overflow-x-auto rounded-[10px] border border-stone-800 bg-stone-900">
-                  <table className="data-table min-w-[640px]">
-                    <thead>
-                      <tr>
-                        <th scope="col">TIME</th>
-                        <th scope="col">ROLE</th>
-                        <th scope="col">ACTION</th>
-                        <th scope="col">TX</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {d.activity.items.map((a) => (
-                        <tr key={`${a.tx}-${a.kind}`}>
-                          <td className="font-mono text-xs whitespace-nowrap">
-                            {a.blockTime ? clock(a.blockTime) : `block ${count(a.block)}`}
-                            {!a.final && <div className="text-stone-500">block not final yet</div>}
-                          </td>
-                          <td className="font-mono text-xs">{ROLE_OF[a.kind] ?? 'bond'}</td>
-                          <td>{describeActivity(a, token, cfg.neutron.name)}</td>
-                          <td className="text-sm">
-                            <Hash value={a.tx} href={a.chain === 'neutron' ? neutronTxUrl(cfg, a.tx) : sepoliaTxUrl(cfg, a.tx)} />
-                          </td>
+                <div className="mt-4">
+                  <ListBox
+                    label="Activity"
+                    height="short"
+                    page={page}
+                    rows={d.activity.items.length}
+                    hasMore={d.activity.hasMore}
+                    onPage={setPage}
+                    busy={live.turning}
+                    note={d.activity.newestOnly !== null && `only the newest ${count(d.activity.newestOnly)} are listed`}
+                  >
+                    <table className="data-table min-w-[640px]">
+                      <thead>
+                        <tr>
+                          <th scope="col">TIME</th>
+                          <th scope="col">ROLE</th>
+                          <th scope="col">ACTION</th>
+                          <th scope="col">TX</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                      </thead>
+                      <tbody>
+                        {d.activity.items.map((a) => (
+                          <tr key={`${a.tx}-${a.kind}`}>
+                            <td className="font-mono text-xs whitespace-nowrap">
+                              {a.blockTime ? dateTime(a.blockTime) : `block ${count(a.block)}`}
+                              {!a.final && <div className="text-stone-500">block not final yet</div>}
+                            </td>
+                            <td className="font-mono text-xs">{ROLE_OF[a.kind] ?? 'bond'}</td>
+                            <td>{describeActivity(a, token, cfg.neutron.name)}</td>
+                            <td className="text-sm">
+                              <Hash value={a.tx} href={a.chain === 'neutron' ? neutronTxUrl(cfg, a.tx) : sepoliaTxUrl(cfg, a.tx)} />
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </ListBox>
                 </div>
               )}
             </section>
 
-            <section aria-labelledby="slashing" className="min-w-0">
+            <section aria-labelledby="slashing" className="flex min-w-0 flex-col">
               <SectionRule label="SLASHING" id="slashing" />
-              <Panel className="mt-4 space-y-4 p-6">
+              <Panel className="mt-4 flex-1 space-y-4 p-6">
                 <div className="font-display text-2xl" data-source="index:bond_events(slashed)">
                   {d.slashing.slashed.count === 0
                     ? 'Never slashed.'
