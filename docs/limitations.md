@@ -19,6 +19,7 @@
 - **One token and one pair of chains** per deployment.
 - **Neutron validators must use Ed25519 keys.** Any other key type cannot be represented in a header submission.
 - **A small testnet.** The public deployment uses `dorado-1`, which had 4 validators and one listed public RPC provider on 2026-12-23. If that provider is down, deliveries wait.
+- **Large transfers.** The contracts accept a transfer larger than the destination's hourly limit, but it cannot be delivered until the owner raises that limit. The website refuses one; a direct contract call does not.
 - **Addresses.** The bridge checks a recipient's length, not whether anyone controls it.
 
 ## Not verified yet
@@ -26,14 +27,12 @@
 | Item | Why |
 |---|---|
 | Latency with many transfers at once | The [testnet campaign](../BENCHMARKS.md#latency-and-gas-on-the-public-testnets) sent them one at a time or minutes apart |
-| A sync-committee rotation on the live deployment | It happens about once a day; none has passed since the deployment. It is tested with recorded Sepolia data. |
 | Freeze and recovery on the live deployment | Tested on local chains only |
 | Gas under Sepolia's current Amsterdam rules | Local tools price it differently from each other, so the published benchmarks use the previous rules, Osaka. Live transactions [cost more](demo-evidence.md#gas-on-sepolia). |
 | The per-transaction gas cap on Sepolia | Inferred from the client release. It does not bound total gas: one deployment transaction used 35.75 million. That it still bounds computation is not observed. |
 
 ## Roadmap
 
-1. Put the website, the relayers and the [attack demonstration](operations.md#run-the-attack-demonstration) on public hosts.
-2. Complete the final security review.
+The website, the relayers and the [attack demonstration](operations.md#run-the-attack-demonstration) run on public hosts, and the [final review](security-review.md#8-final-review-phase-11) is done.
 
-Ideas beyond that, none of them started, are in the [research note](research/optimistic-signature-verification.md#open-questions).
+Ideas for what comes next, none of them started, are in the [research note](research/optimistic-signature-verification.md#open-questions).

@@ -4,6 +4,7 @@ import Markdown, { type Components } from 'react-markdown';
 import rehypeSlug from 'rehype-slug';
 import remarkGfm from 'remark-gfm';
 import Mermaid from '@/components/Mermaid';
+import { CodeBlock } from '@/components/ui/CodeBlock';
 
 const h = 'scroll-mt-6 text-stone-100';
 
@@ -50,11 +51,7 @@ const components: Components = {
     const code = isValidElement<{ className?: string; children?: React.ReactNode }>(children) ? children.props : undefined;
     const text = String(code?.children ?? '');
     if (code?.className === 'language-mermaid') return <Mermaid chart={text} />;
-    return (
-      <pre tabIndex={0} className="mb-4 overflow-x-auto rounded-sm border border-stone-800 bg-stone-950 p-4 font-mono text-xs leading-relaxed text-stone-300">
-        {text.replace(/\n$/, '')}
-      </pre>
-    );
+    return <CodeBlock text={text.replace(/\n$/, '')} className="mb-4" />;
   },
 };
 

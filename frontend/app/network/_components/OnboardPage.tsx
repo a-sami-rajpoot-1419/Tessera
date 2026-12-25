@@ -3,6 +3,7 @@
 import { useId, useState, useSyncExternalStore } from 'react';
 import { formatEther } from 'viem';
 import { Button } from '@/components/ui/Button';
+import { CodeBlock } from '@/components/ui/CodeBlock';
 import { LiveError } from '@/components/ui/LiveNote';
 import { Eyebrow } from '@/components/ui/Section';
 import { appHref, usePublicConfig } from '@/lib/client/config';
@@ -395,9 +396,7 @@ export function OnboardPage() {
             <p className="mt-3 text-stone-300">
               On your server, with Go and a Postgres database for the relayer&apos;s state:
             </p>
-            <pre className="mt-4 overflow-x-auto rounded-lg border border-stone-800 bg-stone-950 p-4 font-mono text-[13px] leading-relaxed text-stone-300">
-              {runCommands(REPO_URL, cfg.network, roles)}
-            </pre>
+            <CodeBlock className="mt-4" text={runCommands(REPO_URL, cfg.network, roles)} />
             <p className="mt-3 text-sm text-stone-400">
               It checks its whole configuration before starting and names every problem at once. See the{' '}
               <a href={`${REPO_URL}/blob/main/docs/run-a-relayer.md`} rel="noreferrer noopener">
