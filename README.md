@@ -4,7 +4,7 @@ A relayer network for messages between chains that cannot read each other's stat
 
 The [technical brief](docs/whitepaper.md) explains why it exists and where it could go.
 
-> **Testnet only.** Tessera holds no real funds and has had no external audit. v2, described here, runs end to end on Sepolia and Fetch.ai's testnet ([evidence](docs/demo-evidence.md)). The website is not public yet, so there is no live demo link. The v1 prototype's deployment is retired ([addresses](deployments/v1.json)).
+> **Testnet only.** Tessera holds no real funds and has had no external audit. v2, described here, runs end to end on Sepolia and Fetch.ai's testnet ([evidence](docs/demo-evidence.md)). Try it at **[tessera-bridge.vercel.app](https://tessera-bridge.vercel.app)**. The v1 prototype's deployment is retired ([addresses](deployments/v1.json)).
 
 <!-- diagram: docs/diagrams/overview.mmd -->
 ```mermaid
@@ -106,7 +106,7 @@ This starts a four-validator Neutron network and a local Ethereum chain, deploys
 | Claim | Status |
 |---|---|
 | Neutron → Sepolia transfer, forged-header slashing, relayer restart, self-delivery | **Verified** end to end on local chains |
-| Ethereum light client on Neutron | **Verified** with recorded Sepolia data, including a committee change |
+| Ethereum light client on Neutron | **Verified** with recorded Sepolia data, and on the live deployment, including a committee change ([transaction](docs/demo-evidence.md#the-hosted-deployment)) |
 | Signature rule matches CometBFT | **Verified** on <!-- v:ed25519_cases -->1,264<!-- /v --> cases judged by CometBFT's own code |
 | Full transfer in both directions, forged-header slashing and self-delivery on public testnets | **Verified** on 2026-12-23 ([transactions](docs/demo-evidence.md)) |
 | Testnet deployment command | **Verified** on a fork of Sepolia and a local Cosmos chain |
