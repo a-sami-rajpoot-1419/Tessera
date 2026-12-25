@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"log/slog"
 	"os/signal"
+	"slices"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -83,7 +85,7 @@ func run(ctx context.Context, cfg *config.Config) error {
 
 	reg := prometheus.NewRegistry()
 	reg.MustRegister(collectors.NewGoCollector(), collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}))
-	loops, neutronAddr, err := buildRoles(startCtx, cfg, dep, st, sep, neu, reg)
+	loops, acc, err := buildRoles(startCtx, cfg, dep, st, sep, neu, reg)
 	if err != nil {
 		return err
 	}
@@ -98,29 +100,49 @@ func run(ctx context.Context, cfg *config.Config) error {
 	}
 	readyAge := 3*cfg.PollInterval + time.Minute
 
-	started := time.Now().UTC()
 	roleNames := make([]string, len(cfg.Roles))
 	for i, r := range cfg.Roles {
 		roleNames[i] = string(r)
 	}
-	hb := store.Heartbeat{Operator: cfg.Operator, Roles: roleNames, Version: Version, StartedAt: started}
-	if err := st.Heartbeat(startCtx, hb); err != nil {
-		return err
-	}
-	slog.Info("relayer started", "network", dep.Network, "operator", cfg.Operator, "roles", roleNames, "version", Version)
 
 	ctx, cancelAll := context.WithCancel(ctx)
 	defer cancelAll()
-	n := len(loops) + 2
+	n := len(loops) + 3
 	errc := make(chan error, n)
+	var claimed atomic.Bool
 	ready := func() error {
+		if !claimed.Load() {
+			return errors.New("waiting for another process to stop using this operator's accounts")
+		}
 		var errs []error
 		for _, l := range loops {
 			errs = append(errs, l.ready(readyAge))
 		}
 		return errors.Join(errs...)
 	}
-	go func() { errc <- server.Run(ctx, cfg.HTTPAddr, reg, ready) }()
+	// Health comes before the claim: a platform that starts the new version first stops the old
+	// one, which still holds the accounts, only once the new one is healthy.
+	go func() {
+		err := server.Run(ctx, cfg.HTTPAddr, reg, ready)
+		if err != nil {
+			cancelAll()
+		}
+		errc <- err
+	}()
+	claim, err := store.NewClaim(ctx, pool, acc.all()...)
+	if err != nil {
+		cancelAll()
+		return <-errc // the server's failure, or nil after an interrupt
+	}
+	defer claim.Close() // after every role has stopped
+	claimed.Store(true)
+	hb := store.Heartbeat{Operator: cfg.Operator, Roles: roleNames, Version: Version, StartedAt: time.Now().UTC()}
+	if err := st.Heartbeat(ctx, hb); err != nil {
+		return err
+	}
+	slog.Info("relayer started", "network", dep.Network, "operator", cfg.Operator, "roles", roleNames, "version", Version)
+
+	go func() { errc <- claim.Keep(ctx) }()
 	for _, l := range loops {
 		go func() { errc <- l.run(ctx, cfg.PollInterval) }()
 	}
@@ -137,7 +159,7 @@ func run(ctx context.Context, cfg *config.Config) error {
 					slog.Error("heartbeat failed", "err", err)
 				}
 				if reporter != nil {
-					sendReport(ctx, reporter, st, cfg, roleNames, neutronAddr)
+					sendReport(ctx, reporter, st, cfg, roleNames, acc.neutron)
 				}
 			}
 		}
@@ -188,15 +210,23 @@ type loop struct {
 	ready func(maxAge time.Duration) error
 }
 
+// accounts are the addresses this process sends from; empty without a key.
+type accounts struct{ sepolia, neutron string }
+
+func (a accounts) all() []string {
+	return slices.DeleteFunc([]string{a.sepolia, a.neutron}, func(s string) bool { return s == "" })
+}
+
 // buildRoles creates the enabled roles, loading only the keys they need.
 func buildRoles(ctx context.Context, cfg *config.Config, dep *deployments.Deployment, st *store.Store,
 	sep *evm.Client, neu *cosmos.Client, reg prometheus.Registerer,
-) ([]loop, string, error) {
+) ([]loop, accounts, error) {
 	var loops []loop
+	var acc accounts
 	if cfg.Has(config.RoleIndexer) {
 		ix, err := indexer.New(st, dep, sep, neu, indexer.NewMetrics(reg))
 		if err != nil {
-			return nil, "", err
+			return nil, acc, err
 		}
 		loops = append(loops, loop{run: ix.Run, ready: ix.Ready})
 	}
@@ -204,19 +234,21 @@ func buildRoles(ctx context.Context, cfg *config.Config, dep *deployments.Deploy
 	if cfg.EVMKey != "" {
 		var err error
 		if sender, err = sep.NewSender(cfg.EVMKey); err != nil {
-			return nil, "", err
+			return nil, acc, err
 		}
+		acc.sepolia = sender.Address().Hex()
 		slog.Info("sepolia account loaded", "address", sender.Address())
 	}
 	var signer *cosmwasm.Signer
 	if cfg.NeutronMnemonic != "" {
 		key, err := cosmwasm.KeyFromMnemonic(cfg.NeutronMnemonic)
 		if err != nil {
-			return nil, "", err
+			return nil, acc, err
 		}
 		if signer, err = cosmwasm.NewSigner(neu, dep.Neutron.Chain, key); err != nil {
-			return nil, "", err
+			return nil, acc, err
 		}
+		acc.neutron = signer.Address()
 		slog.Info("neutron account loaded", "address", signer.Address())
 	}
 	m := roles.NewMetrics(reg)
@@ -227,34 +259,30 @@ func buildRoles(ctx context.Context, cfg *config.Config, dep *deployments.Deploy
 	if cfg.Has(config.RoleHeaderRelay) {
 		r, err := roles.NewHeaderRelay(ctx, dep, sender, neu, st, m, cfg.Has(config.RoleWatcher))
 		if err != nil {
-			return nil, "", err
+			return nil, acc, err
 		}
 		add(r)
 	}
 	if cfg.Has(config.RoleWatcher) {
 		w, err := roles.NewWatcher(ctx, dep.Sepolia.Contracts.TendermintLightClient, sender, neu, m)
 		if err != nil {
-			return nil, "", err
+			return nil, acc, err
 		}
 		add(w)
 	}
 	if cfg.Has(config.RoleEthUpdater) {
 		b, err := ethereum.NewBeacon(cfg.BeaconURL)
 		if err != nil {
-			return nil, "", err
+			return nil, acc, err
 		}
 		add(roles.NewEthUpdater(dep, neu, signer, b, sep, st, m))
 	}
 	if cfg.Has(config.RoleExecutor) {
 		e, err := roles.NewExecutor(dep, st, m, sender, neu, signer, roles.Policy{MinFee: cfg.MinFee, Watches: cfg.Has(config.RoleWatcher)})
 		if err != nil {
-			return nil, "", err
+			return nil, acc, err
 		}
 		add(e)
 	}
-	neutronAddr := ""
-	if signer != nil {
-		neutronAddr = signer.Address()
-	}
-	return loops, neutronAddr, nil
+	return loops, acc, nil
 }

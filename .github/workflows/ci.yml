@@ -1,7 +1,7 @@
 name: CI
 
 # One pipeline: a push runs the jobs its files affect and then, on main, deploys the part
-# that changed, the website (Vercel) or the relayers (the server), each on its own. Set-up
+# that changed, the website (Vercel) or the relayers (Railway), each on its own. Set-up
 # and switches: docs/operations.md, "Deploy automatically".
 on:
   push:
@@ -265,11 +265,11 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Scripts
-        run: git ls-files -z 'scripts/*.sh' deploy/server | xargs -0 shellcheck -S warning
-      - name: Change detection and server deployment (success, refusal, rollback)
+        run: git ls-files -z 'scripts/*.sh' | xargs -0 shellcheck -S warning
+      - name: Change detection and relayer roll-out
         run: |
           scripts/ci/changes.test.sh
-          deploy/server/deploy.test.sh
+          scripts/deploy/relayers.test.sh
 
   secrets:
     name: Secret scan
@@ -364,12 +364,8 @@ jobs:
       !cancelled() && needs.passed.result == 'success' &&
       github.ref == 'refs/heads/main' && github.event_name != 'pull_request' &&
       needs.changes.outputs.ship_relayers == 'true' && vars.DEPLOY_RELAYERS == 'true'
-    # The server is ARM too, so the image can be started here before it goes there.
-    runs-on: ubuntu-24.04-arm
-    timeout-minutes: 30
-    permissions:
-      contents: read
-      packages: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
     environment: relayers
     concurrency:
       group: deploy-relayers
@@ -379,14 +375,10 @@ jobs:
       - name: Is this still the newest relayer?
         id: newest
         run: |
-          if scripts/ci/superseded.sh relayer deploy/relayers/compose.yml deployments/testnet.json
+          if scripts/ci/superseded.sh relayer deployments/testnet.json
           then echo "deploy=false"; else echo "deploy=true"; fi | tee -a "$GITHUB_OUTPUT"
-      - name: Build, start once, push, then roll out
+      - name: Upload, build and start, one at a time
         if: steps.newest.outputs.deploy == 'true'
         env:
-          REGISTRY_TOKEN: ${{ github.token }}
-          IMAGE_REPO: ghcr.io/${{ github.repository_owner }}/tessera-relayer
-          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
-          DEPLOY_KEY: ${{ secrets.DEPLOY_KEY }}
-          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
         run: scripts/deploy/relayers.sh

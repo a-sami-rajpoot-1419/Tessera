@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Gives GitHub what the deployment jobs need, from the files site-setup.py and
-# server-setup.sh wrote to .secrets/deploy/. Values go in on standard input, never as
+# relayers-setup.py wrote to .secrets/deploy/. Values go in on standard input, never as
 # arguments. Safe to repeat.
 #
 #   scripts/deploy/github-setup.sh site|relayers     store the settings, deployment stays off
@@ -31,9 +31,7 @@ case ${1:-} in
     ;;
   relayers)
     environment relayers
-    secret relayers DEPLOY_KEY "$D/relayers_ed25519"
-    secret relayers DEPLOY_HOST "$D/host"
-    secret relayers DEPLOY_KNOWN_HOSTS "$D/known_hosts"
+    secret relayers RAILWAY_TOKEN "$D/railway-token"
     ;;
   on | off)
     case ${2:-} in site) V=DEPLOY_SITE ;; relayers) V=DEPLOY_RELAYERS ;; *) usage ;; esac

@@ -73,6 +73,8 @@ With `ETHERSCAN_API_KEY` and `SEPOLIA_RPC_URL` set, `scripts/testnet/verify.sh` 
 
 Health and metrics listen on the server's own loopback address only, so the firewall needs no open port except SSH. The images build for x86-64 and ARM64.
 
+**Two copies never send at once.** Each relayer claims its accounts in the database, and a second process with the same keys waits, healthy but not ready, until the first one stops. This covers processes that share a database; relayers with separate databases must not share keys.
+
 A new version may need a newer database. Run `tessera migrate` first: running relayers accept a newer schema, but a relayer refuses to start on an older one.
 
 ## Publish the website
@@ -95,10 +97,10 @@ A push to `main` runs the tests and then deploys what it changed: the website, t
 
 | | Website | Relayers |
 |---|---|---|
-| Runs when | `frontend/` changed | `relayer/`, `deploy/relayers/compose.yml` or `deployments/testnet.json` changed |
-| Steps | Build, deploy without the public address, check, make live, check again | Build for ARM64, push to GitHub's registry, replace the operators one at a time |
-| On failure | The live site is untouched, unless only the last check fails: then [go back by hand](#deploy-automatically) | The server returns to the previous image by itself |
-| Script | [`site.sh`](../scripts/deploy/site.sh) | [`relayers.sh`](../scripts/deploy/relayers.sh), [`deploy`](../deploy/server/deploy) |
+| Runs when | `frontend/` changed | `relayer/` or `deployments/testnet.json` changed |
+| Steps | Build, deploy without the public address, check, make live, check again | Upload the committed source to Railway, which builds it and replaces one service at a time, the watching operator first |
+| On failure | The live site is untouched, unless only the last check fails: then [go back by hand](#deploy-automatically) | A version that cannot start never replaces the running one, and the roll-out stops there |
+| Script | [`site.sh`](../scripts/deploy/site.sh) | [`relayers.sh`](../scripts/deploy/relayers.sh) |
 
 GitHub emails whoever pushed when a run fails. Only the newest commit on `main` is deployed: an older run that finishes later stops.
 
@@ -108,12 +110,15 @@ GitHub emails whoever pushed when a run fails. Only the newest commit on `main` 
 2. Run `scripts/deploy/site-setup.py --check`, then without `--check`. It creates the project and its variables, and deploys nothing.
 3. Run `scripts/deploy/github-setup.sh site`.
 
-**Set up the relayers, once,** on an Ubuntu 24.04 server you reach by SSH:
+**Set up the relayers, once.** They run as three services on [Railway](https://railway.com): both operators and the [attack demonstration](#run-the-attack-demonstration).
 
-1. Fill in the three settings files described in [Run the relayers on a server](#run-the-relayers-on-a-server).
-2. Run `scripts/deploy/server-setup.sh ubuntu@<address>`. It installs Docker and automatic security updates, turns password logins off, and copies the settings. The key it makes for GitHub can only ask for a deployment.
-3. Run `scripts/deploy/github-setup.sh relayers`.
-4. **Stop every other copy of these operators.** Two copies share a key and send conflicting transactions.
+1. Create a Railway project with three empty services named `operator-a`, `operator-b` and `adversary`. Give all three a draining time of 30 seconds and the restart policy "On Failure". Give the two operators the health check path `/healthz`.
+2. Fill in the settings files described in [Run the relayers on a server](#run-the-relayers-on-a-server), and add `testnet-adversary.env`.
+3. In the project's settings, create a project token. Run `scripts/deploy/relayers-setup.py`, which asks for the token and copies each service its own settings and keys. It starts nothing.
+4. Run `scripts/deploy/github-setup.sh relayers`.
+5. **Stop every other copy of these operators.** A new copy waits until the old one has stopped.
+
+What each service runs is in `relayers.sh`. On Railway's Free plan, usage beyond the monthly credit stops the services until the next month; nothing is charged. A stopped watcher cannot challenge a forged header, so watch the usage page.
 
 **Switch on or off:** `scripts/deploy/github-setup.sh on site`, or `off`, and the same for `relayers`. To deploy without a change, start the CI workflow by hand and choose what to deploy.
 
@@ -122,12 +127,12 @@ GitHub emails whoever pushed when a run fails. Only the newest commit on `main` 
 **Go back by hand:**
 
 - Website: in Vercel, open the previous deployment and choose Instant Rollback. The free plan keeps only that one.
-- Relayers: revert the commit and push.
+- Relayers: revert the commit and push. For a day after a deployment, Railway's Free plan also keeps the previous one, with a Rollback button.
 
 **What the pipeline refuses to do:**
 
-- It never migrates the database. Run `tessera migrate` first when a release adds a migration, or the new relayer will not start and the server will keep the old one.
-- It never changes settings or keys on the server. After changing `compose.yml` or `deployments/testnet.json`, run `server-setup.sh` again; until then a deployment stops with a message saying so.
+- It never migrates the database. Run `tessera migrate` first when a release adds a migration, or the new relayer will not start and Railway will keep the old one.
+- It never changes settings or keys. After changing a file in `deploy/relayers/`, run `relayers-setup.py` again, then deploy.
 
 ## Run the attack demonstration
 
