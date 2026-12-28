@@ -23,6 +23,18 @@ export function canonicalUrl({ env, siteUrl, hosts }: Site, path: string): strin
 /** Only a public deployment belongs in a search index. */
 export const indexable = ({ env, siteUrl }: Site): boolean => env === 'testnet' && siteUrl !== null;
 
+/**
+ * Google Search Console's proof of who owns one site address. The token is public, but it is
+ * served from that address only: on another deployment it would name the wrong owner.
+ */
+const SEARCH_CONSOLE = {
+  siteUrl: 'https://tessera-bridge.vercel.app',
+  token: 'EoBXrDTdG2cr69cUg_124owimEBV-JwrDUILEwLPjvk', // gitleaks:allow -- public by design: it is in every page's source
+};
+
+export const googleVerification = ({ siteUrl }: Pick<ServerEnv, 'siteUrl'>): string | undefined =>
+  siteUrl === SEARCH_CONSOLE.siteUrl ? SEARCH_CONSOLE.token : undefined;
+
 /** Pages worth finding. Single transfers and relayers are left out; their pages say noindex. */
 export const SITE_PATHS = [
   '/', '/about', '/benchmark',

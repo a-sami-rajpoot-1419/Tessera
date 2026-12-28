@@ -4,7 +4,7 @@ import { Instrument_Serif } from 'next/font/google';
 import { AUTHOR } from '@/lib/author';
 import { serverEnv } from '@/lib/server/env';
 import { canonical } from '@/lib/server/metadata';
-import { indexable } from '@/lib/server/seo';
+import { googleVerification, indexable } from '@/lib/server/seo';
 import './globals.css';
 
 const instrumentSerif = Instrument_Serif({
@@ -34,6 +34,7 @@ export async function generateMetadata(): Promise<Metadata> {
     openGraph: { type: 'website', locale: 'en_US', siteName: 'Tessera', url },
     twitter: { card: 'summary_large_image', creator: AUTHOR.x.replace('https://x.com/', '@') },
     robots: { index: indexable(env), follow: indexable(env) },
+    verification: { google: googleVerification(env) },
   };
 }
 
