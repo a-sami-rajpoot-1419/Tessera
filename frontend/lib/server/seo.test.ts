@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { docPages } from '../docs';
 import { llmsFullTxt, llmsTxt, markdown, markdownPath } from './agent-docs';
-import { canonicalUrl, indexable } from './seo';
+import { canonicalUrl, googleVerification, indexable } from './seo';
 import { faqEntries } from './structured-data';
 
 const site = 'https://bridge.example';
@@ -22,6 +22,14 @@ describe('canonicalUrl', () => {
     expect(canonicalUrl({ ...plain, siteUrl: null }, '/')).toBeNull();
     expect(indexable(plain)).toBe(true);
     expect(indexable({ ...plain, env: 'devnet' })).toBe(false);
+  });
+});
+
+describe('googleVerification', () => {
+  it('is served from the verified address only', () => {
+    expect(googleVerification({ siteUrl: 'https://tessera-bridge.vercel.app' })).toMatch(/^[\w-]{43}$/);
+    expect(googleVerification({ siteUrl: site })).toBeUndefined();
+    expect(googleVerification({ siteUrl: null })).toBeUndefined();
   });
 });
 
